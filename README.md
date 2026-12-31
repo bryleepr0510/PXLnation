@@ -21,15 +21,14 @@ The light around the camera follows your music. Pick a soft glow or one of three
 
 ## A closer look
 
-<table>
-<tr><th width="25%">Edge lighting</th><th width="25%">Calls</th><th width="25%">Home</th><th width="25%">Options</th></tr>
-<tr>
-<td><img src="docs/edge-lighting.png" width="100%" alt="Amber light glowing along the edges of the home screen"></td>
-<td><img src="docs/call.png" width="100%" alt="Call controls and a music player open under the camera"></td>
-<td><img src="docs/home.png" width="100%" alt="The PXLnation home screen"></td>
-<td><img src="docs/capsule-options.png" width="100%" alt="Color and effect options for the capsule"></td>
-</tr>
-</table>
+<p align="center">
+<img src="docs/edge-lighting.png" width="23%" alt="Amber light glowing along the edges of the home screen">
+<img src="docs/call.png" width="23%" alt="Call controls and a music player open under the camera">
+<img src="docs/home.png" width="23%" alt="The PXLnation home screen">
+<img src="docs/capsule-options.png" width="23%" alt="Color and effect options for the capsule">
+</p>
+
+Edge lighting, a call, the home screen and some of the capsule's options.
 
 <sub>Recorded on the Android emulator with a made-up song and caller.</sub>
 
