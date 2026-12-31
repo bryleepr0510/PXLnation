@@ -100,7 +100,10 @@ val Example = Show(listOf(SongItem(Song("example", "Your capsule", "Tap me to op
 /** The room around the capsule for the bounce. */
 const val AIR = 14f
 /** The widest closed capsule with these options, in dp. */
-fun widest(k: CapLook) = (if (k.notes || k.moments.isNotBlank()) 280 else 236) * k.wide / 100f
+fun widest(k: CapLook) = MOST * k.wide / 100f
+private const val MOST = 256
+/** The most lines a message gets below the camera. */ private const val LINES = 5
+/** The picture's share of the capsule's height. */ private const val FACE = .62f
 
 /** What the capsule can ask its window to do. */
 class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Unit, val touch: () -> Unit, val pick: (Item) -> Unit = {}, val typing: (Boolean) -> Unit = {}, /** Opens only this one. */ val single: (Item) -> Unit = pick)
@@ -117,11 +120,40 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
     LaunchedEffect(open, here) { val on = open && here; when { on && k.opens == "side" -> { wideOpen = true; delay(110); tallOpen = true }; on && k.opens == "down" -> { tallOpen = true; delay(110); wideOpen = true }; else -> { wideOpen = on; tallOpen = on } } }
     var body by remember { mutableStateOf(200.dp) }
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(open) { if (open) detectTapGestures { now.close() } }) {
-        val wide by animateDpAsState(minOf(maxWidth - 24.dp, 400.dp * (k.openWide / 100f)), m.defaultSpatialSpec(), label = "openWide"); val pill = minOf((item?.pill ?: 120).dp * (k.wide / 100f), maxWidth)
+        val wide by animateDpAsState(minOf(maxWidth - 24.dp, 400.dp * (k.openWide / 100f)), m.defaultSpatialSpec(), label = "openWide")
+        // The capsule is as wide as what it says, with the camera in the middle. Words that don't fit beside the camera get an area of their own below it.
+        val says = item?.takeIf { it.kind == "note" || it.kind == "moment" }?.name?.let { if (' ' in it) it else it.replace(Regex("([@/_])"), "$1\u200B") }; /* An address breaks at a sign, not inside a word. */ val row = k.notesLay == "row"; val lens = cam?.let { with(density) { it.width().toDp() } } ?: (height * .66f)
+        val small = androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(1.25f)); val measure = androidx.compose.ui.text.rememberTextMeasurer(); val plain = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 19.sp)
+        fun wideOf(t: String, s: androidx.compose.ui.text.TextStyle) = with(small) { measure.measure(t, s, maxLines = 1, softWrap = false, density = small).size.width.toDp() + 1.dp }
+        val from = (item as? NoteItem)?.app.orEmpty().takeIf { it != item?.name }.orEmpty(); val scale = k.wide / 100f
+        // A clock gets another digit now and then.
+        val counted by produceState(item?.let(::shape).orEmpty(), item) { value = item?.let(::shape).orEmpty(); if (item is TimerItem || (item as? NoteItem)?.since != null) while (true) { delay(1000); value = shape(item) } }
+        val fit = remember(item, counted, small, plain, row, lens, height, maxWidth, scale, k.left, k.right, k.leftIs, k.rightIs, k.bars) {
+            val most = minOf(MOST.dp * scale, maxWidth); val face = height * FACE
+            if (item == null) Fit(minOf(120.dp * scale, most), 0.dp, plain, 0.dp) else {
+                val brief = item.kind in Show.passing || says != null
+                fun side(what: String): Dp = when (what) { "none", "icon", "ring" -> face; "bars" -> if (item is SongItem) (5 * k.bars).dp.coerceAtMost(40.dp) else wideOf(counted, plain); "name" -> wideOf(item.name, plain); "clock" -> wideOf("00:00 AM", plain); "battery" -> wideOf("100%", plain); else -> wideOf(if (item is SongItem) item.name else counted, plain) }
+                val a = side(if (brief || k.leftIs == "auto") "icon" else k.leftIs); val b = side(if (brief || k.rightIs == "auto") (if (item is SongItem) "bars" else "text") else k.rightIs)
+                val snug = (lens / 2 + 12.dp + maxOf(a + 8.dp, b + 14.dp)) * 2
+                if (says == null || snug <= 176.dp) Fit(minOf(maxOf(snug, 139.dp) * scale, most), 0.dp, plain, b) else {
+                    val edge = 16.dp; val beside = if (row) BADGE + 12.dp else 0.dp; val room = most - edge * 2 - beside - 2.dp // A hair less than there is, so rounding never costs a word.
+                    // One line if it can be, a little smaller if that helps. Longer words get more lines and then smaller letters, and only what is still too long ends in dots.
+                    fun laid(t: androidx.compose.ui.text.TextStyle, lines: Int, wide: Dp = room) = with(small) { measure.measure(says, t, maxLines = lines, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = wide.roundToPx().coerceAtLeast(1)), density = small) }
+                    val single = (listOf(15f, 14f) + if (' ' in says) emptyList() else listOf(13f, 12f)).map { plain.copy(fontSize = it.sp) }.firstOrNull { wideOf(says, it) <= room }
+                    val style = single ?: listOf(Triple(15f, 19f, 2), Triple(14f, 18f, 3), Triple(13f, 17f, LINES)).map { (size, line, n) -> plain.copy(fontSize = size.sp, lineHeight = line.sp) to n }.let { l -> l.firstOrNull { (t, n) -> laid(t, LINES + 1).lineCount <= n } ?: l.last() }.first
+                    val lines = laid(style, LINES + 1).lineCount
+                    // As narrow as it gets without another line, so the lines end up about equally long and no word is left alone.
+                    var wide = room; if (single == null && lines <= LINES) { var lo = room * .5f; repeat(6) { val mid = (lo + wide) / 2; if (laid(style, LINES + 1, mid).lineCount <= lines) wide = mid else lo = mid } }
+                    val at = laid(style, LINES, wide).size
+                    val w = with(small) { at.width.toDp() } + 1.dp; val head = if (from.isEmpty()) 0.dp else with(small) { 16.sp.toDp() } + 2.dp; val tall = with(small) { at.height.toDp() } + head
+                    Fit((w + beside + edge * 2).coerceIn(minOf(176.dp, most), most), AREA + maxOf(tall, if (row) BADGE else 0.dp) + 12.dp, style, w) } } }
+        val low = fit.low; val pill = fit.pill
+        /** How much a word beside the camera needs the light dimmed behind it. Music has bars there, so it keeps all of it. */
+        val besideWord = animateFloatAsState(if (low > 0.dp || item == null || item is SongItem) 0f else 1f, m.defaultEffectsSpec(), label = "besideWord"); val wordWide = animateDpAsState(fit.words, m.defaultSpatialSpec(), label = "wordWide")
         val span = with(density) { val mid = (maxWidth / 2 + k.dx.dp).roundToPx(); val half = pill.roundToPx() / 2; if (here) (mid - half)..(mid + half) else 0..0 }
         val cap = remember { Capsule.get(ctx) }; LaunchedEffect(span) { cap.span = span }; DisposableEffect(Unit) { onDispose { cap.span = 0..0 } }
         // Without a camera in the middle, such as in the preview, an imagined one of the usual size takes its place.
-        val eye = cam?.let { val mid = with(density) { maxWidth.toPx() / 2 }; android.graphics.RectF(it.left + mid, it.top, it.right + mid, it.bottom) } ?: with(density) { val x = maxWidth.toPx() / 2; val y = (top + height / 2).toPx(); val r = height.toPx() * .38f; android.graphics.RectF(x - r, y - r, x + r, y + r) }
+        val eye = cam?.let { val mid = with(density) { maxWidth.toPx() / 2 }; android.graphics.RectF(it.left + mid, it.top, it.right + mid, it.bottom) } ?: with(density) { val x = maxWidth.toPx() / 2; val y = (top + height / 2).toPx(); val r = height.toPx() * .33f; android.graphics.RectF(x - r, y - r, x + r, y + r) }
         // A changed option glides too. The place left or right only does in the preview, because the real window moves at once.
         val full = maxWidth
         val roundTo = animateFloatAsState(k.round / 100f, m.defaultEffectsSpec(), label = "round"); val openRoundTo = animateDpAsState(k.openRound.dp, m.defaultEffectsSpec(), label = "openRound"); val aside = animateDpAsState(k.dx.dp, if (real) snap() else m.defaultSpatialSpec(), label = "aside")
@@ -141,13 +173,14 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         val still by remember { derivedStateOf { deep.value < .1f } }
         val pillNow = animateDpAsState(pill, m.defaultSpatialSpec(), label = "pill"); val bodyNow = animateDpAsState(body, if (still) snap() else m.defaultSpatialSpec(), label = "body")
         val hole = with(density) { eye.width().toDp() }; val holeTop = with(density) { eye.top.toDp() }; val grows = k.arrives == "grow"
+        val lowNow = animateDpAsState(low, if (low > 0.dp) m.defaultSpatialSpec() else m.defaultEffectsSpec(), label = "low")
         fun size() = if (grows) there.value * (1f - .5f * pull.value * (1f - deep.value.coerceIn(0f, 1f))) else 1f
         fun tall() = deep.value * (1f - .4f * pull.value)
         fun wideNow() = lerp(hole, lerp(pillNow.value, wide, broad.value), size()).coerceIn(0.dp, maxWidth)
-        fun highNow() = lerp(hole, height + bodyNow.value * tall(), size().coerceAtMost(1f)).coerceAtLeast(0.dp)
+        fun highNow() = lerp(hole, height + lowNow.value * (1f - tall().coerceIn(0f, 1f)) + bodyNow.value * tall(), size().coerceAtMost(1f)).coerceAtLeast(0.dp)
         fun topNow() = lerp(holeTop, top, size().coerceAtMost(1f))
         fun sideNow() = aside.value * ((1f - broad.value) * size())
-        fun roundNow() = lerp(hole / 2, lerp(closedRound(), openRound(), tall().coerceIn(0f, 1f)), size().coerceIn(0f, 1f)).coerceAtLeast(4.dp)
+        fun roundNow() = lerp(hole / 2, lerp(closedRound() + 6.dp * roundTo.value * (lowNow.value / 24.dp).coerceIn(0f, 1f), openRound(), tall().coerceIn(0f, 1f)), size().coerceIn(0f, 1f)).coerceAtLeast(4.dp)
         // The camera is black too, so the last bit of the shape can melt into it.
         fun seen() = if (grows) (there.value * 8f).coerceIn(0f, 1f) else if (k.arrives == "drop") 1f else there.value.coerceIn(0f, 1f)
         fun fallen() = if (k.arrives == "drop") (there.value - 1f).coerceAtMost(.15f) - .5f * pull.value * (1f - deep.value.coerceIn(0f, 1f)) else if (grows) 0f else -.5f * pull.value * (1f - deep.value.coerceIn(0f, 1f))
@@ -159,7 +192,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         val part = if (k.lineRuns && !open) running(item) else null
         val say = item?.let { i -> when (i) { is SongItem -> "${i.s.title}, ${i.s.artist}"; is NoteItem -> "${i.name}, ${i.text}"; else -> if (i.short == i.name) i.name else "${i.name}, ${i.short}" } }.orEmpty() + if (show.dots && item !is DotsItem) ", " + DotsItem(show.cam, show.mic).name.lowercase() else ""
         // Full speed only while something moves. Resting, the glow and the bars share a slower beat.
-        var busy by remember { mutableStateOf(true) }; LaunchedEffect(open, shown, show.second?.id, pill) { busy = true; delay(1200); busy = false }; val pace = if (busy || open) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier.preferredFrameRate(REST)
+        var busy by remember { mutableStateOf(true) }; LaunchedEffect(open, shown, show.second?.id, pill, item?.id) { busy = true; delay(1200); busy = false }; val pace = if (busy || open) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier.preferredFrameRate(REST)
         // The second pill grows out of the capsule's end, and flows back into it when it's over or a card opens.
         val twin = if (open || !here) null else show.second; var other by remember { mutableStateOf(twin) }; if (twin != null) other = twin
         val apart = animateFloatAsState(if (twin != null) 1f else 0f, if (twin != null) m.defaultSpatialSpec() else calm, .0005f, "apart"); val gap = 6.dp; val end = 8.dp
@@ -172,7 +205,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         val others = if (k.cards == "apart") show.items.drop(1).filter { it !is CardItem && it !is DotsItem }.take(4) else emptyList()
         var tail by remember { mutableIntStateOf(0) }
         /** How far a card has dropped. All of them hang on the opening itself, one a little after the other, so they follow your finger too. */
-        fun fall(i: Int) = ((tall() - .3f - .1f * i) / .4f).coerceIn(0f, 1.04f)
+        fun fall(i: Int) = ((tall() - .3f - .1f * i) / .4f).coerceIn(0f, 1f) + (tall() - 1f).coerceIn(0f, .04f)
         // The halo hugs everything that is out at once.
         val hazy = here && !show.locked && (k.haze == "always" || k.haze == "many" && (twin != null || open && others.isNotEmpty()))
         if (k.haze != "off") Haze(k, hazy, soft) { with(density) {
@@ -183,7 +216,8 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
             // The window is as wide as the screen while there are two pills, but only the pills themselves take touches.
             val screen = androidx.compose.ui.platform.LocalView.current; val h = with(density) { height.roundToPx() }; val y = with(density) { top.roundToPx() }; val across = with(density) { maxWidth.roundToPx() }; val slack = with(density) { 6.dp.roundToPx() }
             val two = twin?.let { with(density) { val a = (maxWidth / 2 + k.dx.dp - pill / 2).roundToPx(); val b = a + pill.roundToPx(); val w = (if (asPill) minOf(need, spare) else height).roundToPx(); val g = gap.roundToPx(); b + g to b + g + w } }
-            LaunchedEffect(open, span, two, across, h, y) { val area = if (open) null else android.graphics.Region(span.first - slack - k.circles * (h + slack), 0, span.last + slack + k.circles * (h + slack), y + h + slack).apply { two?.let { (a, b) -> op(a - slack, 0, b + slack, y + h + slack, android.graphics.Region.Op.UNION) } }
+            val deepPx = with(density) { low.roundToPx() }
+            LaunchedEffect(open, span, two, across, h, y, deepPx) { val area = if (open) null else android.graphics.Region(span.first - slack - k.circles * (h + slack), 0, span.last + slack + k.circles * (h + slack), y + h + deepPx + slack).apply { two?.let { (a, b) -> op(a - slack, 0, b + slack, y + h + slack, android.graphics.Region.Op.UNION) } }
                 runCatching { screen.rootSurfaceControl?.setTouchableRegion(area) } }
         }
         val out by remember { derivedStateOf { apart.value > .01f } }
@@ -204,8 +238,8 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
                 .clearAndSetSemantics { contentDescription = if (o.short == o.name) o.name else "${o.name}, ${o.short}"; role = Role.Button; onClick("Open") { now.single(o); true } }) {
                 CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
                     Row(Modifier.fillMaxHeight().wrapContentWidth(Alignment.Start, unbounded = true).width(if (asPill) minOf(need, spare) else height).padding(horizontal = if (asPill) 5.dp else 0.dp).graphicsLayer { alpha = ((apart.value - .45f) / .4f).coerceIn(0f, 1f) }, if (asPill) Arrangement.SpaceBetween else Arrangement.Center, Alignment.CenterVertically) {
-                        if (!asPill && o.part() != null) Box(contentAlignment = Alignment.Center) { Ring(o, height - 6.dp); Face(o, k, height - 16.dp) } else Face(o, k, height - 10.dp)
-                        if (asPill) Box(Modifier.padding(end = 6.dp)) { Side(if (o.kind == "music") "bars" else "text", o, k, height - 10.dp, (spare - height - 8.dp).coerceAtLeast(20.dp)) } } } }
+                        if (!asPill && o.part() != null) Box(contentAlignment = Alignment.Center) { Ring(o, height - 6.dp); Face(o, k, height - 16.dp) } else Face(o, k, height * FACE)
+                        if (asPill) Box(Modifier.padding(end = 6.dp)) { Side(if (o.kind == "music") "bars" else "text", o, k, height * FACE, (spare - height - 8.dp).coerceAtLeast(20.dp)) } } } }
         }
         // Each thing that is happening gets a card of its own. They drop out from under the first one.
         if (cardIn && others.isNotEmpty()) Column(Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (topNow() + highNow()).roundToPx()) }.width(wide).onSizeChanged { tail = it.height }.pointerInput(Unit) { cardTouch(0.dp, ::push, ::let) { now.close() } }) {
@@ -223,18 +257,32 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
                 if (key == "up") now.away() else now.act(k.act(key)); if (key != "down") Buzz.play(ctx, k.buzz) } }) {
             // On a layer of its own, so the rest of the capsule isn't drawn again each time it moves.
             Box(Modifier.matchParentSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, eye, { with(density) { (full.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, show.song?.playing == true && Sound.live, cam != null))
+            // A see-through shade behind words. It fades in below the camera, so the light and its glitter carry on softly behind them.
+            Box(Modifier.matchParentSize().drawBehind {
+                val ink = back.value.copy(alpha = 1f); fun soft(a: Float) = arrayOf(0f to ink.copy(alpha = 0f), .3f to ink.copy(alpha = a * .16f), .65f to ink.copy(alpha = a * .7f), 1f to ink.copy(alpha = a))
+                val under = maxOf(if (low > 0.dp) (lowNow.value / low).coerceIn(0f, 1f) else 0f, tall().coerceIn(0f, 1f)) * SHADE; val y = (height - 8.dp).toPx()
+                if (under > .01f) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*soft(under), startY = y, endY = (height + AREA + 4.dp).toPx()), Offset(0f, y), Size(size.width, (size.height - y).coerceAtLeast(0f)))
+                val by = besideWord.value * (1f - tall().coerceIn(0f, 1f)) * SHADE; val x = size.width / 2 + (lens / 2 + 1.dp).toPx()
+                if (by > .01f) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*soft(by), startX = x, endX = maxOf(x + 8.dp.toPx(), size.width - (wordWide.value + 15.dp).toPx())), Offset(x, 0f), Size((size.width - x).coerceAtLeast(0f), size.height)) })
             if (open) Blend(k.effect, Modifier.matchParentSize()) { CapEffect(it, c.primary, Modifier.fillMaxSize()) }
             if (lineIn) Box(Modifier.align(Alignment.TopCenter).graphicsLayer { val a = (1f - tall() / .4f).coerceIn(0f, 1f) * inside(); alpha = a; scaleX = .8f + .2f * a; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, .5f) }) {
                 // The sides ride along with the edges, so nothing is cut off on the way.
-                Row(Modifier.layout { m, _ -> val at = m.measure(Constraints.fixed(minOf(wideNow(), pillNow.value).coerceAtLeast(height).roundToPx(), height.roundToPx())); layout(at.width, at.height) { at.place(0, 0) } }.padding(horizontal = 6.dp).clearAndSetSemantics { contentDescription = say; onClick("Open") { now.act("cap:open"); true } }, Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(Modifier.layout { m, _ -> val at = m.measure(Constraints.fixed(minOf(wideNow(), pillNow.value).coerceAtLeast(height).roundToPx(), height.roundToPx())); layout(at.width, at.height) { at.place(0, 0) } }.padding(horizontal = 8.dp).clearAndSetSemantics { contentDescription = say; onClick("Open") { now.act("cap:open"); true } }, Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     // Very large text would run into the camera, so the small line grows less than the open card does.
                     CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(1.25f))) {
-                        if (item != null) Closed(show, item, k, height - 10.dp, if (item.kind == "note" || item.kind == "moment") pill - height - 20.dp else (pill - 50.dp) / 2) }
+                        if (item != null) Closed(show, item, k, height * FACE, pill / 2 - lens / 2 - 18.dp, low > 0.dp) }
                 }
+                // The area where words live: plain black below the light, with the same space on every side.
+                if (low > 0.dp && says != null) CompositionLocalProvider(LocalDensity provides small) {
+                    Row(Modifier.align(Alignment.TopCenter).padding(top = height + AREA).requiredWidth(pill - 32.dp).graphicsLayer { alpha = (lowNow.value / low).coerceIn(0f, 1f) }.clearAndSetSemantics {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        if (row) Box { Face(item, k, BADGE); if (show.dots) Dot(show, Modifier.align(Alignment.TopEnd)) }
+                        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp), if (row) Alignment.Start else Alignment.CenterHorizontally) {
+                            if (from.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { if (!row) Face(item, k, 16.dp); Text(from, color = c.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) }
+                            Text(says, color = c.onSurface, textAlign = if (row) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center, maxLines = LINES, overflow = TextOverflow.Ellipsis, style = fit.style) } } }
             }
             if (cardIn) Box(Modifier.align(Alignment.TopCenter).padding(top = height).graphicsLayer { val t = tall().coerceIn(0f, 1.1f); alpha = ((t - .3f) / .5f).coerceIn(0f, 1f) * inside(); scaleX = (wideNow() / wide).coerceIn(.3f, 1.05f); scaleY = scaleX; transformOrigin = TransformOrigin(.5f, 0f) }) {
                 // Measured at its natural size, so large text makes the card taller instead of cutting it off.
-                Column(Modifier.requiredWidth(wide).wrapContentHeight(Alignment.Top, true).onSizeChanged { body = with(density) { it.height.toDp() } }.padding(20.dp, 4.dp, 20.dp, 20.dp), Arrangement.spacedBy(16.dp)) { Opened(if (others.isEmpty()) show else Show(show.items - others.toSet(), show.cam, show.mic, show.own), k, hands) }
+                Column(Modifier.requiredWidth(wide).wrapContentHeight(Alignment.Top, true).onSizeChanged { body = with(density) { it.height.toDp() } }.padding(16.dp, 4.dp, 16.dp, 16.dp), Arrangement.spacedBy(16.dp)) { Opened(if (others.isEmpty()) show else Show(show.items - others.toSet(), show.cam, show.mic, show.own), k, hands) }
             }
         }
         // Other things that are happening wait beside the capsule.
@@ -288,19 +336,40 @@ private suspend fun PointerInputScope.pillTouch(k: CapLook, down: (Boolean) -> U
 }
 
 /** Left and right of the camera. */
-@Composable private fun Closed(show: Show, i: Item, k: CapLook, size: Dp, room: Dp) {
+@Composable private fun Closed(show: Show, i: Item, k: CapLook, size: Dp, room: Dp, /** The words have their area under the camera. */ below: Boolean) {
     val c = MaterialTheme.colorScheme; val short = i.kind in Show.passing
     val l = if (short) "auto" else k.leftIs; val r = if (short) "auto" else k.rightIs
+    // Words are never behind the camera.
+    if (i.kind == "note" || i.kind == "moment") { if (!below) Aside(show, i, k, size, room); return }
     Pop(i.kind + if (i is SongItem) i.id else "") { Box {
         Blend(l, grow = true) { Side(if (it == "auto") "icon" else it, i, k, size, room) }
         // A small dot joins whatever else is showing.
-        if (show.dots && i !is DotsItem) Box(Modifier.align(Alignment.TopEnd).size(Displays.get(LocalContext.current).dotSize.dp).border(1.5.dp, Color.Black, CircleShape).padding(1.dp).background(Color(Displays.get(LocalContext.current).run { if (show.cam) camColor else micColor }), CircleShape))
+        if (show.dots && i !is DotsItem) Dot(show, Modifier.align(Alignment.TopEnd))
     } }
     Pop(if (i is SongItem) "song" else i.id) { Box(Modifier.padding(end = 6.dp)) { Blend(r, grow = true) { Side(if (it != "auto") it else if (i is SongItem) "bars" else "text", i, k, size, room) } } }
 }
+/** How a message fits: how wide the capsule gets, how far it reaches below the camera, and the letters. */
+private class Fit(val pill: Dp, val low: Dp, val style: androidx.compose.ui.text.TextStyle, val words: Dp)
+private val BADGE = 32.dp
+/** Free space between the capsule's first line and the words below the camera. */ private val AREA = 6.dp
+/** How strongly the light is dimmed behind words. */ private const val SHADE = .64f
+/** What an item says, with every digit the same, so the width doesn't tremble while it counts. */
+private fun shape(i: Item): String = if (i is NetItem) "00.0 MB/s" else i.short.let { if (it.endsWith("%")) "100%" else if (i is NoteItem && i.kind != "call" && i.kind != "record" && i.since == null) it else it.replace(Regex("\\d"), "0") }
+/** A message or pop-up whose words fit beside the camera. */
+@Composable private fun Aside(show: Show, i: Item, k: CapLook, size: Dp, room: Dp) {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Pop(i.kind) { Box { Face(i, k, size); if (show.dots) Dot(show, Modifier.align(Alignment.TopEnd)) } }
+        Pop(i.id) { Text(i.name, Modifier.padding(end = 6.dp).widthIn(max = room), MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge) } }
+}
+/** An app's flat sign, small on a badge in its own color. */
+@Composable fun Sign(i: NoteItem, size: Dp) { val c = MaterialTheme.colorScheme; val p = i.picture ?: return
+    Blob(MaterialShapes.Cookie7Sided, size, if (i.color != 0) Color(onBlack(i.color)) else c.primary, Color(0xFF10211D)) { Image(p, null, Modifier.size(size * .56f), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF10211D))) } }
+/** Camera or microphone in use. */
+@Composable private fun Dot(show: Show, at: Modifier) { val d = Displays.get(LocalContext.current)
+    Box(at.size(d.dotSize.dp).border(1.5.dp, Color.Black, CircleShape).padding(1.dp).background(Color(if (show.cam) d.camColor else d.micColor), CircleShape)) }
 val SideKinds = listOf("auto" to "Automatic", "icon" to "Picture", "bars" to "Music bars", "text" to "Main text", "name" to "Name", "ring" to "Progress ring", "clock" to "Clock", "battery" to "Battery", "none" to "Nothing")
 @Composable private fun Side(what: String, i: Item, k: CapLook, size: Dp, room: Dp) { val c = MaterialTheme.colorScheme; val amber = i is PowerItem
-    val tint = if (i.color != 0) Color(i.color).let { if (bright(i.color)) it else lerp(it, Color.White, .45f) } else if (amber) Amber else c.primary
+    val tint = if (i.color != 0) Color(onBlack(i.color)) else if (amber) Amber else c.primary
     @Composable fun Say(t: String) = Text(t, Modifier.widthIn(max = room), tint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
     when (what) {
         "none" -> Spacer(Modifier.size(size)); "icon" -> Face(i, k, size)
@@ -315,7 +384,7 @@ val SideKinds = listOf("auto" to "Automatic", "icon" to "Picture", "bars" to "Mu
     } }
 /** The picture or icon of something. */
 @Composable private fun Face(i: Item, k: CapLook, size: Dp) { val c = MaterialTheme.colorScheme; val p = i.picture
-    if (i is SongItem) Cover(i.s, size, k) else if (p != null) Image(p, null, Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
+    if (i is SongItem) Cover(i.s, size, k) else if (i is NoteItem && i.flat && p != null) Sign(i, size) else if (p != null) Image(p, null, Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
     else { val own = i.color != 0; val b = if (i is PowerItem) Amber else if (own) Color(i.color) else c.primary; Blob(MaterialShapes.Cookie7Sided, size, b, if (i is PowerItem) OnAmber else if (own) (if (bright(i.color)) Color(0xFF10211D) else Color.White) else c.onPrimary) { LineIcon(i.icon, size * .6f) } } }
 @Composable private fun Ring(i: Item, size: Dp) { val at = running(i); val c = MaterialTheme.colorScheme.primary
     Canvas(Modifier.size(size)) { val p = at() ?: return@Canvas; val o = 2.5.dp.toPx(); val s = Size(this.size.width - o, this.size.height - o); drawArc(c.copy(alpha = .25f), 0f, 360f, false, Offset(o / 2, o / 2), s, style = Stroke(o)); drawArc(c, -90f, 360f * p, false, Offset(o / 2, o / 2), s, style = Stroke(o, cap = StrokeCap.Round)) } }
@@ -370,12 +439,12 @@ val BarStyles = listOf("bars" to "Bars", "floor" to "Rising", "dots" to "Dots", 
 @Composable fun SongRow(s: Song, touch: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val from = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.pointerInput(s.id) { detectTapGestures { s.control?.sessionActivity?.go(from); touch() } }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Pop(s.id) { Cover(s, 64.dp, CapLook.get(from)) }
+            Pop(s.id) { Cover(s, HEAD, CapLook.get(from)) }
             Column(Modifier.weight(1f)) {
                 Text(s.title, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                if (s.artist.isNotEmpty()) Text(s.artist, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+                if (s.artist.isNotEmpty()) Text(s.artist, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (s.length > 0) {
@@ -411,7 +480,7 @@ val BarStyles = listOf("bars" to "Bars", "floor" to "Rising", "dots" to "Dots", 
         Row(Modifier.pointerInput(t.id) { detectTapGestures { t.open?.go(from); touch() } }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Blob(MaterialShapes.Cookie7Sided, 56.dp, c.primaryContainer, c.onPrimaryContainer) { LineIcon(Icons.timer, 28.dp) }
             Column(Modifier.weight(1f)) {
-                Text(ticking(t), color = if (t.zero == null) c.onSurfaceVariant else c.onSurface, style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
+                Text(ticking(t), color = if (t.zero == null) c.onSurfaceVariant else c.onSurface, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
                 Text(listOf(if (t.up) "Stopwatch" else "Timer", if (t.zero == null) "paused" else "", t.label.takeIf { it.isNotEmpty() && !it.equals("timer", true) && !it.equals("stopwatch", true) }.orEmpty()).filter { it.isNotEmpty() }.joinToString(", "),
                     color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             }
@@ -425,11 +494,11 @@ val BarStyles = listOf("bars" to "Bars", "floor" to "Rising", "dots" to "Dots", 
 @Composable fun PowerRow(p: Power) {
     val c = MaterialTheme.colorScheme
     val fill by animateFloatAsState(p.percent / 100f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "charge")
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Blob(MaterialShapes.Cookie7Sided, 56.dp, Amber, OnAmber) { LineIcon(Icons.bolt, 28.dp) }
             Column {
-                Text("${p.percent}%", color = c.onSurface, style = MaterialTheme.typography.headlineMedium)
+                Text("${p.percent}%", color = c.onSurface, style = MaterialTheme.typography.titleLarge)
                 Text(p.minutes?.let { "Full in about ${if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min"}" } ?: "Charging", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }

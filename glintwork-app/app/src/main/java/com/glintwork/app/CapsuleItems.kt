@@ -27,25 +27,25 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.*
 
 /** One thing the capsule can show. Each has an icon, a short text and maybe a picture and a progress, so every side and circle can draw it. */
-sealed class Item(val id: String, val kind: String, val icon: ImageVector, val name: String, val pill: Int) {
+sealed class Item(val id: String, val kind: String, val icon: ImageVector, val name: String) {
     open val short: String get() = name
     open val picture: ImageBitmap? get() = null
     open val color: Int get() = 0
     open fun part(): Float? = null
 }
-class SongItem(val s: Song) : Item("song|${s.id}", "music", Icons.note, s.title, 164) { override val picture get() = s.art; override fun part() = s.progress() }
-class TimerItem(val t: Timing, private val most: Long) : Item("timer|${t.id}", "timer", Icons.timer, if (t.up) "Stopwatch" else "Timer", if (t.left() >= 3_600_000) 216 else 200) { override val short get() = t.text(); override fun part() = if (t.up || most <= 0) null else (t.left().toFloat() / most).coerceIn(0f, 1f) }
-class PowerItem(val p: Power) : Item("power", "power", Icons.bolt, "Charging", 188) { override val short get() = "${p.percent}%"; override fun part() = p.percent / 100f }
-class DotsItem(val cam: Boolean, val mic: Boolean) : Item("dots|$cam$mic", "dots", if (cam) Icons.camera else Icons.mic, if (cam && mic) "Camera and microphone in use" else if (cam) "Camera in use" else "Microphone in use", 164) { override val short get() = if (cam) "Camera" else "Mic" }
+class SongItem(val s: Song) : Item("song|${s.id}", "music", Icons.note, s.title) { override val picture get() = s.art; override fun part() = s.progress() }
+class TimerItem(val t: Timing, private val most: Long) : Item("timer|${t.id}", "timer", Icons.timer, if (t.up) "Stopwatch" else "Timer") { override val short get() = t.text(); override fun part() = if (t.up || most <= 0) null else (t.left().toFloat() / most).coerceIn(0f, 1f) }
+class PowerItem(val p: Power) : Item("power", "power", Icons.bolt, "Charging") { override val short get() = "${p.percent}%"; override fun part() = p.percent / 100f }
+class DotsItem(val cam: Boolean, val mic: Boolean) : Item("dots|$cam$mic", "dots", if (cam) Icons.camera else Icons.mic, if (cam && mic) "Camera and microphone in use" else if (cam) "Camera in use" else "Microphone in use") { override val short get() = if (cam) "Camera" else "Mic" }
 /** A notification: a message, a download or a call. */
-class NoteItem(val key: String, kind: String, val pkg: String, title: String, val text: String, override val color: Int, override val picture: ImageBitmap?, val actions: List<Pair<String, PendingIntent>>, val reply: Pair<PendingIntent, RemoteInput>?, val open: PendingIntent?, val progress: Float?, val since: Long?, private val level: Int = 0, private val app: String = "", private val face: ImageBitmap? = null, /** Marked by its app as happening right now. */ val live: Boolean = false, private val brief: String? = null) :
-    Item("$kind|$key", kind, when (kind) { "call" -> Icons.call; "record" -> Icons.record; "progress" -> if (live) Icons.next else Icons.down; else -> Icons.bell }, title, when (kind) { "call", "record" -> 208; "progress" -> 176; else -> 280 }) {
+class NoteItem(val key: String, kind: String, val pkg: String, title: String, val text: String, override val color: Int, override val picture: ImageBitmap?, val actions: List<Pair<String, PendingIntent>>, val reply: Pair<PendingIntent, RemoteInput>?, val open: PendingIntent?, val progress: Float?, val since: Long?, private val level: Int = 0, /** The app's name. */ val app: String = "", private val face: ImageBitmap? = null, /** Marked by its app as happening right now. */ val live: Boolean = false, private val brief: String? = null, /** [picture] is only the flat sign from the status bar, so it goes on a badge. */ val flat: Boolean = false, /** The button that ends a call, and the one that takes it. */ val ends: String? = null, val takes: String? = null) :
+    Item("$kind|$key", kind, when (kind) { "call" -> Icons.call; "record" -> Icons.record; "progress" -> if (live) Icons.next else Icons.down; else -> Icons.bell }, title) {
     override val short get() = when (kind) { "progress" -> brief ?: progress?.let { "${(it * 100).toInt()}%" } ?: if (live) name else "..."; "call", "record" -> since?.let { val s = ((System.currentTimeMillis() - it) / 1000).coerceAtLeast(0); "%d:%02d".format(s / 60, s % 60) } ?: if (kind == "call") "Call" else "REC"; else -> name }
     override fun part() = progress
     /** Only the app's icon and name. */
     private val closed by lazy { NoteItem(key, kind, pkg, app, "New notification", color, face, emptyList(), null, open, null, null) }
     /** The same, but nobody can write a reply on a locked phone. */
-    private val bare by lazy { NoteItem(key, kind, pkg, name, text, color, picture, actions, null, open, progress, since) }
+    private val bare by lazy { NoteItem(key, kind, pkg, name, text, color, picture, actions, null, open, progress, since, app = app, flat = flat) }
     /** What a locked phone may show, or null for nothing at all. */
     fun locked(say: String): NoteItem? = when { level <= 0 || app.isEmpty() || say != "app" && say != "android" -> null; say == "android" && level == 2 -> bare; else -> closed }
 }
@@ -57,11 +57,11 @@ fun lockLevel(c: Context, n: Notification, r: android.service.notification.Notif
         Notification.VISIBILITY_PRIVATE in own || n.visibility != Notification.VISIBILITY_PUBLIC && set("lock_screen_allow_private_notifications", 0) != 1 -> 1
         else -> 2 }
 }.getOrDefault(1)
-class TorchItem(val level: Int, val top: Int) : Item("torch", "torch", Icons.light, "Flashlight", 172) { override val short get() = if (top > 1) "${level * 100 / top}%" else "On"; override fun part() = if (top > 1) level.toFloat() / top else null }
-class VolumeItem(val level: Int, val top: Int) : Item("volume", "volume", if (level == 0) Icons.mute else Icons.sound, "Volume", 176) { override val short get() = "${level * 100 / top.coerceAtLeast(1)}%"; override fun part() = level.toFloat() / top.coerceAtLeast(1) }
-class NetItem(val down: Long, val up: Long) : Item("net", "net", Icons.wifi, "Network speed", 236) { override val short get() = speed(maxOf(down, up)); companion object { fun speed(b: Long) = if (b >= 1_000_000) "%.1f MB/s".format(b / 1e6) else "${b / 1000} KB/s" } }
-class MomentItem(val what: String, icon: ImageVector, name: String, override val color: Int) : Item("moment|$what|${SystemClock.elapsedRealtime()}", "moment", icon, name, 260)
-class CardItem(val card: CapCard) : Item("card|${card.id}", "card", card.icon, card.name, (172 + card.name.length * 8).coerceIn(188, 250))
+class TorchItem(val level: Int, val top: Int) : Item("torch", "torch", Icons.light, "Flashlight") { override val short get() = if (top > 1) "${level * 100 / top}%" else "On"; override fun part() = if (top > 1) level.toFloat() / top else null }
+class VolumeItem(val level: Int, val top: Int) : Item("volume", "volume", if (level == 0) Icons.mute else Icons.sound, "Volume") { override val short get() = "${level * 100 / top.coerceAtLeast(1)}%"; override fun part() = level.toFloat() / top.coerceAtLeast(1) }
+class NetItem(val down: Long, val up: Long) : Item("net", "net", Icons.wifi, "Network speed") { override val short get() = speed(maxOf(down, up)); companion object { fun speed(b: Long) = if (b >= 1_000_000) "%.1f MB/s".format(b / 1e6) else "${b / 1000} KB/s" } }
+class MomentItem(val what: String, icon: ImageVector, name: String, override val color: Int) : Item("moment|$what|${SystemClock.elapsedRealtime()}", "moment", icon, name)
+class CardItem(val card: CapCard) : Item("card|${card.id}", "card", card.icon, card.name)
 
 class MomentKind(val id: String, val group: String, val title: String, val text: String, val icon: ImageVector)
 val MomentKinds = listOf(
@@ -127,16 +127,27 @@ class Moments(private val s: AccessibilityService, private val scope: CoroutineS
     }
 }
 
+/** The same color, light enough to read on the black capsule. Some apps use one that is nearly black. */
+fun onBlack(v: Int): Int { val full = v or 0xFF000000.toInt(); for (i in 0..10) { val it = androidx.core.graphics.ColorUtils.blendARGB(full, -1, i / 10f); if (androidx.core.graphics.ColorUtils.calculateContrast(it, 0xFF000000.toInt()) >= 10.0) return it }; return -1 }
+
 /** Reads a notification into something the capsule can show. */
+/** Whether a call's button takes the call, or ends it. Android's own call notices say so. Otherwise its color tells, and then its name. */
+private fun role(a: Notification.Action, x: android.os.Bundle, takes: Boolean): Boolean {
+    val said = (if (takes) listOf(Notification.EXTRA_ANSWER_INTENT) else listOf(Notification.EXTRA_HANG_UP_INTENT, Notification.EXTRA_DECLINE_INTENT)).mapNotNull { x.getParcelable(it, PendingIntent::class.java) }
+    if (said.isNotEmpty()) return a.actionIntent in said
+    val ink = (a.title as? android.text.Spanned)?.getSpans(0, a.title.length, android.text.style.ForegroundColorSpan::class.java)?.firstOrNull()?.foregroundColor
+    if (ink != null) { val h = FloatArray(3); android.graphics.Color.colorToHSV(ink, h); if (h[1] > .3f) return if (takes) h[0] in 80f..170f else h[0] < 20f || h[0] > 340f }
+    val t = a.title.toString().lowercase(); return (if (takes) listOf("answer", "accept") else listOf("hang up", "end", "decline", "reject", "dismiss")).any { Regex("\\b$it\\b") in t }
+}
 fun noteItem(c: Context, n: android.service.notification.StatusBarNotification, kind: String, tint: Int? = null, level: Int = 0, live: Boolean = false): NoteItem? = runCatching {
     val o = n.notification; val x = o.extras; fun t(k: String) = x.getCharSequence(k)?.toString()?.trim().orEmpty()
     val app = c.packageManager.run { runCatching { getApplicationLabel(getApplicationInfo(n.packageName, 0)).toString() }.getOrDefault("") }
     val top = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0); val at = x.getInt(Notification.EXTRA_PROGRESS, 0)
-    val pic = (o.getLargeIcon() ?: o.smallIcon)?.loadDrawable(c)?.let { d -> if (o.getLargeIcon() == null) d.setTint(if (o.color == 0) -1 else o.color or 0xFF000000.toInt()); val b = android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888); d.setBounds(0, 0, 120, 120); d.draw(android.graphics.Canvas(b)); b }
+    val pic = (o.getLargeIcon() ?: o.smallIcon)?.loadDrawable(c)?.let { d -> if (o.getLargeIcon() == null) d.setTint(if (o.color == 0) -1 else onBlack(o.color)); val b = android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888); d.setBounds(0, 0, 120, 120); d.draw(android.graphics.Canvas(b)); b }
     val face = if (level > 0 || live) runCatching { c.packageManager.getApplicationIcon(n.packageName).toBitmap(120, 120).asImageBitmap() }.getOrNull() else null
     val all = o.actions.orEmpty().filter { it.actionIntent != null && !it.title.isNullOrBlank() }
     NoteItem(n.key, kind, n.packageName, t(Notification.EXTRA_TITLE).let { n -> n.split(": ").let { if (it.size == 2 && it[0] == it[1]) it[0] else n } }.ifEmpty { app }, t(Notification.EXTRA_TEXT).ifEmpty { t(Notification.EXTRA_SUB_TEXT) }, tint ?: if (o.color == 0) 0 else o.color or 0xFF000000.toInt(), if (kind == "record") null else if (live && o.getLargeIcon() == null && face != null) face else pic?.asImageBitmap(),
         all.filter { it.remoteInputs == null }.map { it.title.toString() to it.actionIntent }, all.firstNotNullOfOrNull { a -> a.remoteInputs?.firstOrNull { it.allowFreeFormInput }?.let { a.actionIntent to it } }, o.contentIntent,
         if (top > 0 && !x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) (at.toFloat() / top).coerceIn(0f, 1f) else null, if ((kind == "call" || kind == "record") && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) o.`when` else null,
-        level, app, face, live, o.shortCriticalText?.toString()?.trim()?.takeIf { it.isNotEmpty() })
+        level, app, face, live, o.shortCriticalText?.toString()?.trim()?.takeIf { it.isNotEmpty() }, o.getLargeIcon() == null && kind != "record" && !(live && face != null), if (kind == "call") all.firstOrNull { role(it, x, false) }?.title?.toString() else null, if (kind == "call") all.firstOrNull { role(it, x, true) }?.title?.toString() else null)
 }.onFailure { Link.log("cannot read a notification: ${it.javaClass.simpleName}") }.getOrNull()

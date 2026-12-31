@@ -52,7 +52,7 @@ private val Night @Composable get() = if (MaterialTheme.colorScheme.background.l
     SpringCard(listOf(36.dp, 36.dp, 36.dp, 36.dp), Color(0xFF17483F), modifier.fillMaxWidth().growsFrom("capsule/home"), Color(0xFFD9FBEF), go) { _ ->
         Column {
             Box(Modifier.fillMaxWidth().height(104.dp).clearAndSetSemantics {}) {
-                CapTheme(k, Example.song) { Island(Example, k, true, false, 32.dp, 38.dp, Hands({}, {}, {}, {}), out0 = true) }
+                CapTheme(k, Example.song) { Island(Example, k, true, false, 30.dp, 44.dp, Hands({}, {}, {}, {}), out0 = true) }
                 // The whole card is one button, so touches don't reach the capsule on it.
                 Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null, onClick = go))
             }

@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -91,13 +92,13 @@ class CapCards private constructor(private val app: Context) {
                 is VolumeItem -> Level(i.icon, "Volume", i.level.toFloat() / i.top, hands) { v -> volume(x, v) }
                 is NetItem -> Line(i, "Down ${NetItem.speed(i.down)}  Up ${NetItem.speed(i.up)}"); is DotsItem -> Line(i, "An app is using it now"); is MomentItem -> Line(i, ""); is CardItem -> {} } }
 @Composable private fun Line(i: Item, sub: String) { val c = MaterialTheme.colorScheme
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Blob(MaterialShapes.Cookie7Sided, 56.dp, c.primary, c.onPrimary) { LineIcon(i.icon, 28.dp) }
-        Column { Text(i.name, color = c.onSurface, style = MaterialTheme.typography.titleMedium); if (sub.isNotEmpty()) Text(sub, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) } } }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Blob(MaterialShapes.Cookie7Sided, HEAD, c.primary, c.onPrimary) { LineIcon(i.icon, 28.dp) }
+        Column { Text(i.name, color = c.onSurface, style = MaterialTheme.typography.titleLarge); if (sub.isNotEmpty()) Text(sub, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) } } }
 
 /** One slider with a big icon. It keeps up with your finger and doesn't jump when Android reports back late. */
 @Composable private fun Level(icon: ImageVector, name: String, now: Float, hands: Hands, set: (Float) -> Unit) { val c = MaterialTheme.colorScheme
     var at by remember { mutableFloatStateOf(now) }; var held by remember { mutableStateOf(false) }; LaunchedEffect(now, held) { if (!held) at = now }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.primaryContainer, c.onPrimaryContainer) { LineIcon(icon, 24.dp) }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Blob(MaterialShapes.Cookie7Sided, HEAD, c.primaryContainer, c.onPrimaryContainer) { LineIcon(icon, 28.dp) }
         Slider(at.coerceIn(0f, 1f), { held = true; at = it; hands.touch(); set(it) }, Modifier.weight(1f).semantics { contentDescription = name }, onValueChangeFinished = { held = false }) } }
 /** The helper needs a moment for each change, so only the newest one waits in line. */
 object Bright {
@@ -111,25 +112,33 @@ fun torch(x: Context, v: Float) { val m = x.getSystemService(CameraManager::clas
 /** The back flashlight, and how many levels it has. */
 fun lamp(m: CameraManager): Pair<String, Int>? = runCatching { m.cameraIdList.firstNotNullOfOrNull { id -> val k = m.getCameraCharacteristics(id); if (k[android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE] == true && k[android.hardware.camera2.CameraCharacteristics.LENS_FACING] == android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK) id to (k[android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL] ?: 1) else null } }.getOrNull()
 
+/** The picture at the start of every card. */ val HEAD = 56.dp
+private val EndCall = Color(0xFFD32F35); private val TakeCall = Color(0xFF1A7F45)
+/** How long a call has lasted, second by second. */
+@Composable private fun lasting(i: NoteItem): String { var t by remember(i) { mutableStateOf(i.short) }; LaunchedEffect(i) { while (true) { t = i.short; delay(1000) } }; return t }
 @Composable private fun NoteRow(i: NoteItem, k: CapLook, hands: Hands) { val c = MaterialTheme.colorScheme; val x = LocalContext.current
     var typing by remember { mutableStateOf(false) }; var text by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.pointerInput(i.key) { detectTapGestures { i.open?.go(x); hands.close() } }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            if (i.picture != null) Image(i.picture, null, Modifier.size(52.dp).clip(CircleShape), contentScale = ContentScale.Crop) else Blob(MaterialShapes.Cookie7Sided, 52.dp, c.primaryContainer, c.onPrimaryContainer) { LineIcon(i.icon, 26.dp) }
-            Column(Modifier.weight(1f)) { Text(i.name, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium); if (i.text.isNotEmpty()) Text(i.text, color = c.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium) } }
+            if (i.flat) Sign(i, HEAD) else if (i.picture != null) Image(i.picture, null, Modifier.size(HEAD).clip(CircleShape), contentScale = ContentScale.Crop) else Blob(MaterialShapes.Cookie7Sided, HEAD, c.primaryContainer, c.onPrimaryContainer) { LineIcon(i.icon, 28.dp) }
+            Column(Modifier.weight(1f)) { Text(i.name, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge); val sub = if (i.kind == "call" && i.since != null) "${i.text.ifEmpty { "Call" }}  ${lasting(i)}" else i.text; if (sub.isNotEmpty()) Text(sub, color = c.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")) } }
         i.progress?.let { LinearWavyProgressIndicator({ it }, Modifier.fillMaxWidth().clearAndSetSemantics {}, color = c.primary, trackColor = c.surfaceContainerHigh) }
-        if (typing) LetGo { typing = false; hands.typing(false) }
+        if (typing) { LetGo { Link.log("reply: keyboard closed"); typing = false; hands.typing(false) }; DisposableEffect(Unit) { Link.log("reply to ${i.pkg} started"); onDispose { Link.log("reply box closed") } } }
         if (typing) { fun send() { val (go, input) = i.reply ?: return; if (text.isBlank()) return
-                val out = Intent(); RemoteInput.addResultsToIntent(arrayOf(input), out, Bundle().apply { putCharSequence(input.resultKey, text) }); runCatching { go.send(x, 0, out) }.onFailure { Link.log("reply failed: ${it.javaClass.simpleName}") }; hands.typing(false); hands.close() }
-            Typing("Reply", text, { text = it; hands.touch() }, ImeAction.Send) { send() } }
+                val out = Intent(); RemoteInput.addResultsToIntent(arrayOf(input), out, Bundle().apply { putCharSequence(input.resultKey, text.trim()) }); RemoteInput.setResultsSource(out, RemoteInput.SOURCE_FREE_FORM_INPUT); runCatching { go.send(x, 0, out) }.onSuccess { Link.log("reply sent to ${i.pkg}") }.onFailure { Link.log("reply to ${i.pkg} failed: ${it.javaClass.simpleName}") }; hands.typing(false); hands.close() }
+            Typing("Reply to ${i.name}", text, { text = it; hands.touch() }, ImeAction.Send, true) { send() } }
         val some = i.actions.take(if (i.reply != null) 2 else 3)
         if (!typing && (some.isNotEmpty() || i.reply != null)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            @Composable fun Do(name: String, go: () -> Unit) = FilledTonalButton({ hands.touch(); go() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(8.dp)) { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (i.reply != null) Do("Reply") { typing = true; hands.typing(true) }
-            some.forEach { (name, go) -> Do(name) { go.go(x); if (i.kind == "note") hands.close() } } }
+            @Composable fun Do(name: String, go: () -> Unit) = FilledTonalButton({ hands.touch(); go() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shapes = ButtonDefaults.shapes(), contentPadding = PaddingValues(8.dp),
+                colors = if (name == i.ends) ButtonDefaults.filledTonalButtonColors(EndCall, Color.White) else if (name == i.takes) ButtonDefaults.filledTonalButtonColors(TakeCall, Color.White) else ButtonDefaults.filledTonalButtonColors()) {
+                if (name == i.ends || name == i.takes) { Box(if (name == i.ends) Modifier.rotate(135f) else Modifier) { LineIcon(Icons.call, 20.dp) }; Spacer(Modifier.width(6.dp)) }; Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            some.forEach { (name, go) -> Do(name) { go.go(x); if (i.kind == "note") hands.close() } }
+            // Last, so it sits under the thumb, where Android has it too.
+            if (i.reply != null) Do("Reply") { typing = true; hands.typing(true) } }
     } }
-@Composable private fun Typing(hint: String, text: String, set: (String) -> Unit, end: ImeAction, done: () -> Unit) { val f = remember { FocusRequester() }
-    OutlinedTextField(text, set, Modifier.fillMaxWidth().focusRequester(f), placeholder = { Text(hint) }, singleLine = true, shape = CircleShape, keyboardOptions = KeyboardOptions(imeAction = end), keyboardActions = KeyboardActions { done() })
+@Composable private fun Typing(hint: String, text: String, set: (String) -> Unit, end: ImeAction, /** Has a button to send, and room for more lines. */ sends: Boolean = false, done: () -> Unit) { val f = remember { FocusRequester() }
+    OutlinedTextField(text, set, Modifier.fillMaxWidth().focusRequester(f), placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = !sends, maxLines = if (sends) 4 else 1, shape = RoundedCornerShape(28.dp),
+        trailingIcon = if (!sends) null else { { androidx.compose.material3.FilledIconButton(done, Modifier.padding(end = 4.dp), enabled = text.isNotBlank()) { LineIcon(Icons.send, 22.dp) } } }, keyboardOptions = KeyboardOptions(imeAction = end, capitalization = if (sends) androidx.compose.ui.text.input.KeyboardCapitalization.Sentences else androidx.compose.ui.text.input.KeyboardCapitalization.None), keyboardActions = KeyboardActions { done() })
     LaunchedEffect(Unit) { delay(150); runCatching { f.requestFocus() } } }
 
 fun qr(text: String): ImageBitmap? = runCatching { val g = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2, EncodeHintType.CHARACTER_SET to "UTF-8"))

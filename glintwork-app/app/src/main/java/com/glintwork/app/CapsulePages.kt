@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
 
 private fun clock() = TimerItem(Timing("ex", "Timer", android.os.SystemClock.elapsedRealtime() + 299_000, 0, false, emptyList(), null), 300_000)
 private fun examples() = listOf("Music" to Example, "Two at once" to Show(listOf(Example.items[0], clock())), "Timer" to Show(listOf(clock())),
-    "Message" to Show(listOf(NoteItem("ex", "note", "", "Sam", "Are we still on for lunch?", 0, null, emptyList(), null, null, null, null))), "Charging" to Show(listOf(PowerItem(Power(72, 38)))))
+    "Message" to Show(listOf(NoteItem("ex", "note", "", "Sam", "Are we still on for lunch?", 0, null, emptyList(), null, null, null, null, app = "Messages"))), "Charging" to Show(listOf(PowerItem(Power(72, 38)))),
+    "Long message" to Show(listOf(NoteItem("ex2", "note", "", "Dinner moved to half past seven", "", 0, null, emptyList(), null, null, null, null, app = "Messages"))))
 
 val SplitKinds: List<Triple<String, String, () -> androidx.compose.ui.graphics.vector.ImageVector>> = listOf(Triple("call", "Calls", { Icons.call }), Triple("timer", "Timers", { Icons.timer }), Triple("live", "Deliveries, rides and directions", { Icons.next }), Triple("progress", "Downloads", { Icons.down }), Triple("record", "Screen recording", { Icons.record }))
 
@@ -39,10 +40,10 @@ val SplitKinds: List<Triple<String, String, () -> androidx.compose.ui.graphics.v
 private object OnStage { var which by mutableIntStateOf(0); var peek by mutableStateOf(false); var seen = 0L }
 
 /** The same capsule as the real one, on a small stage. It uses every option as you change it. */
-@Composable private fun Stage(k: CapLook, start: Int = 0) {
+@Composable private fun Stage(k: CapLook, start: Int = 0, /** Off where only one example makes sense. */ picks: Boolean = true) {
     val all = remember { examples() }; var which by OnStage::which; var peek by OnStage::peek; val m = MaterialTheme.motionScheme; val quiet = remember { mutableStateOf(false) }
     // Fresh when you come from elsewhere, unchanged when you come from another page of the capsule.
-    val stays = remember { android.os.SystemClock.uptimeMillis().let { val s = it - OnStage.seen < 1500; if (!s) { which = start; peek = false } else if (start != 0) which = start; s } }; DisposableEffect(Unit) { onDispose { OnStage.seen = android.os.SystemClock.uptimeMillis() } }; LaunchedEffect(Unit) { while (true) { OnStage.seen = android.os.SystemClock.uptimeMillis(); kotlinx.coroutines.delay(1000) } }
+    val stays = remember { android.os.SystemClock.uptimeMillis().let { val s = it - OnStage.seen < 1500; if (!s) { which = start; peek = false } else if (start != 0) which = start else if (which == 5 && picks) which = 0; s } }; DisposableEffect(Unit) { onDispose { OnStage.seen = android.os.SystemClock.uptimeMillis() } }; LaunchedEffect(Unit) { while (true) { OnStage.seen = android.os.SystemClock.uptimeMillis(); kotlinx.coroutines.delay(1000) } }
     val buzz = LocalHapticFeedback.current; val show = arrange(all[which].second.items, k)
     // Changing how the open card looks opens it, so you can see the change.
     LaunchedEffect(Unit) { snapshotFlow { listOf(k.openWide, k.openRound, k.effect, k.opens) }.collect { if (it != first.value) { if (first.value != null) peek = true; first.value = it } } }
@@ -51,13 +52,13 @@ private object OnStage { var which by mutableIntStateOf(0); var peek by mutableS
         val keep = Modifier.pointerInput(Unit) { awaitEachGesture { val from = awaitFirstDown(false).position; var slides = false; while (true) { val e = awaitPointerEvent(); if (e.changes.none { it.pressed }) break
             // A wobble during a tap is not a slide yet. This decides just before the page would.
             if (!slides) slides = (e.changes.first().position - from).getDistance() > viewConfiguration.touchSlop * .7f; if (slides) e.changes.forEach { if (it.positionChanged()) it.consume() } } } }
-        val high by animateDpAsState(if (which == 1) 340.dp else 248.dp, m.defaultSpatialSpec(), label = "stage"); val tall by animateDpAsState(38.dp * (k.tall / 100f), m.defaultSpatialSpec(), label = "tall"); val top by animateDpAsState((22 + k.dy).coerceAtLeast(4).dp, m.defaultSpatialSpec(), label = "top")
+        val high by animateDpAsState(if (which == 1) 340.dp else 248.dp, m.defaultSpatialSpec(), label = "stage"); val tall by animateDpAsState(44.dp * (k.tall / 100f), m.defaultSpatialSpec(), label = "tall"); val top by animateDpAsState((22 + k.dy).coerceAtLeast(4).dp, m.defaultSpatialSpec(), label = "top")
         Surface(Modifier.staysPut("capsule stage").then(if (stays) Modifier else Modifier.rise(0)).then(keep).fillMaxWidth().height(high).semantics { contentDescription = "Preview of the capsule" }, RoundedCornerShape(48.dp), Color(0xFF17483F)) { Box {
             CapTheme(k, show.song) { CompositionLocalProvider(LocalOpening provides if (stays) quiet else LocalOpening.current) { Island(show, k, true, peek, top, tall, Hands({ peek = !peek; buzz.performHapticFeedback(HapticFeedbackType.Confirm) }, { peek = false }, { peek = true }, {}, { peek = true }), out0 = stays) } }
-            Box(Modifier.align(Alignment.TopCenter).padding(top = 34.dp).size(14.dp).background(Color(0xFF26302E), CircleShape))
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 37.dp).size(14.dp).background(Color(0xFF26302E), CircleShape))
             Text(if (peek) "Tap to close" else "Tap the capsule", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp).clearAndSetSemantics {}, Color(0xFFB9F6E3), style = MaterialTheme.typography.labelMedium)
         } }
-        Choices(all.mapIndexed { i, (n, _) -> i to n }, which) { which = it }
+        if (picks) Choices(all.mapIndexed { i, (n, _) -> i to n }, which) { which = it }
     }
 }
 private val first = mutableStateOf<List<Any>?>(null)
@@ -227,9 +228,10 @@ private val first = mutableStateOf<List<Any>?>(null)
                     Toggle(8, 10, "Network speed", "While something downloads or uploads", Icons.wifi, k.net) { k.net = it }
                     Toggle(9, 10, "Screen recording", say("Time and Stop. Android's own red chip by the clock stays too"), Icons.record, k.record && !need) { v -> hear(v) { k.record = it } } } }
                 if (k.notes) { item { Heading("Notifications") }
+                    item { Column(Modifier.padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) { Text("Layout of long messages", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall); Choices(listOf("middle" to "Centered", "row" to "Beside the icon"), k.notesLay) { k.notesLay = it }; Stage(k, 5, false) } }
                     item { Stack { Amount("Stay for", k.notesFor, 2..15, "${k.notesFor} s") { k.notesFor = it } } }
                     item { Column(Modifier.padding(top = 3.dp), Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Open by themselves", "Shows the whole message right away", Icons.up, k.notesOpen) { k.notesOpen = it }; Pick(1, 2, "Which apps", k.notesApps.say, Icons.grid) { open("rules/notes") } } }
-                    item { Note("Android still shows its own pop-up too. Notifications never appear in the capsule while the phone is locked.") } }
+                    item { Note("When Android shows its own banner, the capsule waits until it's gone. Notifications never appear in the capsule while the phone is locked.") } }
                 if (k.net) { item { Heading("Network speed") }; item { Stack { Amount("Show it above", k.netOver, 1..50, "${k.netOver / 10f} MB/s") { k.netOver = it } } } }
                 item { Heading("Privacy") }
                 item { Pick(0, 1, "Camera and microphone in use", "Has its own page", Icons.camera) { open("dots/row") } }

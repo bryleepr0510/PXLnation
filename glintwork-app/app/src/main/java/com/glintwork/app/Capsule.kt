@@ -76,7 +76,10 @@ class Capsule private constructor(private val app: Context) {
     var timer by mutableStateOf<Timing?>(null)
     var power by mutableStateOf<Power?>(null)
     var example by mutableStateOf(false)
+    /** Android's own banner is up, for a message or for as long as a call rings. The capsule makes room for it. */
+    var banner by mutableStateOf(false); var ringBanner by mutableStateOf(false)
     /** The newest notification, a call, downloads, a short pop-up, the volume and the network speed. */
+    /** You are writing in the capsule, so nothing may take its place. */ var typing by mutableStateOf(false)
     var note by mutableStateOf<NoteItem?>(null); var call by mutableStateOf<NoteItem?>(null); var record by mutableStateOf<NoteItem?>(null); var rings by mutableStateOf<String?>(null); var loads by mutableStateOf(emptyList<NoteItem>())
     var moment by mutableStateOf<MomentItem?>(null); var level by mutableStateOf<VolumeItem?>(null); var net by mutableStateOf<NetItem?>(null)
     val showing get() = on && live
@@ -187,8 +190,8 @@ class CapsuleListener : NotificationListenerService() {
         if (hush(n)) return
         // Read even with calls turned off, only so that nothing covers Answer and Decline.
         if (n.notification.category == Notification.CATEGORY_CALL) { val type = n.notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
-            if (type == 1 || type == 0 && n.notification.fullScreenIntent != null && !n.notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) capsule.rings = n.key else if (capsule.rings == n.key) capsule.rings = null }
-        alert(n); extra(n); val t = read(n); chip(n, t != null); if (t != null) timings[n.key] = t else if (timings.remove(n.key) == null) return; pickTimer() }
+            if (type == 1 || type == 0 && n.notification.fullScreenIntent != null && !n.notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) { if (capsule.rings != n.key) capsule.ringBanner = peeks(n); capsule.rings = n.key } else if (capsule.rings == n.key) capsule.rings = null }
+        stepAside(n); alert(n); extra(n); val t = read(n); chip(n, t != null); if (t != null) { timings[n.key] = t; if (capsule.timers) { if (capsule.note?.key == n.key) capsule.note = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList() } } else if (timings.remove(n.key) == null) return; pickTimer() }
     /** Remembers which apps get a chip from Android for something our capsule shows as well. */
     private fun chip(n: StatusBarNotification, timer: Boolean) { val o = n.notification
         if (o.flags and Notification.FLAG_PROMOTED_ONGOING != 0 && (if (timer) capsule.timers else look.live && o.category != Notification.CATEGORY_CALL) && n.packageName !in capsule.chips) capsule.chips += n.packageName }
@@ -198,21 +201,49 @@ class CapsuleListener : NotificationListenerService() {
         if (n.packageName == packageName) return; val o = n.notification; val x = o.extras
         // Android's own screen recorder. Its channel keeps this name in every language.
         if (n.packageName == "com.android.systemui" && o.channelId == "screen_record") { capsule.record = if (look.record && n.isOngoing && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) noteItem(this, n, "record", 0xFFE5484D.toInt()) else null; if (n.isOngoing) return }
-        if (look.calls && o.category == Notification.CATEGORY_CALL && (n.isOngoing || o.fullScreenIntent != null)) { capsule.call = noteItem(this, n, "call"); return }
+        // Ringing and talking share one notification. The first word of it may come before it's marked as ongoing, so the kind of call counts too, and it never stays behind as a message.
+        if (o.category == Notification.CATEGORY_CALL && (n.isOngoing || o.fullScreenIntent != null || x.getInt(Notification.EXTRA_CALL_TYPE, 0) != 0)) {
+            if (capsule.note?.key == n.key) capsule.note = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList()
+            if (look.calls) capsule.call = noteItem(this, n, "call"); return }
         val moving = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
         // Timers have their own place, so a clock's live update isn't shown twice.
         val live = look.live && (o.flags and Notification.FLAG_PROMOTED_ONGOING != 0 || o.isRequestPromotedOngoing && o.hasPromotableCharacteristics()) && o.category != Notification.CATEGORY_CALL && read(n) == null
         if ((moving && look.progress || live) && !x.containsKey(Notification.EXTRA_MEDIA_SESSION)) { noteItem(this, n, "progress", live = live)?.let { loads[n.key] = it }; capsule.loads = loads.values.toList(); return }
         if (loads.remove(n.key) != null) capsule.loads = loads.values.toList()
         if (!look.notes || n.isOngoing || moving || !look.notesApps.allows(n.packageName) || o.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        // A clock counts here, so its first notice, before it says how long, isn't a message.
+        if (capsule.timers && (o.category == Notification.CATEGORY_STOPWATCH || read(n) != null)) return
         val now = SystemClock.elapsedRealtime(); val before = popped[n.key]; if (before != null && (o.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 || now - before < 2_000)) return
         val r = Ranking(); if (!currentRanking.getRanking(n.key, r) || r.importance < NotificationManager.IMPORTANCE_DEFAULT || !r.matchesInterruptionFilter()) return
         // The app asked for this one to stay private.
         if (o.visibility == Notification.VISIBILITY_SECRET) return
-        popped[n.key] = now; capsule.note = noteItem(this, n, "note", look.notesApps.colors.color(n.packageName), lockLevel(this, o, r))
+        // Another chat waits in Android's own list while you write.
+        if (capsule.typing && capsule.note?.key != n.key) return
+        popped[n.key] = now; val note = noteItem(this, n, "note", look.notesApps.colors.color(n.packageName), lockLevel(this, o, r))
+        waiting?.let { main.removeCallbacks(it.second); waiting = null }
+        if (!capsule.banner || aside != n.key) { capsule.note = note; return }
+        // The message has its turn once Android's banner has left.
+        val go = Runnable { waiting = null; if (!capsule.typing || capsule.note?.key == n.key) capsule.note = note }
+        waiting = n.key to go; main.postDelayed(go, bannerTime())
+    }
+    private val main = android.os.Handler(android.os.Looper.getMainLooper()); private var waiting: Pair<String, Runnable>? = null
+    private var aside: String? = null; private val back = Runnable { capsule.banner = false; aside = null }; private val peeked = mutableSetOf<String>()
+    /** Android keeps a banner for five seconds, or longer if you asked for more time in its settings. The rest is for sliding in and out, measured on Android 17: gone 6.6 s after the message came. */
+    private fun bannerTime() = getSystemService(android.view.accessibility.AccessibilityManager::class.java).getRecommendedTimeoutMillis(5_000, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS) + 1_700L
+    /** Whether Android shows its banner for this, by the same rules it uses. We never look at the screen for it. */
+    private fun peeks(n: StatusBarNotification): Boolean {
+        val o = n.notification; if (o.flags and Notification.FLAG_GROUP_SUMMARY != 0 && o.groupAlertBehavior == Notification.GROUP_ALERT_CHILDREN) return false
+        if (runCatching { Settings.Global.getInt(contentResolver, "heads_up_notifications_enabled", 1) }.getOrDefault(1) == 0) return false
+        if (!getSystemService(android.os.PowerManager::class.java).isInteractive || getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return false
+        val r = Ranking(); return currentRanking.getRanking(n.key, r) && r.importance >= NotificationManager.IMPORTANCE_HIGH && r.matchesInterruptionFilter() && r.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK == 0
+    }
+    private fun stepAside(n: StatusBarNotification) {
+        if (n.packageName == packageName) return; val o = n.notification; val again = !peeked.add(n.key)
+        if (n.isOngoing || o.category == Notification.CATEGORY_CALL || again && o.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 || o.flags and Notification.FLAG_GROUP_SUMMARY != 0 || !peeks(n)) return
+        capsule.banner = true; aside = n.key; main.removeCallbacks(back); main.postDelayed(back, bannerTime())
     }
     private val popped = mutableMapOf<String, Long>()
-    override fun onNotificationRemoved(n: StatusBarNotification) { lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
+    override fun onNotificationRemoved(n: StatusBarNotification) { peeked -= n.key; if (waiting?.first == n.key) { main.removeCallbacks(waiting!!.second); waiting = null }; if (aside == n.key) { main.removeCallbacks(back); main.postDelayed(back, 400) }; lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
     /** Running before paused, countdowns before stopwatches, and the one that ends first. */
     private fun pickTimer() { capsule.timer = timings.values.minWithOrNull(compareBy({ it.zero == null }, { it.up }, { it.left() })) }
 

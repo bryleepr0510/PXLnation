@@ -65,7 +65,7 @@ class CapLook private constructor(c: Context) {
     /** Every look and behavior above, saved under one name. */
     val whole = Group(p, "whole").adopt(size, paint, motion, touch, ways, sides, shut, many)
     // What it shows. Everything new starts off.
-    var notes by Kept(p, "notes", false); var notesFor by Kept(p, "notes.for", 5); var notesOpen by Kept(p, "notes.open", false); val notesApps = AppRule(p, "notes", "Apps that pop up")
+    var notes by Kept(p, "notes", false); var notesFor by Kept(p, "notes.for", 5); var notesOpen by Kept(p, "notes.open", false); var notesLay by Kept(p, "notes.lay", "middle"); val notesApps = AppRule(p, "notes", "Apps that pop up")
     var progress by Kept(p, "progress", false); var calls by Kept(p, "calls", true); var record by Kept(p, "record", false); var torch by Kept(p, "torch", false); var volume by Kept(p, "volume", false)
     /** What an app itself marks as live, such as a delivery, a ride or directions. */
     var live by Kept(p, "live", true)

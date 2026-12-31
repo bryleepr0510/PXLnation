@@ -45,6 +45,7 @@ object Icons {
     val play = line("M8 5.500l11 6.500-11 6.500z")
     val pause = line("M8 6v12M16 6v12")
     val previous = line("M18 6l-9 6 9 6zM6 6v12")
+    val send = line("M4 12l16-7-5 15-4-6zM11 14l9-9")
     val following = line("M6 6l9 6-9 6zM18 6v12")
     val up = line("M12 19V5M6 11l6-6 6 6")
     val down = line("M12 5v14M6 13l6 6 6-6")
