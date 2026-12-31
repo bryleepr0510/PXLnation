@@ -7,7 +7,7 @@ Make a Pixel phone look and act your way, without root. PXLnation is free and bu
 > **Early version.** It is still being tested, so things may change or break.
 
 ## Get it
-1. On the phone, open the [latest release](https://github.com/bryleepr0510/pixelation/releases/latest) and download the file ending in `.apk`.
+1. On the phone, open the [latest release](https://github.com/bryleepr0510/PXLnation/releases/latest) and download the file ending in `.apk`.
 2. Open the file. If Android asks, allow installs from your browser.
 3. If Accessibility later says "Restricted setting", open PXLnation's App info, tap the three dots and choose **Allow restricted settings**.
 

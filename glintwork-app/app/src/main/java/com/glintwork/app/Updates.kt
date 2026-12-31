@@ -71,7 +71,7 @@ class Updates private constructor(private val c: Context) {
         val tag = j.getString("tag_name"); val code = codeOf(tag) ?: return null; val all = j.getJSONArray("assets")
         val a = (0 until all.length()).map(all::getJSONObject).singleOrNull { it.getString("name").endsWith(".apk") } ?: return null
         val sha = a.optString("digest").removePrefix("sha256:").lowercase().takeIf { Regex("[0-9a-f]{64}").matches(it) } ?: return null
-        val url = a.getString("browser_download_url").takeIf { it.startsWith("$SITE/$REPO/releases/download/") } ?: return null
+        val url = a.getString("browser_download_url").takeIf { u -> HOMES.any { u.startsWith("$SITE/$it/releases/download/") } } ?: return null
         return Release(code, tag.removePrefix("v"), url, a.getLong("size"), sha, j.optString("body").take(4000))
     }
 
@@ -155,7 +155,8 @@ class Updates private constructor(private val c: Context) {
     /** Whether our own page is in front. */
     @Volatile var onScreen = false
     companion object {
-        const val REPO = "bryleepr0510/pixelation"; const val PAGE = "pixelation.updates"
+        /** The project's address, and the one it had before it was renamed. A download from anywhere else is refused. */
+        const val REPO = "bryleepr0510/PXLnation"; private val HOMES = listOf(REPO, "bryleepr0510/pixelation"); const val PAGE = "pixelation.updates"
         // Test builds ask a pretend release page on the computer that runs the virtual phone.
         private val API = if (BuildConfig.DEBUG) "http://10.0.2.2:8787" else "https://api.github.com"
         private val SITE = if (BuildConfig.DEBUG) "http://10.0.2.2:8787" else "https://github.com"
