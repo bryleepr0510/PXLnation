@@ -162,7 +162,7 @@ private val first = mutableStateOf<List<Any>?>(null)
                 item { Stack { Amount("Size", k.halo, 0..100, if (k.halo == 0) "None" else "${k.halo}%") { k.halo = it }; if (k.halo > 0) { Amount("Strength", k.haloLevel, 20..100, "${k.haloLevel}%") { k.haloLevel = it }; Amount("Fit", k.haloFit, 80..125, "${k.haloFit}%") { k.haloFit = it } } } }
                 if (k.halo > 0 && k.haloStyle == "hole") item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Spin", k.holeSpin, 0..250, if (k.holeSpin == 0) "Still" else "${k.holeSpin}%") { k.holeSpin = it } } } }
                 if (k.halo > 0) item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Glitter", k.glitter, 0..100, if (k.glitter == 0) "None" else "${k.glitter}%") { k.glitter = it }; if (k.glitter > 0) Amount("Glitter size", k.glitterSize, 60..180, "${k.glitterSize}%") { k.glitterSize = it } } } }
-                if (k.halo > 0) item { Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Pulse with the music", "Follows the bass while the helper runs", Icons.note, k.haloBeats) { k.haloBeats = it } } }
+                if (k.halo > 0) item { Column(Modifier.padding(top = 12.dp)) { Stack { Toggle(0, 2, "Pulse with the music", "Follows the bass while the helper runs", Icons.note, k.haloBeats) { k.haloBeats = it }; Toggle(1, 2, "Pulse with calls", "Its own rhythm. PXLnation never listens to calls", Icons.call, k.haloCalls) { k.haloCalls = it } } } }
                 if (k.halo > 0) item { ColorPick("Its color", k.haloColor, "Same as the accent") { k.haloColor = it } }
                 item { Column { Heading("Effect while open"); Choices(CapEffects, k.effect) { k.effect = it } } }
                 looks(k.paint)

@@ -40,7 +40,7 @@ class CapLook private constructor(c: Context) {
     var glitter: Int
         get() = if (haloStyle != "hole") glowGlitter else when (holeKind) { "rings" -> ringsGlitter; "band" -> bandGlitter; else -> vortexGlitter }
         set(v) { if (haloStyle != "hole") glowGlitter = v else when (holeKind) { "rings" -> ringsGlitter = v; "band" -> bandGlitter = v; else -> vortexGlitter = v } }
-    var glitterSize by paint.keep("halo.glitter.size", 100); var haloBeats by paint.keep("halo.beats", true); var haloColor by paint.keep("halo.color", 0); var lightEdge by paint.keep("light.edge", 70)
+    var glitterSize by paint.keep("halo.glitter.size", 100); var haloBeats by paint.keep("halo.beats", true); var haloCalls by paint.keep("halo.calls", true); var haloColor by paint.keep("halo.color", 0); var lightEdge by paint.keep("light.edge", 70)
     // Motion. Bounce -1 follows the choice for the whole app.
     val motion = Group(p, "motion")
     var speed by motion.keep("speed", 100); var bounce by motion.keep("bounce", -1); var opens by motion.keep("opens", "grow"); var arrives by motion.keep("arrives", "grow")

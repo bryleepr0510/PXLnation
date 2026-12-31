@@ -76,6 +76,7 @@ class CapsuleService : AccessibilityService() {
     private var hidden by mutableStateOf<String?>(null)
     /** A paused song leaves after a while. */
     private var stale by mutableStateOf(false)
+    /** The call that just ended. It stays for a moment, so the light can fade out. */ private var parted by mutableStateOf<NoteItem?>(null)
     private var touched by mutableIntStateOf(0)
     /** A timer that ran out a minute ago. The Clock app may keep its notification for hours. */
     private var over by mutableStateOf(false)
@@ -100,7 +101,7 @@ class CapsuleService : AccessibilityService() {
         // A timer that has run out already has its own card.
         if (!locked && capsule.ours) capsule.alarm?.takeIf { !(capsule.timers && !over && capsule.timer?.id == it.key) }?.let { first.add(0, it) }
         capsule.power?.takeIf { capsule.charging }?.let { first += PowerItem(it) }
-        if (!locked) { capsule.call?.takeIf { k.calls }?.let { l += it }; capsule.record?.takeIf { k.record }?.let { l += it }; capsule.note?.takeIf { k.notes }?.let { l += it }; l += capsule.loads.filter { if (it.live) k.live else k.progress }.take(4) } else capsule.note?.takeIf { k.notes }?.locked(k.lockSay)?.let { l += it }
+        if (!locked) { (capsule.call ?: parted)?.takeIf { k.calls }?.let { l += it }; capsule.record?.takeIf { k.record }?.let { l += it }; capsule.note?.takeIf { k.notes }?.let { l += it }; l += capsule.loads.filter { if (it.live) k.live else k.progress }.take(4) } else capsule.note?.takeIf { k.notes }?.locked(k.lockSay)?.let { l += it }
         capsule.level?.takeIf { k.volume }?.let { l += it }
         capsule.timer?.takeIf { capsule.timers && !over && (!locked || it.id.contains("clock")) }?.let { l += TimerItem(it, timerMost) }
         capsule.song?.takeIf { capsule.music && !stale && (it.playing || capsule.call == null || !k.calls) }?.let { l += SongItem(it) }
@@ -114,7 +115,7 @@ class CapsuleService : AccessibilityService() {
         // With nothing going on, your own cards may keep a small capsule around.
         if (ringing) return Show(listOfNotNull(capsule.call?.takeIf { k.calls && !locked && !(capsule.ringBanner && capsule.rings != null) }), false, false, !locked)
         if (open) only?.let { o -> val i = all.firstOrNull { alone(it, o) }; if (i != null) alone = i; (i ?: alone?.takeIf { alone(it, o) })?.let { return Show(listOf(it), cam, mic, false) } }
-        if (all.isNotEmpty()) return arrange(all, k, cam, mic, !locked, roomy, picked).also { it.locked = locked; it.dock = byHand && !locked && k.dock }
+        if (all.isNotEmpty()) return arrange(all, k, cam, mic, !locked, roomy, picked).also { it.ending = parted != null && capsule.call == null; it.locked = locked; it.dock = byHand && !locked && k.dock }
         val mine = if (!locked && (asked || k.rest == "cards")) cards.all.firstOrNull()?.let(::CardItem) else null
         return Show(listOfNotNull(mine ?: if (asked) DayItem(today()) else null), cam, mic, !locked).also { it.locked = locked; it.dock = byHand && !locked && k.dock }
     }
@@ -163,6 +164,9 @@ class CapsuleService : AccessibilityService() {
         scope.launch { snapshotFlow { listOf(typing, locked, k.lockTouch, k.lockDown, k.dx, k.dy, k.tall, k.wide, k.circles, k.blur, k.alpha, k.openWide, k.notes, k.moments.isNotBlank(), sideways, wideWin) }.drop(1).collect { view?.let { runCatching { wm.updateViewLayout(it, params(open)) } } } }
         scope.launch { snapshotFlow { k.moments.isNotBlank() && capsule.on }.collect { moments.listen(it) } }
         // A notification leaves by itself, unless you are reading it.
+        scope.launch { var last: Pair<NoteItem, Boolean>? = null
+            // Only if the capsule was showing the call, not when the Phone app itself was on the screen.
+            snapshotFlow { capsule.call?.let { it to !of(it, front) } }.collectLatest { c -> val (was, seen) = last ?: (null to false); last = c; parted = null; if (c == null && was?.since != null && seen && !open && k.haloCalls && k.halo > 0 && android.animation.ValueAnimator.areAnimatorsEnabled()) { parted = was; try { delay(900) } finally { parted = null } } } }
         scope.launch { snapshotFlow { ringing }.collect { if (it) open = false } }
         // In place of Android's pop-up, a call or an alarm shows its buttons right away.
         scope.launch { snapshotFlow { if (!capsule.ours) null else if (ringing) capsule.call?.key else capsule.alarm?.key }.collect { if (it != null) { typing = false; only = null; byHand = false; open = true } else if (urgent) open = false; urgent = it != null } }

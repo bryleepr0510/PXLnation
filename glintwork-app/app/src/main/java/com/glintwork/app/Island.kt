@@ -74,6 +74,9 @@ class Show(val items: List<Item>, val cam: Boolean = false, val mic: Boolean = f
     /** What a swipe up sends away. Short pop-ups don't count, so they never bring back what you sent away. */
     val id get() = items.filter { it.kind !in passing }.joinToString("\n") { if (it.kind == "net") "net" else it.id }
     val song get() = items.firstNotNullOfOrNull { (it as? SongItem)?.s }
+    /** Its call is over. */ var ending = false
+    /** What the light at the camera does for a call. It only knows that there is one, never how it sounds. */
+    val pulse get() = items.firstNotNullOfOrNull { (it as? NoteItem)?.takeIf { n -> n.kind == "call" } }.let { if (it == null) Pulse.None else if (ending) Pulse.End else if (it.since != null) Pulse.Talk else if (it.takes != null) Pulse.Ring else Pulse.None }
     companion object { val passing = setOf("power", "moment", "volume", "note") }
 }
 /** Worth a pill of its own while something else is going on. You choose which kinds. */
@@ -259,7 +262,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
             .pointerInput(open) { if (open) cardTouch(height, ::push, ::let) { now.close() } else pillTouch(k, { down = it }, ::push, ::let) { key ->
                 if (key == "up") now.away() else now.act(k.act(key)); if (key != "down") Buzz.play(ctx, k.buzz) } }) {
             // On a layer of its own, so the rest of the capsule isn't drawn again each time it moves.
-            Box(Modifier.matchParentSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, eye, { with(density) { (full.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, show.song?.playing == true && Sound.live, cam != null))
+            Box(Modifier.matchParentSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, eye, { with(density) { (full.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, show.song?.playing == true && Sound.live, cam != null, show.pulse))
             // A see-through shade behind words. It fades in below the camera, so the light and its glitter carry on softly behind them.
             Box(Modifier.matchParentSize().drawBehind {
                 val ink = back.value.copy(alpha = 1f); fun soft(a: Float) = arrayOf(0f to ink.copy(alpha = 0f), .3f to ink.copy(alpha = a * .16f), .65f to ink.copy(alpha = a * .7f), 1f to ink.copy(alpha = a))
