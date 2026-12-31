@@ -33,6 +33,8 @@ private fun clock() = TimerItem(Timing("ex", "Timer", android.os.SystemClock.ela
 private fun examples() = listOf("Music" to Example, "Two at once" to Show(listOf(Example.items[0], clock())), "Timer" to Show(listOf(clock())),
     "Message" to Show(listOf(NoteItem("ex", "note", "", "Sam", "Are we still on for lunch?", 0, null, emptyList(), null, null, null, null))), "Charging" to Show(listOf(PowerItem(Power(72, 38)))))
 
+val SplitKinds: List<Triple<String, String, () -> androidx.compose.ui.graphics.vector.ImageVector>> = listOf(Triple("call", "Calls", { Icons.call }), Triple("timer", "Timers", { Icons.timer }), Triple("live", "Deliveries, rides and directions", { Icons.next }), Triple("progress", "Downloads", { Icons.down }), Triple("record", "Screen recording", { Icons.record }))
+
 /** What the stage shows. Kept here, so it stays the same when you move between the capsule's pages. */
 private object OnStage { var which by mutableIntStateOf(0); var peek by mutableStateOf(false); var seen = 0L }
 
@@ -81,8 +83,8 @@ private val first = mutableStateOf<List<Any>?>(null)
             Pick(6, 8, "Several at once", "Second pill, live cards and soft blur", Icons.grid) { open("cap/many") }
             Pick(7, 8, "On the lock screen", if (!k.lock) "Off" else when (k.lockSay) { "app" -> "On. Notifications show only the app"; "android" -> "On. Notifications follow Android"; else -> "On, without notifications" }, Icons.lock) { open("cap/lock") } } }
         item { Heading("What it shows") }
-        item { val on = listOf(cap.music, cap.timers, cap.charging, k.notes, k.calls, k.progress, k.torch, k.volume, k.net).count { it }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Pick(0, 3, "Things to show", "$on of 9 on", Icons.grid) { open("cap/shows") }
+        item { val on = listOf(cap.music, cap.timers, cap.charging, k.notes, k.calls, k.progress, k.torch, k.volume, k.net, k.record).count { it }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Pick(0, 3, "Things to show", "$on of 10 on", Icons.grid) { open("cap/shows") }
             Pick(1, 3, "Short pop-ups", k.moments.lines().count { it.isNotEmpty() }.let { if (it == 0) "Headphones, Wi-Fi, low battery and more" else "$it on" }, Icons.bell) { open("cap/moments") }
             Pick(2, 3, "Your cards", cards.all.size.let { if (it == 0) "Shortcuts, sliders, QR codes and more" else "$it in the capsule" }, Icons.heart) { open("cap/cards") } } }
         looks(k.whole)
@@ -103,11 +105,16 @@ private val first = mutableStateOf<List<Any>?>(null)
         when (which) {
             "many" -> {
                 item { Column { Heading("When a second pill splits off"); Choices(listOf("matter" to "Important", "always" to "Always", "never" to "Never"), k.split) { k.split = it }
-                    Note(when (k.split) { "matter" -> "For a call, a timer, or something live such as a delivery or directions. A download waits in the cards."; "always" -> "For anything that happens next to something else."; else -> "Everything stays in one capsule." }) } }
-                if (k.split != "never") item { Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Make room for it", if (Link.helper == null) "Needs the helper. Until then it's a small circle" else "Signal, Wi-Fi and battery step aside, and always come back", Icons.pill, k.clear) { k.clear = it } } }
+                    Note(when (k.split) { "matter" -> "Only for the kinds you turn on below. Everything else waits in the cards."; "always" -> "For anything that happens next to something else."; else -> "Everything stays in one capsule." }) } }
+                if (k.split == "matter") item { Column { Heading("What may split off"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { val l = SplitKinds
+                    fun set(id: String, on: Boolean) { k.splits = l.map { it.first }.filter { if (it == id) on else it in k.splits.split(',') }.joinToString(",") }
+                    l.forEachIndexed { i, (id, n, icon) -> Toggle(i, l.size, n, if (id == "progress" && !k.progress || id == "record" && !k.record || id == "call" && !k.calls) "Off under Things to show" else "", icon(), id in k.splits.split(',')) { set(id, it) } } } } }
+                if (k.split != "never") item { Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Music keeps the capsule", if (k.stays) "Only a call takes its place" else "The newest thing takes its place, and music moves to the small pill", Icons.note, k.stays) { k.stays = it } } }
+                if (k.split != "never") item { Column(Modifier.padding(top = 3.dp)) { Toggle(0, 1, "Make room for it", if (Link.helper == null) "Needs the helper. Until then it's a small circle" else "Signal, Wi-Fi and battery step aside, and always come back", Icons.pill, k.clear) { k.clear = it } } }
                 item { Column { Heading("When you open it"); Choices(listOf("apart" to "A card for each", "one" to "One card"), k.cards) { k.cards = it } } }
                 item { Heading("Live updates") }
-                item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Show live updates", "Deliveries, rides and directions, from apps that share them", Icons.next, k.live) { k.live = it }; Toggle(1, 2, "Open when nearly done", "Its card opens by itself once, for 4 seconds", Icons.up, k.nudge) { k.nudge = it } } }
+                item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Show live updates", "Deliveries, rides and directions, from apps that share them", Icons.next, k.live) { k.live = it }; Toggle(1, 2, "Open when nearly done", "Its card opens by itself once, for ${k.nudgeFor} seconds", Icons.up, k.nudge) { k.nudge = it } } }
+                if (k.live && k.nudge) item { Column(Modifier.padding(vertical = 8.dp)) { Stack { Amount("How long it stays open", k.nudgeFor, 2..15, "${k.nudgeFor} s") { k.nudgeFor = it } } } }
                 item { Column(Modifier.padding(top = 3.dp)) { Toggle(0, 1, "Hide Android's own chip", if (Link.helper == null) "Needs the helper" else "Turns off Live Updates for Clock and other apps your capsule shows. Android then treats them as normal notifications", Icons.pill, k.oneChip) { k.oneChip = it } } }
                 item { Column { Heading("Soft blur around them"); Choices(listOf("many" to "Several", "always" to "Always", "off" to "Off"), k.haze) { k.haze = it } } }
                 if (k.haze != "off") { item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("How far it reaches", k.hazeReach, 6..20, "${k.hazeReach}") { k.hazeReach = it }; Amount("Blur strength", k.hazeLevel, 50..200, "${k.hazeLevel}%") { k.hazeLevel = it }; Amount("Tint", k.hazeTint, 0..40, if (k.hazeTint == 0) "None" else "${k.hazeTint}%") { k.hazeTint = it } } } }
@@ -136,8 +143,11 @@ private val first = mutableStateOf<List<Any>?>(null)
                     item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Light size", k.lightSize, 40..200, "${k.lightSize}%") { k.lightSize = it }; Amount("Light strength", k.lightLevel, 10..100, "${k.lightLevel}%") { k.lightLevel = it }; if (k.light == "sparkle" || k.light == "bend") Amount("Sparkle size", k.grain, 8..40, "${k.grain / 10f}") { k.grain = it }; Amount("Glow on the nearest edge", k.lightEdge, 0..100, if (k.lightEdge == 0) "None" else "${k.lightEdge}%") { k.lightEdge = it } } } }
                     item { Note("Swipe your finger over the capsule in the preview to see it.") } }
                 item { Heading("Light around the camera") }
+                item { Choices(listOf("glow" to "Soft glow", "hole" to "Black hole"), k.haloStyle) { k.haloStyle = it } }
+                if (k.haloStyle == "hole") item { Column { Heading("Which black hole"); Choices(HoleKinds, k.holeKind) { k.holeKind = it } } }
                 item { Note("Glows out of the camera itself. If you see a gap or a bright ring around the camera, move Fit until it disappears.") }
                 item { Stack { Amount("Size", k.halo, 0..100, if (k.halo == 0) "None" else "${k.halo}%") { k.halo = it }; if (k.halo > 0) { Amount("Strength", k.haloLevel, 20..100, "${k.haloLevel}%") { k.haloLevel = it }; Amount("Fit", k.haloFit, 80..125, "${k.haloFit}%") { k.haloFit = it } } } }
+                if (k.halo > 0 && k.haloStyle == "hole") item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Spin", k.holeSpin, 0..250, if (k.holeSpin == 0) "Still" else "${k.holeSpin}%") { k.holeSpin = it } } } }
                 if (k.halo > 0) item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Glitter", k.glitter, 0..100, if (k.glitter == 0) "None" else "${k.glitter}%") { k.glitter = it }; if (k.glitter > 0) Amount("Glitter size", k.glitterSize, 60..180, "${k.glitterSize}%") { k.glitterSize = it } } } }
                 if (k.halo > 0) item { Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Pulse with the music", "Follows the bass while the helper runs", Icons.note, k.haloBeats) { k.haloBeats = it } } }
                 if (k.halo > 0) item { ColorPick("Its color", k.haloColor, "Same as the accent") { k.haloColor = it } }
@@ -164,6 +174,7 @@ private val first = mutableStateOf<List<Any>?>(null)
                 item { Heading("While it is closed") }
                 item { val l = listOf(Triple("tap", "Tap", Icons.pill), Triple("twice", "Double tap", Icons.pill), Triple("hold", "Hold", Icons.lock), Triple("left", "Swipe left", Icons.back), Triple("right", "Swipe right", Icons.next), Triple("down", "Swipe down", Icons.down))
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, (id, n, icon) -> Pick(i, l.size, n, if (k.act(id) == "cap:open") "Open the capsule" else actName(x, k.act(id)), icon) { open("act/cap.$id") } } } }
+                item { Column(Modifier.padding(top = 16.dp)) { Toggle(0, 1, "Swipe to bring it back", "After you send the capsule away, swipe left or right at the camera", Icons.loop, k.returns) { k.returns = it } } }
                 item { Note("Swipe up always sends the capsule away." + if (k.twice != "none") " A single tap now waits a moment, to see if a second one follows." else "") }
                 if (listOf("tap", "twice", "hold", "left", "right", "down").none { k.act(it) == "cap:open" }) item { Note("Nothing opens the capsule now. Set one touch to Open the capsule.") }
                 item { Column(Modifier.padding(top = 16.dp)) { Toggle(0, 1, "Also while it's hidden", "Hold and Double tap work at the camera even when nothing is showing", Icons.camera, k.always) { k.always = it } } }
@@ -175,10 +186,11 @@ private val first = mutableStateOf<List<Any>?>(null)
                 item { Stack { Amount("Open card closes after", k.closes, 0..30, if (k.closes == 0) "Never" else "${k.closes} s") { k.closes = it }; Amount("Paused music leaves after", k.paused, 0..60, if (k.paused == 0) "Never" else "${k.paused} s") { k.paused = it }
                     Amount("Circles beside it", k.circles, 0..2, if (k.circles == 0) "None" else "${k.circles}") { k.circles = it } } }
                 item { Heading("Where") }
-                item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "When the phone is sideways", "It may cover part of a video", Icons.loop, k.landscape) { k.landscape = it }
-                    Pick(1, 2, "Which apps", k.apps.say, Icons.grid) { open("rules/cap") } } }
+                item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 3, "When the phone is sideways", "It may cover part of a video", Icons.loop, k.landscape) { k.landscape = it }
+                    Toggle(1, 3, "Hide what the open app shows", "In Spotify, for example, its song leaves the capsule until you go elsewhere", Icons.grid, k.ownApp) { k.ownApp = it }
+                    Pick(2, 3, "Which apps", k.apps.say, Icons.grid) { open("rules/cap") } } }
                 item { Heading("What goes first") }
-                item { val l = k.order.split(',').filter { id -> Kinds.any { it.id == id } }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, id -> val n = Kinds.first { it.id == id }.name
+                item { val l = k.order.split(',').filter { id -> Kinds.any { it.id == id } }.let { l -> l + Kinds.map { it.id }.filter { it !in l } }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, id -> val n = Kinds.first { it.id == id }.name
                     fun move(by: Int) { k.order = l.toMutableList().apply { removeAt(i); add(i + by, id) }.joinToString(",") }
                     key(id) { SegmentRow(i, l.size, n, "", trailing = { Row { if (i > 0) Small(Icons.up, "Move $n up") { move(-1) }; if (i < l.size - 1) Small(Icons.down, "Move $n down") { move(1) } } }) { Text("${i + 1}", Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge) } } } } }
                 looks(k.ways)
@@ -204,15 +216,16 @@ private val first = mutableStateOf<List<Any>?>(null)
                 fun hear(v: Boolean, set: (Boolean) -> Unit) { if (need) open("capsetup/card") else set(v) }
                 val say = { s: String -> if (need) "Tap to allow notification access first" else s }
                 item { Column(Modifier.rise(1), Arrangement.spacedBy(3.dp)) {
-                    Toggle(0, 9, "Music", say("Song, controls and bars"), Icons.note, cap.music && !need) { v -> hear(v) { cap.music = it } }
-                    Toggle(1, 9, "Timers", say("Time left, from your Clock app"), Icons.timer, cap.timers && !need) { v -> hear(v) { cap.timers = it } }
-                    Toggle(2, 9, "Charging", "Battery level when you plug in", Icons.bolt, cap.charging) { cap.charging = it }
-                    Toggle(3, 9, "Notifications", say("Read and reply from the capsule"), Icons.bell, k.notes && !need) { v -> hear(v) { k.notes = it } }
-                    Toggle(4, 9, "Calls", say("Who is calling, answer and hang up"), Icons.call, k.calls && !need) { v -> hear(v) { k.calls = it } }
-                    Toggle(5, 9, "Downloads and progress", say("Anything with a progress bar"), Icons.down, k.progress && !need) { v -> hear(v) { k.progress = it } }
-                    Toggle(6, 9, "Flashlight", "While it's on, with a brightness slider", Icons.light, k.torch) { k.torch = it }
-                    Toggle(7, 9, "Volume", "When you change it", Icons.sound, k.volume) { k.volume = it }
-                    Toggle(8, 9, "Network speed", "While something downloads or uploads", Icons.wifi, k.net) { k.net = it } } }
+                    Toggle(0, 10, "Music", say("Song, controls and bars"), Icons.note, cap.music && !need) { v -> hear(v) { cap.music = it } }
+                    Toggle(1, 10, "Timers", say("Time left, from your Clock app"), Icons.timer, cap.timers && !need) { v -> hear(v) { cap.timers = it } }
+                    Toggle(2, 10, "Charging", "Battery level when you plug in", Icons.bolt, cap.charging) { cap.charging = it }
+                    Toggle(3, 10, "Notifications", say("Read and reply from the capsule"), Icons.bell, k.notes && !need) { v -> hear(v) { k.notes = it } }
+                    Toggle(4, 10, "Calls", say("Who is calling, answer and hang up"), Icons.call, k.calls && !need) { v -> hear(v) { k.calls = it } }
+                    Toggle(5, 10, "Downloads and progress", say("Anything with a progress bar"), Icons.down, k.progress && !need) { v -> hear(v) { k.progress = it } }
+                    Toggle(6, 10, "Flashlight", "While it's on, with a brightness slider", Icons.light, k.torch) { k.torch = it }
+                    Toggle(7, 10, "Volume", "When you change it", Icons.sound, k.volume) { k.volume = it }
+                    Toggle(8, 10, "Network speed", "While something downloads or uploads", Icons.wifi, k.net) { k.net = it }
+                    Toggle(9, 10, "Screen recording", say("Time and Stop. Android's own red chip by the clock stays too"), Icons.record, k.record && !need) { v -> hear(v) { k.record = it } } } }
                 if (k.notes) { item { Heading("Notifications") }
                     item { Stack { Amount("Stay for", k.notesFor, 2..15, "${k.notesFor} s") { k.notesFor = it } } }
                     item { Column(Modifier.padding(top = 3.dp), Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Open by themselves", "Shows the whole message right away", Icons.up, k.notesOpen) { k.notesOpen = it }; Pick(1, 2, "Which apps", k.notesApps.say, Icons.grid) { open("rules/notes") } } }

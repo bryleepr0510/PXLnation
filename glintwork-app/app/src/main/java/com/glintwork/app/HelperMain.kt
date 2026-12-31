@@ -190,7 +190,13 @@ object HelperMain {
             fun ask(m: String) = c.javaClass.getMethod(m).invoke(c) as Int
             if (ask("getPlayerState") == 2 && app in packagesOf(ask("getClientUid"))) ask("getSessionId").takeIf { it > 0 } else null
         } ?: 0
-        private fun listen(t: ISound, me: Int, app: String) {
+        /** Where the levels go: a small shared page when the app could open it, or a message each time. */
+        private class Out(val t: ISound) { private val page = runCatching { android.os.SharedMemory.create("levels", 4) }.getOrNull()
+            private val map = page?.let { p -> runCatching { val m = p.mapReadWrite(); if (t.shared(p)) m else null }.getOrNull() }?.order(java.nio.ByteOrder.nativeOrder())
+            fun levels(four: Int) { if (map != null) map.putInt(0, four) else t.levels(four) }
+            fun close() { runCatching { map?.putInt(0, 0); map?.let(android.os.SharedMemory::unmap); page?.close() } } }
+        private fun listen(to: ISound, me: Int, app: String) { val t = Out(to); try { listen(t, me, app) } finally { t.close() } }
+        private fun listen(t: Out, me: Int, app: String) {
             android.os.Looper.prepare()
             val low = FloatArray(4) { 40f }; val high = FloatArray(4) { 60f }
             while (mine(me)) {
@@ -200,7 +206,7 @@ object HelperMain {
             }
         }
         /** Returns when the app moves to another player, or when nothing has come in for a while. */
-        private fun hear(id: Int, t: ISound, me: Int, app: String, low: FloatArray, high: FloatArray) {
+        private fun hear(id: Int, t: Out, me: Int, app: String, low: FloatArray, high: FloatArray) {
             val v = android.media.audiofx.Visualizer(id)
             try {
                 v.enabled = false; v.captureSize = 1024.coerceAtMost(android.media.audiofx.Visualizer.getCaptureSizeRange()[1])

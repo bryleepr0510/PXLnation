@@ -50,6 +50,7 @@ object Icons {
     val down = line("M12 5v14M6 13l6 6 6-6")
     val mic = line("M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM6 11a6 6 0 0 0 12 0M12 17v4")
     val camera = line("M4 8h3l2-3h6l2 3h3v11H4zM9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0")
+    val record = line("M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0zM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0")
     val call = line("M6 4h3l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 6a2 2 0 0 1 2-2z")
     val mute = line("M4 9.500v5h3.500l4.500 4V5.500L7.500 9.500zM16 10l4 4M20 10l-4 4")
     val text = line("M5 6h14M5 11h14M5 16h9")

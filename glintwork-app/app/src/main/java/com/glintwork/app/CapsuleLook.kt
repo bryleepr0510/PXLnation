@@ -35,7 +35,12 @@ class CapLook private constructor(c: Context) {
     var line by paint.keep("line", 1); var lineColor by paint.keep("line.color", 0); var lineRuns by paint.keep("line.runs", false)
     var text by paint.keep("text", 100); var effect by paint.keep("effect", "none"); var blur by paint.keep("blur", 0)
     // Light under your finger
-    var light by paint.keep("light", "sparkle"); var lightColor by paint.keep("light.color", 0); var lightSize by paint.keep("light.size", 100); var lightLevel by paint.keep("light.level", 80); var grain by paint.keep("light.grain", 13); var halo by paint.keep("halo", 45); var haloLevel by paint.keep("halo.level", 85); var haloFit by paint.keep("halo.fit", 100); var glitter by paint.keep("halo.glitter", 60); var glitterSize by paint.keep("halo.glitter.size", 100); var haloBeats by paint.keep("halo.beats", true); var haloColor by paint.keep("halo.color", 0); var lightEdge by paint.keep("light.edge", 70)
+    var light by paint.keep("light", "sparkle"); var lightColor by paint.keep("light.color", 0); var lightSize by paint.keep("light.size", 100); var lightLevel by paint.keep("light.level", 80); var grain by paint.keep("light.grain", 13); var haloStyle by paint.keep("halo.style", "glow"); var holeSpin by paint.keep("halo.spin", 100); var holeKind by paint.keep("halo.hole", "vortex"); var halo by paint.keep("halo", 45); var haloLevel by paint.keep("halo.level", 85); var haloFit by paint.keep("halo.fit", 100); private var glowGlitter by paint.keep("halo.glitter", 60); private var ringsGlitter by paint.keep("halo.glitter.rings", 60); private var vortexGlitter by paint.keep("halo.glitter.vortex", 60); private var bandGlitter by paint.keep("halo.glitter.band", 60)
+    /** Each light around the camera remembers its own amount of glitter. 0 turns it off for that one only. */
+    var glitter: Int
+        get() = if (haloStyle != "hole") glowGlitter else when (holeKind) { "rings" -> ringsGlitter; "band" -> bandGlitter; else -> vortexGlitter }
+        set(v) { if (haloStyle != "hole") glowGlitter = v else when (holeKind) { "rings" -> ringsGlitter = v; "band" -> bandGlitter = v; else -> vortexGlitter = v } }
+    var glitterSize by paint.keep("halo.glitter.size", 100); var haloBeats by paint.keep("halo.beats", true); var haloColor by paint.keep("halo.color", 0); var lightEdge by paint.keep("light.edge", 70)
     // Motion. Bounce -1 follows the choice for the whole app.
     val motion = Group(p, "motion")
     var speed by motion.keep("speed", 100); var bounce by motion.keep("bounce", -1); var opens by motion.keep("opens", "grow"); var arrives by motion.keep("arrives", "grow")
@@ -45,9 +50,10 @@ class CapLook private constructor(c: Context) {
     var left by touch.keep("left", "none"); var right by touch.keep("right", "none"); var down by touch.keep("down", "shade"); var buzz by touch.keep("buzz", 2); var always by touch.keep("always", true)
     // Behavior
     val ways = Group(p, "ways")
-    var closes by ways.keep("closes", 8); var paused by ways.keep("paused", 10); var landscape by ways.keep("landscape", false); var lock by ways.keep("lock", false); var circles by ways.keep("circles", 0)
+    var closes by ways.keep("closes", 8); var ownApp by ways.keep("own.app", false); var returns by ways.keep("returns", true); var paused by ways.keep("paused", 10); var landscape by ways.keep("landscape", false); var lock by ways.keep("lock", false); var circles by ways.keep("circles", 0)
     // Several things at once: when a second pill splits off, how the cards open, and the soft halo around them.
-    val many = Group(p, "many"); var split by many.keep("split", "matter"); var cards by many.keep("cards", "apart"); var clear by many.keep("clear", true); var nudge by many.keep("nudge", true)
+    // What may split off as something important, whether music keeps the capsule, how long a card that opened by itself stays, and what the capsule does about the app in front.
+    val many = Group(p, "many"); var splits by many.keep("splits", "call,timer,live,record"); var stays by many.keep("music.stays", true); var nudgeFor by many.keep("nudge.for", 4); var split by many.keep("split", "matter"); var cards by many.keep("cards", "apart"); var clear by many.keep("clear", true); var nudge by many.keep("nudge", true)
     var haze by many.keep("haze", "many"); var hazeReach by many.keep("haze.reach", 13); var hazeLevel by many.keep("haze.level", 100); var hazeTint by many.keep("haze.tint", 14)
     // While the phone is locked: what a notification may say, what stays hidden, and whether touches count.
     val shut = Group(p, "lock"); var lockSay by shut.keep("say", "app"); var lockHide by shut.keep("hide", ""); var lockTouch by shut.keep("touch", true); var lockDown by shut.keep("down", 0)
@@ -60,7 +66,7 @@ class CapLook private constructor(c: Context) {
     val whole = Group(p, "whole").adopt(size, paint, motion, touch, ways, sides, shut, many)
     // What it shows. Everything new starts off.
     var notes by Kept(p, "notes", false); var notesFor by Kept(p, "notes.for", 5); var notesOpen by Kept(p, "notes.open", false); val notesApps = AppRule(p, "notes", "Apps that pop up")
-    var progress by Kept(p, "progress", false); var calls by Kept(p, "calls", false); var torch by Kept(p, "torch", false); var volume by Kept(p, "volume", false)
+    var progress by Kept(p, "progress", false); var calls by Kept(p, "calls", false); var record by Kept(p, "record", false); var torch by Kept(p, "torch", false); var volume by Kept(p, "volume", false)
     /** What an app itself marks as live, such as a delivery, a ride or directions. */
     var live by Kept(p, "live", true)
     /** Android's own chip says the same as our pill. This turns it off for the apps we show, and [chipsOff] remembers which, to put them back. */
@@ -81,7 +87,7 @@ class CapLook private constructor(c: Context) {
 
 class Kind(val id: String, val name: String)
 /** The first one that is happening is shown. Calls and pop-ups come first unless you change it. */
-val Kinds = listOf(Kind("call", "Calls"), Kind("note", "Notifications"), Kind("volume", "Volume"), Kind("timer", "Timers"), Kind("music", "Music"), Kind("progress", "Downloads and progress"), Kind("torch", "Flashlight"), Kind("dots", "Camera and microphone"), Kind("net", "Network speed"))
+val Kinds = listOf(Kind("call", "Calls"), Kind("note", "Notifications"), Kind("volume", "Volume"), Kind("timer", "Timers"), Kind("record", "Screen recording"), Kind("music", "Music"), Kind("progress", "Downloads and progress"), Kind("torch", "Flashlight"), Kind("dots", "Camera and microphone"), Kind("net", "Network speed"))
 
 /** Springs for the capsule only. Colors and fades never bounce. */
 private class CapMotion(val speed: Float, val bounce: Int) : MotionScheme {
@@ -105,6 +111,8 @@ private class CapMotion(val speed: Float, val bounce: Int) : MotionScheme {
     }
 }
 
+/** The black hole around the camera, seen from above. */
+val HoleKinds = listOf("rings" to "Fine rings", "vortex" to "Vortex", "band" to "Bright band")
 val CapEffects = listOf("none" to "None", "pixels" to "Pixels", "halo" to "Halo", "waves" to "Waves", "rain" to "Rain", "dots" to "Dots")
 /** A quiet moving background for the open card. Only drawn while the card is open. */
 @Composable fun CapEffect(kind: String, color: Color, modifier: Modifier) {

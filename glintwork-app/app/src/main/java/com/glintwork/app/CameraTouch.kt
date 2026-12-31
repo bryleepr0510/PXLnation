@@ -16,7 +16,7 @@ import android.view.WindowManager.LayoutParams as LP
  * An unseen spot around the camera that keeps Hold and Double tap working while the capsule is hidden.
  * It is only there while one of them is set, and it is as small as a finger needs. Pulling down on it still opens the notifications.
  */
-internal class CameraTouch(private val s: AccessibilityService, private val run: (String) -> Unit) {
+internal class CameraTouch(private val s: AccessibilityService, private val run: (String) -> Unit, /** Brings back a capsule you swiped away. False when there is none. */ private val back: () -> Boolean) {
     private val wm = s.getSystemService(WindowManager::class.java); private val k = CapLook.get(s); private val d = s.resources.displayMetrics.density
     private var view: Spot? = null
 
@@ -38,7 +38,7 @@ internal class CameraTouch(private val s: AccessibilityService, private val run:
             override fun onDoubleTap(e: MotionEvent): Boolean { go(k.twice); return true }
         })
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-        private fun go(id: String) { if (id == "none" || id == "cap:open") return; Buzz.play(s, k.buzz); run(id) }
+        private fun go(id: String) { if (!k.always || id == "none" || id == "cap:open") return; Buzz.play(s, k.buzz); run(id) }
         // Android ignores a window that draws nothing, so this leaves a trace nobody can see.
         override fun onDraw(c: Canvas) = c.drawColor(0x01000000)
         @SuppressLint("ClickableViewAccessibility")
@@ -46,6 +46,8 @@ internal class CameraTouch(private val s: AccessibilityService, private val run:
             if (e.actionMasked == MotionEvent.ACTION_DOWN) { pulled = false; x0 = e.rawX; y0 = e.rawY }
             if (e.actionMasked == MotionEvent.ACTION_MOVE && !pulled && e.rawY - y0 > 18 * d && e.rawY - y0 > kotlin.math.abs(e.rawX - x0)) {
                 pulled = true }
+            // A swipe to either side at the camera brings the capsule back.
+            if (e.actionMasked == MotionEvent.ACTION_UP && !pulled && kotlin.math.abs(e.rawX - x0) > 24 * d && kotlin.math.abs(e.rawX - x0) > kotlin.math.abs(e.rawY - y0) && back()) { Buzz.play(s, k.buzz); return true }
             if (e.actionMasked == MotionEvent.ACTION_UP && pulled) post(shade)
             // On the home screen Android takes a pull over after a few pixels, but often drops it halfway. This makes sure it gets there.
             if (e.actionMasked == MotionEvent.ACTION_CANCEL && e.rawY - y0 > 4 * d) postDelayed(shade, 450)

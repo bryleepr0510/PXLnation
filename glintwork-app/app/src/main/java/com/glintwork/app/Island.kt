@@ -71,18 +71,26 @@ class Show(val items: List<Item>, val cam: Boolean = false, val mic: Boolean = f
     var locked = false
     val empty get() = items.isEmpty()
     /** What a swipe up sends away. Short pop-ups don't count, so they never bring back what you sent away. */
-    val id get() = items.filter { it.kind !in passing }.joinToString("|") { if (it.kind == "net") "net" else it.id }
+    val id get() = items.filter { it.kind !in passing }.joinToString("\n") { if (it.kind == "net") "net" else it.id }
     val song get() = items.firstNotNullOfOrNull { (it as? SongItem)?.s }
     companion object { val passing = setOf("power", "moment", "volume", "note") }
 }
-/** Worth a pill of its own while something else is going on. */
-private val Item.matters get() = kind == "call" || kind == "timer" || this is NoteItem && live
-/** Decides who gets the capsule and who splits off. Music keeps the capsule, and only a call takes it over. [held] is one you picked yourself. */
+/** Worth a pill of its own while something else is going on. You choose which kinds. */
+private fun Item.matters(k: CapLook) = (if (this is NoteItem && live) "live" else kind) in k.splits.split(',')
+/** Numbers things in the order they turned up. The next song or a new second on a timer isn't something new, and neither is what was gone for a moment while Android reconnected. */
+object Order { private val seen = HashMap<String, Int>(); private val gone = HashMap<String, Long>(); private var n = 0
+    private fun name(i: Item) = if (i.kind == "music") "music" else i.id
+    /** Music counts as the oldest of those that turn up together. */
+    fun note(all: List<Item>) { val t = android.os.SystemClock.elapsedRealtime(); val now = all.sortedBy { it.kind != "music" }.map(::name).toSet()
+        seen.keys.filter { it !in now }.forEach { gone.getOrPut(it) { t } }; seen.keys.removeAll { it in gone && t - gone.getValue(it) > 5_000 }; gone.keys.removeAll { it !in seen || it in now }
+        now.forEach { seen.getOrPut(it) { ++n } } }
+    fun of(i: Item) = seen[name(i)] ?: 0 }
+/** Decides who gets the capsule and who splits off. Music keeps the capsule unless you want the newest there, and a call always takes it over. [held] is one you picked yourself. */
 fun arrange(all: List<Item>, k: CapLook, cam: Boolean = false, mic: Boolean = false, own: Boolean = true, roomy: Boolean = true, held: String? = null): Show {
     val quiet = setOf("dots", "card", "net", "torch"); val real = all.filter { it.kind !in Show.passing && it.kind !in quiet }
     if (k.split == "never" || real.size < 2) return Show(all, cam, mic, own)
-    val lead = real.firstOrNull { it.id == held } ?: real.firstOrNull { it.kind == "call" } ?: real.firstOrNull { it.kind == "music" } ?: real.first(); val rest = real - lead
-    val second = rest.firstOrNull { it.matters } ?: if (k.split == "always") rest.first() else if (lead.matters) rest.firstOrNull { it.kind == "music" } else null
+    val lead = real.firstOrNull { it.id == held } ?: real.firstOrNull { it.kind == "call" } ?: (if (k.stays) null else real.filter { it.matters(k) || it.kind == "music" }.maxByOrNull(Order::of)) ?: real.firstOrNull { it.kind == "music" } ?: real.first(); val rest = real - lead
+    val second = rest.filter { it.matters(k) }.let { l -> if (k.stays) l.firstOrNull() else l.maxByOrNull(Order::of) } ?: if (k.split == "always") rest.first() else if (lead.matters(k)) rest.firstOrNull { it.kind == "music" } else null
     if (second == null) return Show(all, cam, mic, own)
     val short = all.filter { it.kind in Show.passing }; return Show(short + lead + second + (all - short.toSet() - lead - second), cam, mic, own, second, roomy)
 }
@@ -115,6 +123,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         // Without a camera in the middle, such as in the preview, an imagined one of the usual size takes its place.
         val eye = cam?.let { val mid = with(density) { maxWidth.toPx() / 2 }; android.graphics.RectF(it.left + mid, it.top, it.right + mid, it.bottom) } ?: with(density) { val x = maxWidth.toPx() / 2; val y = (top + height / 2).toPx(); val r = height.toPx() * .38f; android.graphics.RectF(x - r, y - r, x + r, y + r) }
         // A changed option glides too. The place left or right only does in the preview, because the real window moves at once.
+        val full = maxWidth
         val roundTo = animateFloatAsState(k.round / 100f, m.defaultEffectsSpec(), label = "round"); val openRoundTo = animateDpAsState(k.openRound.dp, m.defaultEffectsSpec(), label = "openRound"); val aside = animateDpAsState(k.dx.dp, if (real) snap() else m.defaultSpatialSpec(), label = "aside")
         val lineWide = animateFloatAsState(k.line.toFloat(), m.defaultEffectsSpec(), label = "line"); val lineInk = animateColorAsState(if (k.lineColor != 0) Color(k.lineColor) else Color.Transparent, m.defaultEffectsSpec(), label = "ink")
         fun closedRound() = height / 2 * roundTo.value
@@ -149,8 +158,8 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         val back = animateColorAsState(Color(k.backColor(ctx, show.song)).copy(alpha = k.alpha / 100f), m.slowEffectsSpec(), label = "back")
         val part = if (k.lineRuns && !open) running(item) else null
         val say = item?.let { i -> when (i) { is SongItem -> "${i.s.title}, ${i.s.artist}"; is NoteItem -> "${i.name}, ${i.text}"; else -> if (i.short == i.name) i.name else "${i.name}, ${i.short}" } }.orEmpty() + if (show.dots && item !is DotsItem) ", " + DotsItem(show.cam, show.mic).name.lowercase() else ""
-        // Full speed only while something moves. Resting, the glow and the bars are fine with 60.
-        var busy by remember { mutableStateOf(true) }; LaunchedEffect(open, shown, show.second?.id, pill) { busy = true; delay(1200); busy = false }; val pace = if (busy || open) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier.preferredFrameRate(60f)
+        // Full speed only while something moves. Resting, the glow and the bars share a slower beat.
+        var busy by remember { mutableStateOf(true) }; LaunchedEffect(open, shown, show.second?.id, pill) { busy = true; delay(1200); busy = false }; val pace = if (busy || open) Modifier.preferredFrameRate(FrameRateCategory.High) else Modifier.preferredFrameRate(REST)
         // The second pill grows out of the capsule's end, and flows back into it when it's over or a card opens.
         val twin = if (open || !here) null else show.second; var other by remember { mutableStateOf(twin) }; if (twin != null) other = twin
         val apart = animateFloatAsState(if (twin != null) 1f else 0f, if (twin != null) m.defaultSpatialSpec() else calm, .0005f, "apart"); val gap = 6.dp; val end = 8.dp
@@ -172,9 +181,9 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
             androidx.compose.ui.geometry.Rect(l, y, r, b + if (others.isEmpty()) 0f else tail * fall(others.size - 1).coerceAtMost(1f)) to roundNow().toPx() } }
         if (real) {
             // The window is as wide as the screen while there are two pills, but only the pills themselves take touches.
-            val screen = androidx.compose.ui.platform.LocalView.current; val h = with(density) { height.roundToPx() }; val y = with(density) { top.roundToPx() }; val full = with(density) { maxWidth.roundToPx() }; val slack = with(density) { 6.dp.roundToPx() }
+            val screen = androidx.compose.ui.platform.LocalView.current; val h = with(density) { height.roundToPx() }; val y = with(density) { top.roundToPx() }; val across = with(density) { maxWidth.roundToPx() }; val slack = with(density) { 6.dp.roundToPx() }
             val two = twin?.let { with(density) { val a = (maxWidth / 2 + k.dx.dp - pill / 2).roundToPx(); val b = a + pill.roundToPx(); val w = (if (asPill) minOf(need, spare) else height).roundToPx(); val g = gap.roundToPx(); b + g to b + g + w } }
-            LaunchedEffect(open, span, two, full, h, y) { val area = if (open) null else android.graphics.Region(span.first - slack - k.circles * (h + slack), 0, span.last + slack + k.circles * (h + slack), y + h + slack).apply { two?.let { (a, b) -> op(a - slack, 0, b + slack, y + h + slack, android.graphics.Region.Op.UNION) } }
+            LaunchedEffect(open, span, two, across, h, y) { val area = if (open) null else android.graphics.Region(span.first - slack - k.circles * (h + slack), 0, span.last + slack + k.circles * (h + slack), y + h + slack).apply { two?.let { (a, b) -> op(a - slack, 0, b + slack, y + h + slack, android.graphics.Region.Op.UNION) } }
                 runCatching { screen.rootSurfaceControl?.setTouchableRegion(area) } }
         }
         val out by remember { derivedStateOf { apart.value > .01f } }
@@ -208,11 +217,12 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         Box(Modifier.align(Alignment.TopCenter).offset { IntOffset(sideNow().roundToPx(), topNow().roundToPx()) }.then(pace).graphicsLayer { scaleX = press.value; scaleY = press.value; alpha = seen(); translationY = fallen() * (height + top).toPx(); shape = RoundedCornerShape(roundNow()); clip = true }
             .layout { m, _ -> val it = m.measure(Constraints.fixed(wideNow().roundToPx(), highNow().roundToPx())); layout(it.width, it.height) { it.place(0, 0) } }
             .drawBehind { drawRect(back.value) }
-            .cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, eye, { with(density) { (maxWidth.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, show.song?.playing == true && Sound.live, cam != null)
             .drawWithContent { drawContent(); capLine(lineWide.value, lineInk.value, roundNow().toPx(), part?.invoke(), c.primary) }
             .touchLight(k, if (k.lightColor != 0) Color(k.lightColor) else Color.White) { with(density) { roundNow().toPx() } }
             .pointerInput(open) { if (open) cardTouch(height, ::push, ::let) { now.close() } else pillTouch(k, { down = it }, ::push, ::let) { key ->
                 if (key == "up") now.away() else now.act(k.act(key)); if (key != "down") Buzz.play(ctx, k.buzz) } }) {
+            // On a layer of its own, so the rest of the capsule isn't drawn again each time it moves.
+            Box(Modifier.matchParentSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, eye, { with(density) { (full.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, show.song?.playing == true && Sound.live, cam != null))
             if (open) Blend(k.effect, Modifier.matchParentSize()) { CapEffect(it, c.primary, Modifier.fillMaxSize()) }
             if (lineIn) Box(Modifier.align(Alignment.TopCenter).graphicsLayer { val a = (1f - tall() / .4f).coerceIn(0f, 1f) * inside(); alpha = a; scaleX = .8f + .2f * a; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, .5f) }) {
                 // The sides ride along with the edges, so nothing is cut off on the way.
@@ -324,7 +334,7 @@ val CoverShapes = listOf("cookie" to "Cookie", "circle" to "Circle", "square" to
     val c = MaterialTheme.colorScheme; val shape = when (cut) { "circle" -> MaterialShapes.Circle; "square" -> MaterialShapes.Square; "flower" -> MaterialShapes.Clover8Leaf; else -> MaterialShapes.Cookie9Sided }
     val turn = remember { mutableFloatStateOf(0f) }
     if (k.spin && s.playing && android.animation.ValueAnimator.areAnimatorsEnabled()) LaunchedEffect(Unit) { var last = 0L; paced { if (last != 0L) turn.floatValue = (turn.floatValue + ((it - last) / 1e9f).coerceAtMost(.1f) * 30) % 360; last = it } }
-    Box(Modifier.preferredFrameRate(60f).graphicsLayer { rotationZ = turn.floatValue }) {
+    Box(Modifier.preferredFrameRate(REST).graphicsLayer { rotationZ = turn.floatValue }) {
         if (s.art != null) Image(s.art, null, Modifier.size(size).clip(shape.toShape()), contentScale = ContentScale.Crop) else Blob(shape, size, c.primaryContainer, c.onPrimaryContainer) { LineIcon(Icons.note, size * .55f) } }
 }
 
@@ -337,12 +347,12 @@ val CoverShapes = listOf("cookie" to "Cookie", "circle" to "Circle", "square" to
 
 /** Bars that follow the real sound while the helper runs, and otherwise move with a gentle wave. They run for hours, so they ask for 60 Hz and not 120, and less while Battery Saver is on. */
 @Composable fun Bars(playing: Boolean, real: Boolean, k: CapLook, color: Color, modifier: Modifier, style: String = k.barStyle, n: Int = k.bars) {
-    val now = remember { mutableFloatStateOf(0f) }; val power = LocalContext.current.getSystemService(android.os.PowerManager::class.java)
+    val now = remember { mutableFloatStateOf(0f) }; val x = LocalContext.current; val power = remember { Saver(x.getSystemService(android.os.PowerManager::class.java)) }
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }
     val at = remember { FloatArray(4) }; val heard by rememberUpdatedState(real)
-    if (playing && moves) LaunchedEffect(Unit) { var last = 0L; paced(if (power.isPowerSaveMode) 12 else 60) { if (last != 0L) now.floatValue += ((it - last) / 1e9f).coerceAtMost(.1f); last = it; if (heard) for (i in 0..3) { val to = Sound.level(i); at[i] += (to - at[i]) * if (to > at[i]) .8f else .36f } } }
+    if (playing && moves) LaunchedEffect(Unit) { var last = 0L; paced(1, power, 4) { val dt = if (last == 0L) .025f else ((it - last) / 1e9f).coerceAtMost(.1f); now.floatValue += dt; last = it; if (heard) for (i in 0..3) { val to = Sound.level(i); at[i] += (to - at[i]) * toward(if (to > at[i]) .8f else .36f, dt) } } }
     val live = animateFloatAsState(if (playing) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "bars")
-    Canvas(modifier.preferredFrameRate(60f)) {
+    Canvas(modifier.preferredFrameRate(REST).graphicsLayer { }) {
         val gap = 2.5.dp.toPx(); val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f); val a = now.floatValue * 2 * PI
         // Bass on the left, highs on the right. More bars fill in between the four parts we hear.
         fun level(i: Int): Float { if (heard && moves) { val p = i * 3f / (n - 1).coerceAtLeast(1); val lo = p.toInt().coerceAtMost(3); val v = at[lo] + (at[(lo + 1).coerceAtMost(3)] - at[lo]) * (p - lo); return (.16f + .84f * v * k.react / 100f).coerceIn(.16f, 1f) }

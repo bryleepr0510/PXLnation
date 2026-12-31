@@ -12,7 +12,7 @@ Make a Pixel phone look and act your way, without root. PXLnation is free and bu
 3. If Accessibility later says "Restricted setting", open PXLnation's App info, tap the three dots and choose **Allow restricted settings**.
 
 ## What it does
-- **Capsule:** music, timers, charging and more around the camera, with a glow that starts at the lens
+- **Capsule:** music, timers, charging and more around the camera, with a soft glow or a black hole that starts at the lens
 - **Edge lighting:** a soft light that fades in from the edge when a notification arrives, even on a dark screen
 - **HiLight:** effects and alerts for the lights on the back of the Pixel 11 Pro, Pro XL and Pro Fold
 - **Gestures and buttons:** edge swipes, button remapping, a side panel and more

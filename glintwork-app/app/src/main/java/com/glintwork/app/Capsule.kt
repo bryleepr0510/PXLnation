@@ -77,7 +77,7 @@ class Capsule private constructor(private val app: Context) {
     var power by mutableStateOf<Power?>(null)
     var example by mutableStateOf(false)
     /** The newest notification, a call, downloads, a short pop-up, the volume and the network speed. */
-    var note by mutableStateOf<NoteItem?>(null); var call by mutableStateOf<NoteItem?>(null); var rings by mutableStateOf<String?>(null); var loads by mutableStateOf(emptyList<NoteItem>())
+    var note by mutableStateOf<NoteItem?>(null); var call by mutableStateOf<NoteItem?>(null); var record by mutableStateOf<NoteItem?>(null); var rings by mutableStateOf<String?>(null); var loads by mutableStateOf(emptyList<NoteItem>())
     var moment by mutableStateOf<MomentItem?>(null); var level by mutableStateOf<VolumeItem?>(null); var net by mutableStateOf<NetItem?>(null)
     val showing get() = on && live
 
@@ -131,7 +131,7 @@ class CapsuleListener : NotificationListenerService() {
     private fun forget() {
         runCatching { sessions.removeOnActiveSessionsChangedListener(changed) }
         watched.forEach { (c, cb) -> c.unregisterCallback(cb) }; watched.clear(); timings.clear(); art = null
-        capsule.hears = false; capsule.song = null; capsule.timer = null; capsule.note = null; capsule.call = null; loads.clear(); capsule.loads = emptyList()
+        capsule.hears = false; capsule.song = null; capsule.timer = null; capsule.note = null; capsule.call = null; capsule.record = null; loads.clear(); capsule.loads = emptyList()
     }
 
     // Music
@@ -196,6 +196,8 @@ class CapsuleListener : NotificationListenerService() {
     private val look by lazy { CapLook.get(this) }; private val loads = linkedMapOf<String, NoteItem>()
     private fun extra(n: StatusBarNotification) {
         if (n.packageName == packageName) return; val o = n.notification; val x = o.extras
+        // Android's own screen recorder. Its channel keeps this name in every language.
+        if (n.packageName == "com.android.systemui" && o.channelId == "screen_record") { capsule.record = if (look.record && n.isOngoing && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) noteItem(this, n, "record", 0xFFE5484D.toInt()) else null; if (n.isOngoing) return }
         if (look.calls && o.category == Notification.CATEGORY_CALL && (n.isOngoing || o.fullScreenIntent != null)) { capsule.call = noteItem(this, n, "call"); return }
         val moving = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
         // Timers have their own place, so a clock's live update isn't shown twice.
@@ -210,7 +212,7 @@ class CapsuleListener : NotificationListenerService() {
         popped[n.key] = now; capsule.note = noteItem(this, n, "note", look.notesApps.colors.color(n.packageName), lockLevel(this, o, r))
     }
     private val popped = mutableMapOf<String, Long>()
-    override fun onNotificationRemoved(n: StatusBarNotification) { lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
+    override fun onNotificationRemoved(n: StatusBarNotification) { lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
     /** Running before paused, countdowns before stopwatches, and the one that ends first. */
     private fun pickTimer() { capsule.timer = timings.values.minWithOrNull(compareBy({ it.zero == null }, { it.up }, { it.left() })) }
 

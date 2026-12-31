@@ -44,9 +44,12 @@ object Link {
 object Sound {
     @Volatile var four = 0; private set
     var live by mutableStateOf(false); private set
-    private val ear = object : ISound.Stub() { override fun levels(f: Int) { if (Binder.getCallingUid() == Process.SHELL_UID) four = f } }
-    fun listen(h: IHelper?, app: String?) { four = 0; live = h != null && runCatching { h.listen(if (app == null) null else ear, app) }.isSuccess && app != null }
-    fun level(i: Int) = (four shr (8 * i) and 255) / 255f
+    /** The helper's page. Reading it costs nothing, while a message would wake a thread 30 times a second. */
+    @Volatile private var page: java.nio.ByteBuffer? = null
+    private val ear = object : ISound.Stub() { override fun levels(f: Int) { if (Binder.getCallingUid() == Process.SHELL_UID) four = f }
+        override fun shared(p: android.os.SharedMemory): Boolean = Binder.getCallingUid() == Process.SHELL_UID && p.size >= 4 && runCatching { page = p.mapReadOnly().order(java.nio.ByteOrder.nativeOrder()); p.close() }.onFailure { Link.log("levels by message: $it") }.isSuccess }
+    fun listen(h: IHelper?, app: String?) { four = 0; page = null; live = h != null && runCatching { h.listen(if (app == null) null else ear, app) }.isSuccess && app != null }
+    fun level(i: Int) = ((page?.getInt(0) ?: four) shr (8 * i) and 255) / 255f
 }
 
 /** Modules that only work while the helper runs. Everything else stays as it is without it. */
