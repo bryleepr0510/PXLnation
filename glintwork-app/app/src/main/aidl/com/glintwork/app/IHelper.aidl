@@ -29,4 +29,6 @@ interface IHelper {
     // Reads the Quick Settings layout, or puts a saved one in place.
     String tiles();
     boolean setTiles(String list);
+    // The capsule shows pop-ups instead of Android. If the app goes away meanwhile, the helper turns Android's back on.
+    oneway void guardPopUps(boolean on);
 }

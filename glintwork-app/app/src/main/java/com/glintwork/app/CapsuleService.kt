@@ -94,6 +94,8 @@ class CapsuleService : AccessibilityService() {
     private fun view(all: Boolean = false): Show { if (capsule.example) return Example
         val cam = disp.dots && capsule.cam; val mic = disp.dots && capsule.mic; val first = mutableListOf<Item>(); val l = mutableListOf<Item>()
         if (!locked) capsule.moment?.let { first += it }
+        // A timer that has run out already has its own card.
+        if (!locked && capsule.ours) capsule.alarm?.takeIf { !(capsule.timers && !over && capsule.timer?.id == it.key) }?.let { first.add(0, it) }
         capsule.power?.takeIf { capsule.charging }?.let { first += PowerItem(it) }
         if (!locked) { capsule.call?.takeIf { k.calls }?.let { l += it }; capsule.record?.takeIf { k.record }?.let { l += it }; capsule.note?.takeIf { k.notes }?.let { l += it }; l += capsule.loads.filter { if (it.live) k.live else k.progress }.take(4) } else capsule.note?.takeIf { k.notes }?.locked(k.lockSay)?.let { l += it }
         capsule.level?.takeIf { k.volume }?.let { l += it }
@@ -102,7 +104,7 @@ class CapsuleService : AccessibilityService() {
         x.torch?.takeIf { k.torch }?.let { l += TorchItem(it.first, it.second) }
         if (cam || mic) l += DotsItem(cam, mic)
         capsule.net?.takeIf { k.net && !locked }?.let { l += it }
-        Order.note(l); if (k.ownApp && !all && !open && !locked && front.isNotEmpty()) l.removeAll { of(it, front) }
+        Order.note(l); if (k.ownApp && !all && !open && !locked && front.isNotEmpty()) l.removeAll { of(it, front) && !(capsule.ours && it.kind == "note") }
         // The call's own screen already has every button, and our cards would cover it.
         if (!all && !locked && !ringing) l.removeAll { it.kind == "call" && of(it, front) }
         val all = (first + l.sortedBy { k.rank(it.kind) }.sortedBy { it.id != picked }).filter { !locked || it.kind == "dots" || it.kind !in k.lockHide.split(',') }
@@ -156,6 +158,9 @@ class CapsuleService : AccessibilityService() {
         scope.launch { snapshotFlow { k.moments.isNotBlank() && capsule.on }.collect { moments.listen(it) } }
         // A notification leaves by itself, unless you are reading it.
         scope.launch { snapshotFlow { ringing }.collect { if (it) open = false } }
+        // In place of Android's pop-up, a call or an alarm shows its buttons right away.
+        scope.launch { snapshotFlow { if (!capsule.ours) null else if (ringing) capsule.call?.key else capsule.alarm?.key }.collect { if (it != null) { typing = false; only = null; open = true } else if (urgent) open = false; urgent = it != null } }
+        scope.launch { snapshotFlow { takesOver() }.collect(::popUps) }
         scope.launch { snapshotFlow { capsule.note }.collectLatest { n -> if (n != null) { if (k.notesOpen && !locked && !open) open = true; delay(k.notesFor * 1000L); while (open) delay(500); capsule.note = null } } }
         scope.launch { snapshotFlow { capsule.level }.collectLatest { if (it != null) { delay(2_000); while (open) delay(500); capsule.level = null } } }
         scope.launch { snapshotFlow { k.net && capsule.on && lit && !locked }.collectLatest { on -> if (!on) capsule.net = null else { var d = android.net.TrafficStats.getTotalRxBytes(); var u = android.net.TrafficStats.getTotalTxBytes(); var quiet = 9
@@ -166,7 +171,7 @@ class CapsuleService : AccessibilityService() {
             over = wait != null && wait <= 0; if (wait != null && wait > 0) { delay(wait); over = true }
         } }
         // An open card closes by itself, so it never stays in the way.
-        scope.launch { snapshotFlow { open to touched }.collect { closing?.cancel(); if (it.first && k.closes > 0) closing = scope.launch { delay(maxOf(k.closes, if (nudged) k.nudgeFor else 0) * 1000L); while (typing) delay(1000); open = false } } }
+        scope.launch { snapshotFlow { open to touched }.collect { closing?.cancel(); if (it.first && k.closes > 0) closing = scope.launch { delay(maxOf(k.closes, if (nudged) k.nudgeFor else 0) * 1000L); while (typing || urgent) delay(1000); open = false } } }
         scope.launch { snapshotFlow { open && only?.let(::ended) == true }.collect { if (it) open = false } }
         ears.start(); rules.alarm()
         doer.onCamera = { capsule.cam = it }; doer.start(); x.act = { scope.launch { doer.run(it) } }; x.auto = { scope.launch { doer.run(it, true) } }
@@ -319,7 +324,18 @@ class CapsuleService : AccessibilityService() {
     override fun onDestroy() { runCatching { getSystemService(android.media.AudioManager::class.java).removeOnModeChangedListener(modes) }; stop(); super.onDestroy() }
     private fun chips(h: IHelper, on: Boolean, now: Set<String>) { val off = k.chipsOff.split(',').filter { it.isNotEmpty() }.toSet()
         runCatching { k.chipsOff = (if (on) off + (now - off).filter { h.liveUpdates(it, false) } else off.filterNot { h.liveUpdates(it, true) }).joinToString(",") }.onFailure { Link.log("chips: $it") } }
+    private var urgent = false
+    /** Only while the capsule can really show them, and the helper is there to undo it if we go away. */
+    private fun takesOver() = capsule.on && k.replaces && Link.helper != null && lit && !locked && (!sideways || k.landscape) && (k.apps.mode == 0 || k.apps.allows(front)) && !capsule.example
+    private val owed by lazy { getSharedPreferences("popups", MODE_PRIVATE) }
+    private fun popUps(ours: Boolean) { val key = "heads_up_notifications_enabled"
+        runCatching { val r = contentResolver; val set = android.provider.Settings.Global.getInt(r, key, 1)
+            if (ours && set != 0) { Link.helper?.guardPopUps(true); owed.edit().putBoolean("off", true).commit(); android.provider.Settings.Global.putInt(r, key, 0) }
+            else if (!ours && owed.getBoolean("off", false)) { android.provider.Settings.Global.putInt(r, key, 1); owed.edit().putBoolean("off", false).commit(); Link.helper?.guardPopUps(false) }
+            capsule.ours = ours && android.provider.Settings.Global.getInt(r, key, 1) == 0
+        }.onFailure { capsule.ours = false; Link.log("pop-ups: $it") } }
     private fun stop() {
+        popUps(false)
         Link.helper?.let { chips(it, false, emptySet()) }
         capsule.live = false; capsule.power = null
         receiver?.let { runCatching { unregisterReceiver(it) } }; receiver = null

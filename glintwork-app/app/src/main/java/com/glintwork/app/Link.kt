@@ -53,7 +53,7 @@ object Sound {
 }
 
 /** Modules that only work while the helper runs. Everything else stays as it is without it. */
-fun needsHelper(c: Context) = HiLight.get(c).let { (it.on || it.alerts) && it.has != HiLight.Has.No } || AppVolumes.get(c).needed || Displays.get(c).tidy || Displays.get(c).rateApps.isNotEmpty() || More.get(c).wave || CapLook.get(c).oneChip
+fun needsHelper(c: Context) = HiLight.get(c).let { (it.on || it.alerts) && it.has != HiLight.Has.No } || AppVolumes.get(c).needed || Displays.get(c).tidy || Displays.get(c).rateApps.isNotEmpty() || More.get(c).wave || CapLook.get(c).let { it.oneChip || Capsule.get(c).on && it.replaces }
 
 /** What the user chose for HiLight. Remembered after a restart. */
 class HiLight private constructor(private val c: Context) {

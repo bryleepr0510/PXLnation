@@ -78,6 +78,8 @@ class Capsule private constructor(private val app: Context) {
     var example by mutableStateOf(false)
     /** Android's own banner is up, for a message or for as long as a call rings. The capsule makes room for it. */
     var banner by mutableStateOf(false); var ringBanner by mutableStateOf(false)
+    /** Android's pop-ups are off, and the capsule shows them. */ var ours by mutableStateOf(false)
+    /** An alarm that rings while you use the phone. It stays until it stops. */ var alarm by mutableStateOf<NoteItem?>(null)
     /** The newest notification, a call, downloads, a short pop-up, the volume and the network speed. */
     /** You are writing in the capsule, so nothing may take its place. */ var typing by mutableStateOf(false)
     var note by mutableStateOf<NoteItem?>(null); var call by mutableStateOf<NoteItem?>(null); var record by mutableStateOf<NoteItem?>(null); var rings by mutableStateOf<String?>(null); var loads by mutableStateOf(emptyList<NoteItem>())
@@ -205,6 +207,9 @@ class CapsuleListener : NotificationListenerService() {
         if (o.category == Notification.CATEGORY_CALL && (n.isOngoing || o.fullScreenIntent != null || x.getInt(Notification.EXTRA_CALL_TYPE, 0) != 0)) {
             if (capsule.note?.key == n.key) capsule.note = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList()
             if (look.calls) capsule.call = noteItem(this, n, "call"); return }
+        // An alarm needs its Stop button at once, whatever else is turned off.
+        if (o.fullScreenIntent != null && (n.isOngoing || o.category == Notification.CATEGORY_ALARM)) { if (capsule.note?.key == n.key) capsule.note = null; capsule.alarm = noteItem(this, n, "note"); return }
+        if (capsule.alarm?.key == n.key) capsule.alarm = null
         val moving = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
         // Timers have their own place, so a clock's live update isn't shown twice.
         val live = look.live && (o.flags and Notification.FLAG_PROMOTED_ONGOING != 0 || o.isRequestPromotedOngoing && o.hasPromotableCharacteristics()) && o.category != Notification.CATEGORY_CALL && read(n) == null
@@ -243,7 +248,7 @@ class CapsuleListener : NotificationListenerService() {
         capsule.banner = true; aside = n.key; main.removeCallbacks(back); main.postDelayed(back, bannerTime())
     }
     private val popped = mutableMapOf<String, Long>()
-    override fun onNotificationRemoved(n: StatusBarNotification) { peeked -= n.key; if (waiting?.first == n.key) { main.removeCallbacks(waiting!!.second); waiting = null }; if (aside == n.key) { main.removeCallbacks(back); main.postDelayed(back, 400) }; lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
+    override fun onNotificationRemoved(n: StatusBarNotification) { if (capsule.alarm?.key == n.key) capsule.alarm = null; peeked -= n.key; if (waiting?.first == n.key) { main.removeCallbacks(waiting!!.second); waiting = null }; if (aside == n.key) { main.removeCallbacks(back); main.postDelayed(back, 400) }; lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
     /** Running before paused, countdowns before stopwatches, and the one that ends first. */
     private fun pickTimer() { capsule.timer = timings.values.minWithOrNull(compareBy({ it.zero == null }, { it.up }, { it.left() })) }
 

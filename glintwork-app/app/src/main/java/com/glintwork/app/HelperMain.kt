@@ -65,15 +65,15 @@ object HelperMain {
         while (true) {
             val now = runCatching { app() }.getOrNull()
             when {
-                now == null -> if (++missing > 3) { log("PXLnation removed, stopping"); System.exit(0) }
+                now == null -> if (++missing > 3) { popUps(false); log("PXLnation removed, stopping"); System.exit(0) }
                 // Same name but a different install: never trust it.
-                now.uid != me.uid -> { log("different install, stopping"); System.exit(0) }
+                now.uid != me.uid -> { popUps(false); log("different install, stopping"); System.exit(0) }
                 // Android only allows an update signed by the same developer. Carry on with the new code.
-                now.sourceDir != System.getenv("CLASSPATH") -> { log("updated, restarting"); ProcessBuilder("sh", "-c", command(now.sourceDir)).start(); System.exit(0) }
+                now.sourceDir != System.getenv("CLASSPATH") -> { popUps(false); log("updated, restarting"); ProcessBuilder("sh", "-c", command(now.sourceDir)).start(); System.exit(0) }
                 else -> {
                     missing = 0
                     val pid = runCatching { appPid() }.getOrElse { log("pid failed: ${root(it)}"); 0 }
-                    if (pid != seen) { tidy(false); icons(false) }
+                    if (pid != seen) { tidy(false); icons(false); popUps(false) }
                     if (pid != 0 && pid != seen) runCatching { deliver(helper) }
                         .onSuccess { seen = pid; log("connected to app pid $pid") }.onFailure { log("deliver failed: ${root(it)}") }
                 }
@@ -100,6 +100,9 @@ object HelperMain {
         }
     }
 
+    @Volatile private var guards = false
+    /** While on, Android's own pop-ups are off. Turning it off, for any reason, brings them back. */
+    private fun popUps(ours: Boolean) { if (ours == guards) return; guards = ours; if (!ours) run("settings", "put", "global", "heads_up_notifications_enabled", "1") }
     private var tidied = false
     private val lockTidy = Any()
     /** Android ties the request to this token, which dies together with the helper. So the icons can never stay hidden. */
@@ -154,6 +157,7 @@ object HelperMain {
         /** Android swaps a very short list for its own default, so those are refused here. */
         override fun setTiles(list: String): Boolean { if (list.length > 8000 || !list.matches(Regex("[A-Za-z0-9_.,()/$-]+")) || list.split(',').size < 4) { log("refused tiles"); return false }; return run("cmd", "statusbar", "set-tiles", list) }
         override fun tidyStatusBar(on: Boolean) = tidy(on)
+        override fun guardPopUps(on: Boolean) = popUps(on)
         override fun hideIcons(on: Boolean) = icons(on)
         override fun liveUpdates(app: String, on: Boolean): Boolean {
             if (!app.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) || app == "android") { log("refused live updates for $app"); return false }
@@ -168,7 +172,7 @@ object HelperMain {
         }
         private val meter by lazy { Meter(service("audio", "android.media.IAudioService"), ::names, ::log) }
         override fun listen(to: ISound?, app: String?) = meter.send(if (app == null) null else to, app.orEmpty())
-        override fun stop() { log("asked to stop"); thread { Thread.sleep(200); System.exit(0) } }
+        override fun stop() { popUps(false); log("asked to stop"); thread { Thread.sleep(200); System.exit(0) } }
     }
 
     /**
