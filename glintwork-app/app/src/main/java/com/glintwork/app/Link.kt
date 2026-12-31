@@ -132,6 +132,7 @@ class HelperProvider : ContentProvider() {
 /** After a phone restart, brings the helper back if a module needs it. After an app update, just being started lets it reconnect. */
 class StartReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        Updates.get(c).plan(); if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updates.get(c).arrived()
         if (i.action == Intent.ACTION_BOOT_COMPLETED && needsHelper(c) && Wireless.paired(c)) c.startForegroundService(Intent(c, RecoverService::class.java))
     }
 }

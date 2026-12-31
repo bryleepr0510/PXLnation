@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries><package android:name="app.lawnchair.lawnicons" /></queries>
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Installs our own updates, once the user allows it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Call vibrations. Asked for only when you turn them on. -->
@@ -30,13 +33,15 @@
             </intent-filter>
         </activity>
         <!-- Receives the helper's connection. Only the shell user holds this permission. -->
-        <provider android:name=".HelperProvider" android:authorities="com.glintwork.app.helper" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <provider android:name=".HelperProvider" android:authorities="${applicationId}.helper" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <receiver android:name=".StartReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".UpdateResult" android:exported="false" />
+        <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".OffWidget" android:exported="false" android:label="@string/widget_off"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_off" /></receiver>
         <activity android:name=".ShotActivity" android:exported="true" android:label="Pixelation screenshot studio" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask"><intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="image/*" /></intent-filter></activity>
         <activity android:name=".UnlockActivity" android:exported="false" android:showWhenLocked="true" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/Clear" />

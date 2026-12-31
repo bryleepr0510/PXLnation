@@ -123,7 +123,7 @@ private val motionAbout = listOf("Quick and steady, with almost no bounce.", "Th
             Blob(MaterialShapes.Cookie9Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.down, 22.dp) } } }
         item { SegmentRow(1, 3, "Credits and licenses", "$names names behind this app", Modifier.rise(6).padding(bottom = 3.dp).growsFrom("credits/row"), { open("credits/row") }) {
             Blob(MaterialShapes.Sunny, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.heart, 22.dp) } } }
-        item { SegmentRow(2, 3, "Version", remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }, Modifier.rise(7)) {
+        item { SegmentRow(2, 3, "Updates", Updates.get(ctx).let { u -> u.found?.let { "Version ${it.name} is ready" } ?: "Version ${u.name}" }, Modifier.rise(7).growsFrom("updates/row"), { open("updates/row") }) {
             Blob(MaterialShapes.Clover4Leaf, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.grid, 22.dp) } } }
     }
 }

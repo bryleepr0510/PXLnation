@@ -18,6 +18,9 @@ Make a Pixel phone look and act your way, without root. Pixelation is free and b
 - Android 16 or newer. It is made for Pixel phones.
 - Some modules use Accessibility or notification access. Others use a small helper that you start once through Wireless debugging. The app guides you through each step, and only when a module needs it.
 
+## Updates
+Pixelation looks for new versions on this repository's Releases page. You choose whether it installs them, tells you, or does nothing. Before installing, it checks the file's checksum, app ID, version and signing key, and Android checks the key again. Nothing about you or your phone is sent.
+
 ## Build it
 You need JDK 21 and the Android SDK with platform 37.
 
@@ -26,7 +29,9 @@ cd glintwork-app
 ./gradlew :app:assembleDebug
 ```
 
-The folder and app ID still use the project's first name, Glintwork.
+A build you make yourself is signed with your own key, so it can't update an official one, or be updated by it.
+
+The folder and package names still use the project's first name, Glintwork.
 
 ## Credits and license
 Every project and person whose work Pixelation uses is listed in [CREDITS.md](CREDITS.md). [BORROWED.md](glintwork-app/BORROWED.md) shows which files contain someone else's code.

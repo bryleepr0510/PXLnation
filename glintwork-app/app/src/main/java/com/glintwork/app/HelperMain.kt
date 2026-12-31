@@ -22,9 +22,9 @@ import kotlin.concurrent.thread
 
 /** Runs as the shell user, started from the installed app with app_process. */
 object HelperMain {
-    private const val PKG = "com.glintwork.app"
+    private const val PKG = BuildConfig.APPLICATION_ID
     private const val DIR = "/data/local/tmp"
-    const val LOG = "$DIR/glintwork-helper.log"
+    const val LOG = "$DIR/pixelation-helper.log"
     /** Starts the helper from [apk], detached from whoever starts it. */
     fun command(apk: String) = "CLASSPATH='$apk' setsid nohup app_process /system/bin com.glintwork.app.HelperMain > $LOG 2>&1 < /dev/null &"
 
@@ -45,7 +45,7 @@ object HelperMain {
 
     @JvmStatic fun main(args: Array<String>) {
         // Only the shell user can write here, so no app can block or fake this lock.
-        val lock = RandomAccessFile(File(DIR, "glintwork-helper.lock"), "rw").channel
+        val lock = RandomAccessFile(File(DIR, "pixelation-helper.lock"), "rw").channel
         var mine = lock.tryLock()
         for (i in 1..25) { if (mine != null) break; Thread.sleep(200); mine = lock.tryLock() }
         if (mine == null) { log("already running"); System.exit(0); return }

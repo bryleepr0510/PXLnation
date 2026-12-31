@@ -30,7 +30,8 @@ class MainActivity : ComponentActivity() {
         HiLight.get(this)
         val look = LookChoice.get(this)
         // Test builds can open a page directly.
-        val first = intent.getStringExtra("go").takeIf { applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 }
+        val first = if (intent.action == Updates.PAGE) "updates/row" else intent.getStringExtra("go").takeIf { BuildConfig.DEBUG }
+        Updates.get(this).plan()
         setContent { PixelationTheme(look) { App(look, first) } }
     }
 }
@@ -100,6 +101,7 @@ class MainActivity : ComponentActivity() {
                             r.startsWith("rule/") -> RuleScreen(r, open, back)
                             r.startsWith("tiles/") -> TilesScreen(r, open, back)
                             r.startsWith("widgets/") -> WidgetsScreen(r, open, back)
+                            r.startsWith("updates/") -> UpdatesScreen(r, back)
                             r.startsWith("backup/") -> BackupScreen(r, back)
                             r.startsWith("moves/") -> MovesScreen(r, open, back)
                             r.startsWith("wave/") -> WaveScreen(r, open, back)

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose") }
 
 /** Turns CREDITS.md into the list the app shows. Fails the build if a name is missing. */
@@ -47,20 +49,27 @@ abstract class CreditsTask : DefaultTask() {
 val credits = tasks.register<CreditsTask>("credits") { source.set(rootProject.file("../CREDITS.md")) }
 androidComponents { onVariants { it.sources.assets?.addGeneratedSourceDirectory(credits, CreditsTask::out) } }
 
+// The private key lives outside the project. Without it, a build is signed with this computer's test key and can't update a real one.
+val keyFile = file(findProperty("signing") as String? ?: "${System.getProperty("user.home")}/Pixelation-signing-key/signing.properties")
+val key = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use(::load) }
+// 1.2.3 becomes 10203. The updater does the same sum with a release's tag, so the tag must be v1.2.3.
+val version = findProperty("version_name") as String? ?: "0.2.0"
+val versionNumber = version.split(".").map(String::toInt).let { (a, b, c) -> require(b < 100 && c < 100); a * 10_000 + b * 100 + c }
+
 android {
     namespace = "com.glintwork.app"
     compileSdk = 37
     buildToolsVersion = "37.0.0"
-    defaultConfig { applicationId = "com.glintwork.app"; minSdk = 36; targetSdk = 37; versionCode = 1; versionName = "0.1"; ndk { abiFilters += (findProperty("abi") as String? ?: "arm64-v8a") } }
+    defaultConfig { applicationId = "io.github.bryleepr0510.pixelation"; minSdk = 36; targetSdk = 37; versionCode = versionNumber; versionName = version; ndk { abiFilters += (findProperty("abi") as String? ?: "arm64-v8a") } }
+    signingConfigs { if (!key.isEmpty) create("own") { storeFile = file(key.getProperty("storeFile")); storePassword = key.getProperty("storePassword"); keyAlias = key.getProperty("keyAlias"); keyPassword = key.getProperty("keyPassword") } }
     buildTypes { release {
         isMinifyEnabled = true
         isShrinkResources = true
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        // Test signing. Pixelation needs its own private key before the first public release.
-        signingConfig = signingConfigs.getByName("debug")
+        signingConfig = signingConfigs.findByName("own") ?: signingConfigs.getByName("debug")
     } }
     packaging { resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF" }
-    buildFeatures { compose = true; aidl = true }
+    buildFeatures { compose = true; aidl = true; buildConfig = true }
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))

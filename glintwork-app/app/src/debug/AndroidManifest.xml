@@ -1,2 +1,2 @@
-<!-- Only in test builds: a pretend music player, so the capsule can be tested without an account. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><receiver android:name=".TestMusic" android:exported="true" android:permission="android.permission.DUMP" /></application></manifest>
+<!-- Only in test builds: a pretend music player and a pretend release page, so both can be tested without an account. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="true"><receiver android:name=".TestMusic" android:exported="true" android:permission="android.permission.DUMP" /></application></manifest>
