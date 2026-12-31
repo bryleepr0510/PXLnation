@@ -3,11 +3,12 @@
 <p align="center">Customize your Pixel without root.</p>
 <p align="center"><a href="https://github.com/bryleepr0510/PXLnation/releases/latest"><b>Download the latest version</b></a></p>
 
+> [!WARNING]
+> **PXLnation is in beta.** Expect some bugs, including ones nobody has reported yet. It's tested mostly on one phone, a Pixel 11 Pro. If you find a bug, please [report it here](https://github.com/bryleepr0510/PXLnation/issues) with your Pixel model, Android version and what you did just before.
+
 <p align="center"><img src="docs/capsule-open.gif" width="480" alt="The capsule around the camera opens into a music player and closes again"></p>
 
 PXLnation puts a live capsule around your Pixel's camera, lights up the edges of the screen when something arrives, and adds about 40 other small modules. Turn on the ones you like and ignore the rest. It's free, has no ads, and the source is all here.
-
-It's still an early version, tested mostly on a Pixel 11 Pro. If something breaks, please [open an issue](https://github.com/bryleepr0510/PXLnation/issues).
 
 ## The capsule
 
@@ -58,7 +59,7 @@ Each permission is only asked for when a module needs it.
 |---|---|
 | Accessibility | Drawing the capsule and edge light over other apps, and noticing gestures and button presses |
 | Notification access | Showing music, calls and timers, and knowing when to light the edges |
-| Helper, optional | HiLight, per-app volume and a few others. You start it once through Wireless debugging |
+| Helper, optional | HiLight, per-app volume, letting the capsule replace Android's pop-ups, and a few others. You start it once through Wireless debugging |
 | Phone, optional | Feeling when a call connects or ends |
 | Internet | Looking for updates on this page, and downloading them |
 
