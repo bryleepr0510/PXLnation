@@ -1,0 +1,78 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <queries><package android:name="app.lawnchair.lawnicons" /></queries>
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Call vibrations. Asked for only when you turn them on. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Only our own helper can give this one. It is for the display and lock screen modules. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <queries>
+        <package android:name="com.android.settings" />
+        <!-- To read the time from the Clock app's own timer layout. -->
+        <package android:name="com.google.android.deskclock" />
+        <!-- So you can choose an app to open. -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+    </queries>
+    <application android:label="Pixelation" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true" android:supportsRtl="true">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Receives the helper's connection. Only the shell user holds this permission. -->
+        <provider android:name=".HelperProvider" android:authorities="com.glintwork.app.helper" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <receiver android:name=".StartReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".OffWidget" android:exported="false" android:label="@string/widget_off"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_off" /></receiver>
+        <activity android:name=".ShotActivity" android:exported="true" android:label="Pixelation screenshot studio" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask"><intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="image/*" /></intent-filter></activity>
+        <activity android:name=".UnlockActivity" android:exported="false" android:showWhenLocked="true" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/Clear" />
+        <activity android:name=".DarkLight" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" android:theme="@style/Dark" />
+        <activity android:name=".GateActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask" />
+        <receiver android:name=".RuleClock" android:exported="false"><intent-filter><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /></intent-filter></receiver>
+        <service android:name=".QuickLight" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_light" android:label="HiLight"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter><meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" /></service>
+        <service android:name=".QuickAwake" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_timer" android:label="Keep screen on"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter><meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" /></service>
+        <service android:name=".QuickCapsule" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_pill" android:label="Capsule"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter><meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" /></service>
+        <service android:name=".QuickGlow" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_bell" android:label="Edge lighting"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter><meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" /></service>
+        <service android:name=".QuickEdges" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_swipe" android:label="Edge swipes"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter><meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" /></service>
+        <service android:name=".QuickAod" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_lock" android:label="Always-on display"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter><meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" /></service>
+        <service android:name=".Own1" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_star" android:label="My tile 1"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
+        <service android:name=".Own2" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_star" android:label="My tile 2"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
+        <service android:name=".Own3" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/tile_star" android:label="My tile 3"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
+        <receiver android:name=".PaperBattery" android:exported="false" android:label="@string/paper_battery"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paper_battery" /></receiver>
+        <receiver android:name=".PaperMonth" android:exported="false" android:label="@string/paper_month"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paper_month" /></receiver>
+        <receiver android:name=".PaperCount" android:exported="false" android:label="@string/paper_countdown"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paper_countdown" /></receiver>
+        <receiver android:name=".PaperNote" android:exported="false" android:label="@string/paper_note"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paper_note" /></receiver>
+        <service android:name=".GlintWallpaper" android:exported="true" android:permission="android.permission.BIND_WALLPAPER" android:label="Pixelation shapes"><intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter><meta-data android:name="android.service.wallpaper" android:resource="@xml/glint_wallpaper" /></service>
+        <!-- Android itself sends this one. -->
+        <receiver android:name=".CallReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter></receiver>
+        <service android:name=".PairService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Shows each pairing step while the user is in Settings, and takes the pairing code" />
+        </service>
+        <service android:name=".RecoverService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Restarts the user's own helper after the phone restarts" />
+        </service>
+        <!-- Draws the capsule. Only Android itself can start it. -->
+        <service android:name=".CapsuleService" android:exported="false" android:label="@string/capsule_name" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/capsule" />
+        </service>
+        <service android:name=".CapsuleListener" android:exported="false" android:label="@string/hearer_name" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types" android:value="conversations|alerting|ongoing|silent" />
+        </service>
+    </application>
+</manifest>

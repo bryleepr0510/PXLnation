@@ -1,0 +1,3 @@
+# Compiled ahead of time on the phone, so the first animations are as smooth as later ones.
+HSPLcom/glintwork/app/**->**(**)**
+Lcom/glintwork/app/**;

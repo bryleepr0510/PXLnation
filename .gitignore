@@ -1,0 +1,25 @@
+# Only what is listed here is ever uploaded.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/CREDITS.md
+!/glintwork-app/
+!/icon/
+/icon/*
+!/icon/*.svg
+/glintwork-app/screenshots/
+build/
+.gradle/
+.kotlin/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.apk
+*.aab
+*.log
+.env*
+keystore.properties
+signing.properties

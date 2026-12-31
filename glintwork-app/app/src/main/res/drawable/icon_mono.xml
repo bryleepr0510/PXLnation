@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group>
+        <!-- Leaves a real gap for the lit pixel. -->
+        <clip-path android:pathData="M0 0H61.2V47.2H108V108H0z" />
+        <path android:pathData="M54 36a18 18 0 1 0 0 36a18 18 0 1 0 0 -36z" android:strokeWidth="8" android:strokeColor="#000" />
+    </group>
+    <path android:pathData="M66 34.2h5a2.8 2.8 0 0 1 2.8 2.8v5a2.8 2.8 0 0 1 -2.8 2.8h-5a2.8 2.8 0 0 1 -2.8 -2.8v-5a2.8 2.8 0 0 1 2.8 -2.8z" android:fillColor="#000" />
+    <path android:pathData="M54 48a6 6 0 1 0 0 12a6 6 0 1 0 0 -12z" android:fillColor="#000" />
+</vector>

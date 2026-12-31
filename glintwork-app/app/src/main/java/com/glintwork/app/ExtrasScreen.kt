@@ -1,0 +1,224 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+package com.glintwork.app
+
+import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.withContext
+
+private val EdgeStage = Color(0xFF17483F); private val EdgeMint = Color(0xFF8AD6C2)
+
+/** On and off for modules that need Accessibility. Off and not set up yet leads to the guide. */
+@Composable fun Main(on: Boolean, why: String, guide: String, open: (String) -> Unit, hears: Boolean = true, change: (Boolean) -> Unit) {
+    val cap = Capsule.get(LocalContext.current); val ready = cap.live && (hears || cap.hears)
+    SwitchCard(on && ready, if (on && ready) "On" else "Off", if (!ready) "Needs a quick setup first" else if (on) why else "", Modifier.rise(1).padding(top = 12.dp)) { if (!ready) { change(true); open("capsetup/$guide") } else change(it) }
+}
+fun LazyListScope.about(can: String, project: String, by: String, open: (String) -> Unit) {
+    item { Heading("About this module") }
+    item {
+        val c = MaterialTheme.colorScheme
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SegmentRow(0, 2, "What it can see", can) { Blob(MaterialShapes.Cookie6Sided, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.shield, 22.dp) } }
+            SegmentRow(1, 2, "Built on ${project.substringBefore(" (")}", by, onClick = { open("project/$project") }) { Blob(MaterialShapes.Sunny, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.heart, 22.dp) } }
+        }
+    }
+}
+@Composable fun Pick(i: Int, n: Int, title: String, sub: String, icon: ImageVector, go: () -> Unit) { val c = MaterialTheme.colorScheme
+    SegmentRow(i, n, title, sub, onClick = go) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(icon, 22.dp) } } }
+@Composable fun Amount(title: String, value: Int, range: IntRange, say: String, set: (Int) -> Unit) {
+    // Saved when the finger lifts, shown while it moves.
+    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(6.dp), MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(20.dp, 12.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(title, style = MaterialTheme.typography.titleMedium); Text(say, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        Slider(value.toFloat(), { set(it.toInt()) }, Modifier.semantics { contentDescription = title }, valueRange = range.first.toFloat()..range.last.toFloat())
+    } }
+}
+
+@Composable fun EdgesScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
+    val ctx = LocalContext.current; val x = Extras.get(ctx); val m = MaterialTheme.motionScheme
+    Page("Edge swipes", back, Modifier.growsFrom(route)) {
+        item { // A small phone with the strips where they really are.
+            Surface(Modifier.rise(0).fillMaxWidth().height(280.dp).semantics { contentDescription = "Preview of where the strips are" }, RoundedCornerShape(48.dp), EdgeStage) {
+                Box(contentAlignment = Alignment.Center) { BoxWithConstraints(Modifier.size(116.dp, 248.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF0C2A25)).border(2.dp, EdgeMint.copy(.5f), RoundedCornerShape(24.dp))) {
+                    listOf(x.left, x.right).forEach { s ->
+                        val h by animateDpAsState(maxHeight * (s.tall / 860f), m.fastSpatialSpec(), label = "h"); val w by animateDpAsState(if (s.on) 9.dp else 0.dp, m.fastSpatialSpec(), label = "w")
+                        val y by animateDpAsState((maxHeight * (s.place / 1000f) - maxHeight * (s.tall / 1720f)), m.fastSpatialSpec(), label = "y")
+                        Box(Modifier.align(if (s.id == "right") Alignment.TopEnd else Alignment.TopStart).offset(y = y).padding(horizontal = 5.dp).size(w.coerceAtLeast(0.dp), h.coerceAtLeast(0.dp)).background(Amber, CircleShape))
+                    }
+                } }
+            }
+        }
+        item { Main(x.edges, "Swipe in from a strip, or slide along it", "edges", open) { x.edges = it } }
+        listOf(x.right to "Right side", x.left to "Left side").forEach { (s, name) ->
+            item { Heading(name) }
+            item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Toggle(0, if (s.on) 6 else 1, "Use this side", if (s.on) "A strip near the edge" else "Off", Icons.swipe, s.on) { s.on = it }
+                if (s.on) {
+                    Pick(1, 6, "Swipe in", actName(ctx, s.act), Icons.next) { open("act/${s.id}") }
+                    Pick(2, 6, "Hold", actName(ctx, s.extra("hold")), Icons.lock) { open("act/g.${s.id}.hold") }
+                    Pick(3, 6, "Double tap", actName(ctx, s.extra("twice")), Icons.pill) { open("act/g.${s.id}.twice") }
+                    if (s.to == "acts") { Pick(3, 6, "Slide up", actName(ctx, s.extra("up")), Icons.up) { open("act/g.${s.id}.up") }; Pick(3, 6, "Slide down", actName(ctx, s.extra("down")), Icons.down) { open("act/g.${s.id}.down") } }
+                    Amount("Position", s.place, 150..850, if (s.place < 380) "High" else if (s.place > 620) "Low" else "Middle") { s.place = it }
+                    Amount("Length", s.tall, 80..200, "${(s.tall - 80) * 100 / 120}%") { s.tall = it }
+                }
+            } }
+            if (s.on) item { Column { Heading("$name: slide along it"); Choices(listOf("volume" to "Volume", "bright" to "Brightness", "acts" to "Two actions", "none" to "Nothing"), s.to) { s.to = it }; if (s.to == "bright" && Link.helper == null) Note("Brightness needs the helper. Start it from Settings in Pixelation.") } }
+        }
+        item { Heading("How it looks") }
+        item { Toggle(0, 1, "Show the strips", if (x.seen) "A thin line on the edge" else "Hidden until you touch them", Icons.light, x.seen) { x.seen = it } }
+        if (x.seen) item { ColorPick("Color", x.stripColor, null) { x.stripColor = it } }
+        item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
+            if (x.seen) { Amount("Thickness", x.thick, 2..12, "${x.thick}") { x.thick = it }; Amount("Opacity", x.stripAlpha, 10..100, "${x.stripAlpha}%") { x.stripAlpha = it } }
+            Amount("Touch area", x.touchWide, 12..48, "${x.touchWide}") { x.touchWide = it }
+            Amount("Swipe distance", x.reach, 12..70, if (x.reach < 22) "Short" else if (x.reach > 45) "Long" else "Normal") { x.reach = it } } }
+        item { VibePick("Vibration", x.stripBuzz) { x.stripBuzz = it } }
+        item { Heading("When") }
+        item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "When the phone is sideways", "", Icons.loop, x.stripSide) { x.stripSide = it }; Pick(1, 2, "Which apps", x.stripApps.say, Icons.grid) { open("rules/strip") } } }
+        looks(x.edgeLook)
+        item { Text("On a strip, your swipe replaces Android's back swipe. Back still works above and below it. Strips hide on the lock screen.", Modifier.padding(8.dp, 16.dp, 8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        about("Only touches on the strips. It can't read your screen.", "Edge Action (formerly EdgeVolume)", "By sudoflash01, GPLv3", open)
+    }
+}
+
+/** Every action, then the apps on this phone. */
+@Composable fun ActScreen(route: String, back: () -> Unit) {
+    val key = route.substringAfter('/'); val ctx = LocalContext.current; val x = Extras.get(ctx); val c = MaterialTheme.colorScheme; val now = x.act(key)
+    val apps by produceState(emptyList<Pair<String, String>>()) { value = withContext(Dispatchers.IO) { ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName to it.loadLabel(ctx.packageManager).toString() }.distinctBy { it.first }.sortedBy { it.second.lowercase() } } }
+    @Composable fun row(i: Int, n: Int, id: String, name: String, lead: @Composable (Boolean) -> Unit) = SegmentRow(i, n, name, "", Modifier.padding(bottom = 3.dp).semantics { selected = now == id }, { x.act(key, id); back() }, { if (now == id) Blob(MaterialShapes.Cookie9Sided, 32.dp, Amber, OnAmber) { LineIcon(Icons.check, 18.dp) } }, lead)
+    Page(if (key.startsWith("g.move.")) MoveKinds.firstOrNull { it.first == key.drop(7) }?.second ?: "Movement" else when (key) { "up" -> "Hold volume up"; "down" -> "Hold volume down"; "left" -> "Left swipe"; "shortleft" -> "Left button"; "shortright" -> "Right button"; "g.tile1", "g.tile2", "g.tile3" -> "Tile action"; "g.keys.up2" -> "Double press up"; "g.keys.down2" -> "Double press down"; "g.left.hold", "g.right.hold" -> "Hold"; "g.left.twice", "g.right.twice" -> "Double tap"; "g.left.up", "g.right.up" -> "Slide up"; "g.left.down", "g.right.down" -> "Slide down"; "cap.tap" -> "Tap"; "cap.twice" -> "Double tap"; "cap.hold" -> "Hold"; "cap.left" -> "Swipe left"; "cap.right" -> "Swipe right"; "cap.down" -> "Swipe down"; else -> if (key.startsWith("card.")) "Add a shortcut" else "Right swipe" }, back, Modifier.growsFrom(route)) {
+        val acts = if (key.startsWith("cap.")) listOf(Act("cap:open", "Open the capsule", Icons.pill)) + Acts else if (key.startsWith("card.")) Acts.drop(1) else Acts
+        val mine = Looks.acts(ctx) + Rules.get(ctx).all.map { Act("rule:${it.id}", actName(ctx, "rule:${it.id}"), Icons.loop) }
+        itemsIndexed(acts) { i, a -> row(i, acts.size, a.id, a.name) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(a.icon, 22.dp) } } }
+        if (mine.isNotEmpty()) { item { Heading("Your looks and rules") }; itemsIndexed(mine) { i, a -> row(i, mine.size, a.id, a.name) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.tertiaryContainer, c.onTertiaryContainer, it) { LineIcon(a.icon, 22.dp) } } } }
+        item { Heading("Open an app") }
+        itemsIndexed(apps, key = { _, a -> a.first }) { i, (pkg, name) -> row(i, apps.size, "app:$pkg", name) {
+            val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, pkg) { value = withContext(Dispatchers.IO) { runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() } }
+            Box(Modifier.size(48.dp), Alignment.Center) { icon?.let { b -> Image(b, null, Modifier.size(40.dp)) } }
+        } }
+    }
+}
+
+val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0xFF3FD6B4.toInt() to "Mint", 0xFF6FA8FF.toInt() to "Blue", 0xFFFF7A66.toInt() to "Coral", 0xFFC58BFF.toInt() to "Violet", -1 to "White")
+@Composable fun GlowScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
+    val x = Extras.get(LocalContext.current); val cap = Capsule.get(LocalContext.current); val k = x.glowLook; val more = rememberMore()
+    fun show() { if (cap.live) { x.flashColor = 0; x.flashes++ } }
+    // The real edge shows each change, once you pause.
+    LaunchedEffect(Unit) { snapshotFlow { k.g.write().toString() }.drop(1).collectLatest { kotlinx.coroutines.delay(350); show() } }
+    Page("Edge lighting", back, Modifier.growsFrom(route)) {
+        item { GlowPreview(k) }
+        item { Main(x.glow, "The edge lights up when a notification arrives", "glow", open, false) { x.glow = it } }
+        if (x.glow) item { Column(Modifier.rise(2).padding(top = 12.dp), Arrangement.spacedBy(3.dp)) { val n = if (x.glowDark) 3 else 2
+            Toggle(0, n, "Light on the lock screen", "While the screen is on but still locked", Icons.lock, x.glowLocked) { x.glowLocked = it }
+            Toggle(1, n, "Light a dark screen", "When the screen is off, only the light shows, then it goes dark again", Icons.moon, x.glowDark) { x.glowDark = it }
+            if (x.glowDark) Pick(2, 3, "Dark screen options", "How long, how bright, and when it stays dark", Icons.gear) { open("dark/row") } } }
+        if (cap.live) item { Button({ show() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Try it now", style = MaterialTheme.typography.titleMedium) } }
+        item { Column(Modifier.rise(3)) { Heading("Movement"); Choices(GlowMoves, k.move) { k.move = it } } }
+        item { Column(Modifier.rise(3)) { Heading("Surface"); Choices(Surfaces, k.kind) { k.kind = it } } }
+        if (k.kind != "line") item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("How far it reaches in", k.deep, 12..120, "${k.deep}") { k.deep = it }; if (k.kind == "sparkle") { Amount("How many sparkles", k.much, 10..100, "${k.much}%") { k.much = it }; Amount("Sparkle size", k.grain, 8..50, "${k.grain / 10f}") { k.grain = it } } } }
+        item { Box(Modifier.rise(4)) { ColorPick("Color", k.color, "App's own color") { k.color = it } } }
+        item { Heading("Size and speed", Modifier.rise(5)) }
+        item { Column(Modifier.rise(6).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
+            if (k.kind != "soft") Amount(if (k.kind == "line") "Width" else "Bright edge", k.wide, 1..16, "${k.wide}") { k.wide = it }; if (k.kind == "line") Amount("Glow", k.soft, 0..100, if (k.soft == 0) "None" else "${k.soft}%") { k.soft = it }
+            Amount("Brightness", k.level, 20..100, "${k.level}%") { k.level = it }; Amount("Speed", k.speed, 50..200, "${k.speed}%") { k.speed = it } } }
+        more(more) {
+            item { Column { Heading("Where"); Choices(listOf("all" to "All around", "sides" to "Sides", "top" to "Top", "bottom" to "Bottom"), k.where) { k.where = it } } }
+            item { ColorPick("Blend into", k.second, "One color only") { k.second = it } }
+            item { Heading("Fine tuning") }
+            item { Column(Modifier.clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
+                if (k.move == "run" || k.move == "comet") Amount("Length of the light", k.long, 0..100, "${k.long}%") { k.long = it }
+                Amount("Times", k.times, 1..5, "${k.times}") { k.times = it }; Amount("Distance from the edge", k.inset, 0..24, "${k.inset}") { k.inset = it }
+                Amount("Corners", k.round, 0..80, if (k.round == 0) "Match the screen" else "${k.round}") { k.round = it } } }
+            item { Heading("Apps") }
+            item { Pick(0, 1, "Which apps", x.glowApps.say, Icons.grid) { open("rules/glow") } }
+        }
+        looks(k.g)
+        item { Text("It lights only for notifications that make a sound or pop up. Do Not Disturb keeps it dark.", Modifier.padding(8.dp, 16.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        about("That a notification arrived, and its app's color. Nothing is saved or sent.", "Essentials", "By Sameera Sandakelum and contributors, MIT", open)
+    }
+}
+/** The edge light while the screen is off. */
+@Composable fun DarkScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
+    val c = LocalContext.current; val x = Extras.get(c); val live = Capsule.get(c).live
+    Page("Dark screen", back, Modifier.growsFrom(route)) {
+        item { SwitchCard(x.glowDark, if (x.glowDark) "On" else "Off", if (x.glow) "" else "Edge lighting is off, so nothing lights up", Modifier.rise(1)) { x.glowDark = it } }
+        if (live) item { Column(Modifier.rise(2).padding(top = 12.dp)) { Button({ DarkLight.preview(c) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Try it with the screen off", style = MaterialTheme.typography.titleMedium) }; Note("This locks your phone. The light follows a moment later.") } }
+        item { Heading("The light", Modifier.rise(3)) }
+        item { Column(Modifier.rise(4).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
+            Amount("How long", x.darkFor, 0..15, if (x.darkFor == 0) "As usual" else "${x.darkFor} s") { x.darkFor = it }
+            Amount("Brightness", x.darkLevel, 10..100, "${x.darkLevel}%") { x.darkLevel = it }
+            Amount("Wait before the next one", x.darkGap, 5..120, "${x.darkGap} s") { x.darkGap = it } } }
+        item { Heading("When it stays dark", Modifier.rise(5)) }
+        item { Column(Modifier.rise(6), Arrangement.spacedBy(3.dp)) {
+            Toggle(0, 3, "In a pocket or face down", "One quick look at the sensors when a notification arrives", Icons.moon, x.darkSense) { x.darkSense = it }
+            Toggle(1, 3, "Without a charger", "Lights only while the phone is charging", Icons.bolt, x.darkPlugged) { x.darkPlugged = it }
+            Pick(2, 3, "Apps that may light it", x.darkApps.say, Icons.grid) { open("rules/dark") } } }
+        item { Box(Modifier.padding(top = 12.dp)) { Hours("While you sleep", if (x.darkQuiet) "The screen stays dark between these times" else "", x.darkQuiet, x.darkFrom, x.darkUntil, { x.darkQuiet = it }, { x.darkFrom = it }, { x.darkUntil = it }) } }
+        item { Note("It also stays dark in Battery Saver, during calls and alarms, and for anything Do Not Disturb hides. Movement, color and width come from the Edge lighting page. A touch ends the light.") }
+        looks(x.darkLook)
+    }
+}
+/** The top of a small phone, lit by the same code as the real edge. */
+@Composable private fun GlowPreview(k: GlowLook) {
+    val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }; val t = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(k.move, k.speed, k.times) { if (moves) while (true) { val from = withFrameNanos { it }; val long = k.total * 1_000_000f; do { val n = withFrameNanos { it }; t.floatValue = ((n - from) / long).coerceAtMost(1f) } while (t.floatValue < 1f); kotlinx.coroutines.delay(500) } }
+    val d = androidx.compose.ui.platform.LocalDensity.current.density; val painter = remember(d) { GlowPainter(k, d * .5f) }
+    Surface(Modifier.rise(0).fillMaxWidth().height(280.dp).semantics { contentDescription = "Preview of the edge light" }, RoundedCornerShape(48.dp), EdgeStage) { Box(contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.size(156.dp, 248.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF07120F))) {
+            drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, (if (k.round > 0) k.round.dp * .5f else 28.dp).toPx(), t.floatValue, if (k.color != 0) k.color else 0xFFFFC23D.toInt(), !moves) } }
+    } }
+}
+
+@Composable fun KeysScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
+    val ctx = LocalContext.current; val x = Extras.get(ctx)
+    Page("Button remap", back, Modifier.growsFrom(route)) {
+        item { Main(x.keys, "Hold a volume button to use it", "keys", open) { x.keys = it } }
+        item { Heading("Hold", Modifier.rise(2)) }
+        item { Column(Modifier.rise(3), Arrangement.spacedBy(3.dp)) {
+            Pick(0, 2, "Volume up", actName(ctx, x.up), Icons.up) { open("act/up") }; Pick(1, 2, "Volume down", actName(ctx, x.down), Icons.down) { open("act/down") } } }
+        item { Heading("Double press") }
+        item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Pick(0, 2, "Volume up", actName(ctx, x.act("g.keys.up2")), Icons.up) { open("act/g.keys.up2") }; Pick(1, 2, "Volume down", actName(ctx, x.act("g.keys.down2")), Icons.down) { open("act/g.keys.down2") } } }
+        item { Heading("Feel") }
+        item { Column(Modifier.clip(RoundedCornerShape(24.dp))) { Amount("How long to hold", x.holdFor, 300..1000, "${x.holdFor / 1000f} s") { x.holdFor = it / 50 * 50 } } }
+        item { VibePick("Vibration", x.keyBuzz) { x.keyBuzz = it } }
+        item { Text("A short press still changes the volume. With a double press set, it waits a moment for the second one. Holding no longer slides it all the way. The buttons work as usual during calls, alarms and in the camera, and when the screen is off.", Modifier.padding(8.dp, 16.dp, 8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        about("Button presses, and keys on a connected keyboard, while this is on. It only looks at the volume buttons, and saves nothing.", "Essentials", "By Sameera Sandakelum and contributors, MIT", open)
+    }
+}
+@Composable fun StepsScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
+    val x = Extras.get(LocalContext.current)
+    Page("Volume steps", back, Modifier.growsFrom(route)) {
+        item { Main(x.steps, "Bigger or smaller steps for the volume buttons", "steps", open) { x.steps = it } }
+        item { Heading("Steps per press", Modifier.rise(2)) }
+        item { Column(Modifier.rise(3).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Phone speaker", x.stepSize, 1..10, "${x.stepSize}") { x.stepSize = it }
+            Amount("Headphones", x.stepPhones, 0..10, if (x.stepPhones == 0) "Same as the speaker" else "${x.stepPhones}") { x.stepPhones = it } } }
+        item { Text("For music and videos. Hold a button to keep going. Calls, alarms and the camera keep the normal steps.", Modifier.padding(8.dp, 16.dp, 8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        about("Button presses, and keys on a connected keyboard, while this is on. It only looks at the volume buttons, and saves nothing.", "Essentials", "By Sameera Sandakelum and contributors, MIT", open)
+    }
+}

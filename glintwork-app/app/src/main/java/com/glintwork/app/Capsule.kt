@@ -1,0 +1,238 @@
+/*
+ * Parts of this file come from Expressive Cutout (https://github.com/EvanKoe/expressive-cutout)
+ * Copyright (C) Evan Koehler and contributors, GPLv3. See BORROWED.md.
+ * Taken from events/TimerNotificationParser.kt (also by Pau "Katsu" Castella Reig), events/MediaPlaybackMonitor.kt and core/CutoutMetrics.kt.
+ * Changed 2026-12-29: shortened, one shared state, timers sorted by which ends first.
+ */
+package com.glintwork.app
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Chronometer
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
+
+/** What is playing. [control] is null only for the built-in example. */
+class Song(val id: String, val title: String, val artist: String, val art: ImageBitmap?, val playing: Boolean,
+           private val position: Long, val length: Long, private val speed: Float, private val since: Long, val control: MediaController?) {
+    /** A dark tone from the cover, for the capsule's background. */
+    val tone: Int? by lazy { art?.let { a -> runCatching { val b = a.asAndroidBitmap(); val one = b.scale(1, 1).getPixel(0, 0); val v = FloatArray(3); android.graphics.Color.colorToHSV(one, v); v[1] = (v[1] * 1.3f).coerceAtMost(.8f); v[2] = v[2].coerceIn(.12f, .28f); android.graphics.Color.HSVToColor(v) }.getOrNull() } }
+    /** 0 to 1, or null when the app doesn't say. */
+    fun progress(): Float? = if (length <= 0) null else ((position + if (playing) (SystemClock.elapsedRealtime() - since) * speed else 0f).toFloat() / length).coerceIn(0f, 1f)
+}
+
+/** A running or paused timer or stopwatch. [zero] is when it reads 0:00, counted from the phone's start. */
+class Timing(val id: String, val label: String, val zero: Long?, private val paused: Long, val up: Boolean, val actions: List<Pair<String, PendingIntent>>, val open: PendingIntent?) {
+    fun left(): Long = zero?.let { val n = SystemClock.elapsedRealtime(); if (up) n - it else it - n }?.coerceAtLeast(0) ?: paused
+    fun text(): String {
+        val s = left() / 1000 // Rounded down, like the Clock app.
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+}
+
+class Power(val percent: Int, val minutes: Int?)
+
+/** The user's choices, and what the capsule could show right now. */
+class Capsule private constructor(private val app: Context) {
+    private val prefs = app.getSharedPreferences("capsule", Context.MODE_PRIVATE)
+    private fun flag(key: String, first: Boolean) = object : MutableState<Boolean> by mutableStateOf(prefs.getBoolean(key, first)) {}
+    private val onState = flag("on", true); private val musicState = flag("music", true); private val timersState = flag("timers", true); private val chargingState = flag("charging", true)
+    private fun put(key: String, s: MutableState<Boolean>, v: Boolean) { s.value = v; prefs.edit().putBoolean(key, v).apply() }
+    var on: Boolean get() = onState.value; set(v) = put("on", onState, v)
+    var music: Boolean get() = musicState.value; set(v) = put("music", musicState, v)
+    var timers: Boolean get() = timersState.value; set(v) = put("timers", timersState, v)
+    var charging: Boolean get() = chargingState.value; set(v) = put("charging", chargingState, v)
+
+    /** Android has started our Accessibility service, so the capsule can draw. */
+    /** Where the closed capsule is, left to right in pixels, so other drawings can stay clear of it. */
+    var span by mutableStateOf(0..0)
+    var live by mutableStateOf(false)
+    /** Music and timers can be seen. */
+    var hears by mutableStateOf(false)
+    /** Some app is using these right now. */
+    var cam by mutableStateOf(false); var mic by mutableStateOf(false)
+    var song by mutableStateOf<Song?>(null)
+    var timer by mutableStateOf<Timing?>(null)
+    var power by mutableStateOf<Power?>(null)
+    var example by mutableStateOf(false)
+    /** The newest notification, a call, downloads, a short pop-up, the volume and the network speed. */
+    var note by mutableStateOf<NoteItem?>(null); var call by mutableStateOf<NoteItem?>(null); var rings by mutableStateOf<String?>(null); var loads by mutableStateOf(emptyList<NoteItem>())
+    var moment by mutableStateOf<MomentItem?>(null); var level by mutableStateOf<VolumeItem?>(null); var net by mutableStateOf<NetItem?>(null)
+    val showing get() = on && live
+
+    /** Set while the guide has sent someone to Settings, so Pixelation can come back by itself. */
+    private var waiting = 0L
+    private var expected = 0
+    fun expect(step: Int) { waiting = SystemClock.elapsedRealtime(); expected = step }
+    fun comeBack(from: Context, step: Int) {
+        if (step != expected || waiting == 0L || SystemClock.elapsedRealtime() - waiting > 5 * 60_000) return
+        waiting = 0
+        runCatching { from.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+    }
+
+    fun drawAllowed() = Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        .split(':').any { ComponentName.unflattenFromString(it) == draws(app) }
+    fun hearAllowed() = app.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(hearer(app))
+
+    companion object {
+        fun draws(c: Context) = ComponentName(c, CapsuleService::class.java)
+        fun hearer(c: Context) = ComponentName(c, CapsuleListener::class.java)
+        @Volatile private var one: Capsule? = null
+        fun get(c: Context) = one ?: synchronized(this) { one ?: Capsule(c.applicationContext).also { one = it } }
+    }
+}
+
+/** Sees which app is playing, which timers run, and for edge lighting that a notification arrived. Nothing is saved or sent. */
+class CapsuleListener : NotificationListenerService() {
+    private val capsule get() = Capsule.get(this)
+    private val sessions get() = getSystemService(MediaSessionManager::class.java)
+    private val watched = mutableMapOf<MediaController, MediaController.Callback>()
+    private val timings = linkedMapOf<String, Timing>()
+    private val changed = MediaSessionManager.OnActiveSessionsChangedListener { rebind(it.orEmpty()) }
+    private var art: Pair<Bitmap, ImageBitmap>? = null
+
+    override fun onListenerConnected() {
+        capsule.hears = true
+        Alerts.get(this).run { sweep = { runCatching { activeNotifications.orEmpty().forEach { hush(it) } } }; sweep?.invoke() }
+        runCatching {
+            sessions.removeOnActiveSessionsChangedListener(changed)
+            sessions.addOnActiveSessionsChangedListener(changed, Capsule.hearer(this))
+            rebind(sessions.getActiveSessions(Capsule.hearer(this)))
+            timings.clear(); activeNotifications.orEmpty().forEach { n -> if (n.isOngoing) extra(n); read(n)?.let { t -> timings[t.id] = t } }; pickTimer()
+        }.onFailure { Link.log("capsule cannot listen: $it") }
+        capsule.comeBack(this, 1)
+    }
+    override fun onListenerDisconnected() = forget()
+    override fun onDestroy() { forget(); super.onDestroy() }
+    private fun forget() {
+        runCatching { sessions.removeOnActiveSessionsChangedListener(changed) }
+        watched.forEach { (c, cb) -> c.unregisterCallback(cb) }; watched.clear(); timings.clear(); art = null
+        capsule.hears = false; capsule.song = null; capsule.timer = null; capsule.note = null; capsule.call = null; loads.clear(); capsule.loads = emptyList()
+    }
+
+    // Music
+    private fun rebind(now: List<MediaController>) {
+        (watched.keys - now.toSet()).forEach { watched.remove(it)?.let(it::unregisterCallback) }
+        now.filter { it !in watched }.forEach { c ->
+            val cb = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) = sync()
+                override fun onMetadataChanged(metadata: MediaMetadata?) = sync()
+                override fun onSessionDestroyed() { watched.remove(c)?.let(c::unregisterCallback); sync() }
+            }
+            watched[c] = cb; c.registerCallback(cb)
+        }
+        sync()
+    }
+    private fun MediaMetadata.first(vararg keys: String) = keys.firstNotNullOfOrNull { getText(it)?.toString()?.takeIf(String::isNotBlank) }
+    private fun sync() {
+        val c = watched.keys.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: watched.keys.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+        val m = c?.metadata
+        val title = m?.first(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+        if (c == null || title == null) { capsule.song = null; art = null; return }
+        val artist = m.first(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
+        val s = c.playbackState
+        val raw = m.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        capsule.song = Song("${c.packageName}|$title|$artist", title, artist, raw?.let(::small), s?.state == PlaybackState.STATE_PLAYING,
+            s?.position?.coerceAtLeast(0) ?: 0, m.getLong(MediaMetadata.METADATA_KEY_DURATION), s?.playbackSpeed ?: 1f, s?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(), c)
+    }
+    /** Covers can be huge. Keep one small copy, because this service stays in memory. */
+    private fun small(b: Bitmap): ImageBitmap? {
+        art?.let { if (it.first === b || it.first.sameAs(b)) return it.second }
+        return runCatching {
+            val k = 192f / maxOf(b.width, b.height)
+            val copy = (if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b).let { if (k < 1) it.scale((b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1)) else it }
+            copy.asImageBitmap().also { art = b to it }
+        }.getOrNull()
+    }
+
+    // Timers
+    private val lit = mutableMapOf<String, Long>()
+    /** Lights the edge for a new notification that Android itself would alert you about. */
+    private fun alert(n: StatusBarNotification) {
+        val x = Extras.get(this); val light = Alerts.get(this).pulse; val h = HiLight.get(this); val tone = h.colorFor(n); if (!x.glow && !light && tone == null || n.packageName == packageName || n.isOngoing) return
+        val f = n.notification.flags; val now = SystemClock.elapsedRealtime(); val before = lit[n.key]
+        if (f and Notification.FLAG_GROUP_SUMMARY != 0 || before != null && (f and Notification.FLAG_ONLY_ALERT_ONCE != 0 || now - before < 5_000)) return
+        val r = Ranking(); if (!currentRanking.getRanking(n.key, r) || r.importance < NotificationManager.IMPORTANCE_DEFAULT || !r.matchesInterruptionFilter()) return
+        lit[n.key] = now; tone?.let { h.flash(it) }; if (light && Alerts.get(this).pulseApps.allows(n.packageName)) Alerts.get(this).flash(); if (!x.glow || !x.glowApps.allows(n.packageName)) return; x.flashColor = x.glowApps.colors.color(n.packageName) ?: n.notification.color.let { if (it == 0) 0 else it or 0xFF000000.toInt() }; x.flashFrom = n.packageName; x.flashes++
+    }
+    private fun hush(n: StatusBarNotification): Boolean {
+        if (!runCatching { Alerts.get(this).sort(n) { runCatching { val r = Ranking(); currentRanking.getRanking(n.key, r); r.channel?.name?.toString() }.getOrNull() } }.getOrDefault(false)) return false
+        snoozeNotification(n.key, Alerts.get(this).snoozeFor * 3_600_000L); Link.log("snoozed ${n.notification.channelId}"); return true
+    }
+    override fun onNotificationPosted(n: StatusBarNotification) {
+        if (hush(n)) return
+        // Read even with calls turned off, only so that nothing covers Answer and Decline.
+        if (n.notification.category == Notification.CATEGORY_CALL) { val type = n.notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
+            if (type == 1 || type == 0 && n.notification.fullScreenIntent != null && !n.notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) capsule.rings = n.key else if (capsule.rings == n.key) capsule.rings = null }
+        alert(n); extra(n); val t = read(n); if (t != null) timings[n.key] = t else if (timings.remove(n.key) == null) return; pickTimer() }
+    /** Messages, calls and downloads for the capsule. Read only while you turned them on. */
+    private val look by lazy { CapLook.get(this) }; private val loads = linkedMapOf<String, NoteItem>()
+    private fun extra(n: StatusBarNotification) {
+        if (n.packageName == packageName) return; val o = n.notification; val x = o.extras
+        if (look.calls && o.category == Notification.CATEGORY_CALL && (n.isOngoing || o.fullScreenIntent != null)) { capsule.call = noteItem(this, n, "call"); return }
+        val moving = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
+        if (moving && look.progress && !x.containsKey(Notification.EXTRA_MEDIA_SESSION)) { noteItem(this, n, "progress")?.let { loads[n.key] = it }; capsule.loads = loads.values.toList(); return }
+        if (loads.remove(n.key) != null) capsule.loads = loads.values.toList()
+        if (!look.notes || n.isOngoing || moving || !look.notesApps.allows(n.packageName) || o.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val now = SystemClock.elapsedRealtime(); val before = popped[n.key]; if (before != null && (o.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 || now - before < 2_000)) return
+        val r = Ranking(); if (!currentRanking.getRanking(n.key, r) || r.importance < NotificationManager.IMPORTANCE_DEFAULT || !r.matchesInterruptionFilter()) return
+        // The app asked for this one to stay private.
+        if (o.visibility == Notification.VISIBILITY_SECRET) return
+        popped[n.key] = now; capsule.note = noteItem(this, n, "note", look.notesApps.colors.color(n.packageName), lockLevel(this, o, r))
+    }
+    private val popped = mutableMapOf<String, Long>()
+    override fun onNotificationRemoved(n: StatusBarNotification) { lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
+    /** Running before paused, countdowns before stopwatches, and the one that ends first. */
+    private fun pickTimer() { capsule.timer = timings.values.minWithOrNull(compareBy({ it.zero == null }, { it.up }, { it.left() })) }
+
+    private fun read(n: StatusBarNotification): Timing? = runCatching {
+        val x = n.notification.extras ?: return null
+        val title = x.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val actions = n.notification.actions.orEmpty().mapNotNull { a -> val i = a.actionIntent; val t = a.title?.toString(); if (i == null || t.isNullOrBlank() || a.remoteInputs != null) null else t to i }
+        metric(x)?.let { (zero, paused, up, label) -> return Timing(n.key, label ?: title, zero, paused, up, actions, n.notification.contentIntent) }
+        custom(n)?.let { (zero, paused, up) -> return Timing(n.key, title, zero, paused, up, actions, n.notification.contentIntent) }
+        // The older kind: a clock that counts down to the notification's own time.
+        if (!x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) || !x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) || n.notification.`when` <= 0) return null
+        Timing(n.key, title, SystemClock.elapsedRealtime() + n.notification.`when` - System.currentTimeMillis(), 0, false, actions, n.notification.contentIntent)
+    }.getOrNull()
+
+    /** Some Clock versions only put the time in their own layout. Rebuild it out of sight and read its clock. */
+    private fun custom(n: StatusBarNotification): Metric? {
+        if ("clock" !in n.packageName) return null
+        @Suppress("DEPRECATION") val views = n.notification.contentView ?: n.notification.bigContentView ?: return null
+        fun find(v: View): Chronometer? = v as? Chronometer ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        val clock = find(views.apply(this, null)) ?: return null
+        val left = if (clock.isCountDown) clock.base - SystemClock.elapsedRealtime() else SystemClock.elapsedRealtime() - clock.base
+        return if (n.notification.sortKey.orEmpty().contains("PAUSED")) Metric(null, left.coerceAtLeast(0), !clock.isCountDown, null) else Metric(clock.base, 0, !clock.isCountDown, null)
+    }
+
+    private data class Metric(val zero: Long?, val paused: Long, val up: Boolean, val label: String?)
+    /** Android 16's live timers keep their time in these extras, not in the text. */
+    private fun metric(x: Bundle): Metric? {
+        @Suppress("DEPRECATION") val all = x.get("android.metrics") as? List<*> ?: return null
+        val m = (all.getOrNull(x.getInt("android.metrics.criticalIndex", 0)) ?: all.firstOrNull()) as? Bundle ?: return null
+        val v = m.getBundle("value") ?: return null
+        val up = !v.getBoolean("countDown", false); val label = m.getString("label")?.takeIf { it.isNotBlank() }
+        val zero = v.getLong("zeroElapsedRealtime", -1)
+        return if (zero > 0) Metric(zero, 0, up, label) else if (v.containsKey("pausedDuration")) Metric(null, v.getLong("pausedDuration").coerceAtLeast(0), up, label) else null
+    }
+}

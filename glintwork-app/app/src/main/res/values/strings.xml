@@ -1,0 +1,17 @@
+<resources>
+    <string name="capsule_name">Pixelation</string>
+    <string name="capsule_summary">Capsule, edge swipes, edge lighting and buttons</string>
+    <string name="capsule_about">Pixelation uses this to draw on top of other apps and to react to your swipes and volume buttons. It can\'t read your screen. Only if you turn on a button module does Android also send it button presses, and it only looks at the volume buttons. Only if you turn on a module that depends on which app you use does Android tell it which app is in front.</string>
+    <string name="paper_battery">Battery</string>
+    <string name="paper_battery_about">Battery level in a ring</string>
+    <string name="paper_month">Calendar</string>
+    <string name="paper_month_about">This month at a glance</string>
+    <string name="paper_countdown">Countdown</string>
+    <string name="paper_countdown_about">Days until your date</string>
+    <string name="paper_note">Note</string>
+    <string name="paper_note_about">A short note</string>
+    <string name="scene_name">Pixelation shapes</string>
+    <string name="widget_off">Screen off</string>
+    <string name="widget_off_about">Turns the screen off with one tap</string>
+    <string name="hearer_name">Pixelation</string>
+</resources>

@@ -1,0 +1,242 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+package com.glintwork.app
+
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private fun examples() = listOf("Music" to Example, "Timer" to Show(listOf(TimerItem(Timing("ex", "Timer", android.os.SystemClock.elapsedRealtime() + 299_000, 0, false, emptyList(), null), 300_000), Example.items[0])),
+    "Message" to Show(listOf(NoteItem("ex", "note", "", "Sam", "Are we still on for lunch?", 0, null, emptyList(), null, null, null, null))), "Charging" to Show(listOf(PowerItem(Power(72, 38)))))
+
+/** The same capsule as the real one, on a small stage. It uses every option as you change it. */
+@Composable private fun Stage(k: CapLook) {
+    val all = remember { examples() }; var which by rememberSaveable { mutableIntStateOf(0) }; var peek by remember { mutableStateOf(false) }; val buzz = LocalHapticFeedback.current; val show = all[which].second
+    // Changing how the open card looks opens it, so you can see the change.
+    LaunchedEffect(Unit) { snapshotFlow { listOf(k.openWide, k.openRound, k.effect, k.opens) }.collect { if (it != first.value) { if (first.value != null) peek = true; first.value = it } } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // A finger that starts on the preview belongs to it, so the page underneath stays put. The capsule inside hears each move first.
+        val keep = Modifier.pointerInput(Unit) { awaitEachGesture { val from = awaitFirstDown(false).position; var slides = false; while (true) { val e = awaitPointerEvent(); if (e.changes.none { it.pressed }) break
+            // A wobble during a tap is not a slide yet. This decides just before the page would.
+            if (!slides) slides = (e.changes.first().position - from).getDistance() > viewConfiguration.touchSlop * .7f; if (slides) e.changes.forEach { if (it.positionChanged()) it.consume() } } } }
+        Surface(Modifier.rise(0).then(keep).fillMaxWidth().height(248.dp).semantics { contentDescription = "Preview of the capsule" }, RoundedCornerShape(48.dp), Color(0xFF17483F)) { Box {
+            CapTheme(k, show.song) { Island(show, k, true, peek, (22 + k.dy).coerceAtLeast(4).dp, 38.dp * (k.tall / 100f), Hands({ peek = !peek; buzz.performHapticFeedback(HapticFeedbackType.Confirm) }, { peek = false }, { peek = true }, {})) }
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 34.dp).size(14.dp).background(Color(0xFF26302E), CircleShape))
+            Text(if (peek) "Tap to close" else "Tap the capsule", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp).clearAndSetSemantics {}, Color(0xFFB9F6E3), style = MaterialTheme.typography.labelMedium)
+        } }
+        Choices(all.mapIndexed { i, (n, _) -> i to n }, which) { which = it }
+    }
+}
+private val first = mutableStateOf<List<Any>?>(null)
+
+@Composable fun CapsuleScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
+    val x = LocalContext.current; val cap = Capsule.get(x); val k = CapLook.get(x); val cards = CapCards.get(x); val scope = rememberCoroutineScope()
+    Page("Capsule", back, Modifier.growsFrom(route)) {
+        item { Stage(k) }
+        item { SwitchCard(cap.showing, if (cap.showing) "On" else "Off", if (!cap.live) "Needs a quick setup first" else if (!cap.on) "" else "It appears when something is happening", Modifier.rise(1).padding(top = 12.dp)) { if (!cap.live) { cap.on = true; open("capsetup/card") } else cap.on = it } }
+        if (cap.showing) item { Button({ scope.launch { cap.example = false; delay(60); cap.example = true; delay(7000); cap.example = false } }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Show an example at the camera", style = MaterialTheme.typography.titleMedium) } }
+        item { Heading("Make it yours", Modifier.rise(3)) }
+        item { Column(Modifier.rise(4), Arrangement.spacedBy(3.dp)) {
+            Pick(0, 7, "Size and place", "Width, height, position, corners", Icons.pill) { open("cap/size") }
+            Pick(1, 7, "Colors and effects", "Background, accent, outline, moving effects", Icons.drop) { open("cap/look") }
+            Pick(2, 7, "Sides and music bars", "What sits left and right of the camera", Icons.note) { open("cap/sides") }
+            Pick(3, 7, "Motion", "Speed, bounce and how it opens", Icons.next) { open("cap/motion") }
+            Pick(4, 7, "Touch", "Tap, double tap, hold and swipes", Icons.swipe) { open("cap/touch") }
+            Pick(5, 7, "Behavior", "Closing, order and apps", Icons.gear) { open("cap/ways") }
+            Pick(6, 7, "On the lock screen", if (!k.lock) "Off" else when (k.lockSay) { "app" -> "On. Notifications show only the app"; "android" -> "On. Notifications follow Android"; else -> "On, without notifications" }, Icons.lock) { open("cap/lock") } } }
+        item { Heading("What it shows") }
+        item { val on = listOf(cap.music, cap.timers, cap.charging, k.notes, k.calls, k.progress, k.torch, k.volume, k.net).count { it }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Pick(0, 3, "Things to show", "$on of 9 on", Icons.grid) { open("cap/shows") }
+            Pick(1, 3, "Short pop-ups", k.moments.lines().count { it.isNotEmpty() }.let { if (it == 0) "Headphones, Wi-Fi, low battery and more" else "$it on" }, Icons.bell) { open("cap/moments") }
+            Pick(2, 3, "Your cards", cards.all.size.let { if (it == 0) "Shortcuts, sliders, QR codes and more" else "$it in the capsule" }, Icons.heart) { open("cap/cards") } } }
+        looks(k.whole)
+        item { Heading("How to use it") }
+        item { Text("Tap to open, and tap outside to close. Swipe up to send it away until something new starts. You can change the other touches yourself.", Modifier.padding(8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        about("What's playing, which timers run, and notifications if you turn them on. It can't read your screen, and nothing is saved or sent.", "Expressive Cutout", "By Evan Koehler and contributors, GPLv3", open)
+    }
+}
+
+@Composable private fun Stack(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp), content = content)
+
+@Composable fun CapPage(route: String, open: (String) -> Unit, back: () -> Unit) {
+    val x = LocalContext.current; val k = CapLook.get(x); val cap = Capsule.get(x); val e = Extras.get(x); val which = route.substringAfter('/')
+    val title = when (which) { "size" -> "Size and place"; "look" -> "Colors and effects"; "sides" -> "Sides and bars"; "motion" -> "Motion"; "touch" -> "Touch"; "ways" -> "Behavior"; "lock" -> "On the lock screen"; "shows" -> "Things to show"; "moments" -> "Short pop-ups"; else -> "Your cards" }
+    Page(title, back, Modifier.growsFrom(route)) {
+        if (which in listOf("size", "look", "sides", "motion")) item { Stage(k) }
+        when (which) {
+            "size" -> {
+                item { Heading("Closed") }
+                item { Stack { Amount("Width", k.wide, 70..160, "${k.wide}%") { k.wide = it }; Amount("Height", k.tall, 80..140, "${k.tall}%") { k.tall = it }; Amount("Corners", k.round, 0..100, "${k.round}%") { k.round = it }
+                    Amount("Left or right", k.dx, -60..60, if (k.dx == 0) "Middle" else "${k.dx}") { k.dx = it }; Amount("Up or down", k.dy, -12..40, if (k.dy == 0) "At the camera" else "${k.dy}") { k.dy = it } } }
+                item { Heading("Open") }
+                item { Stack { Amount("Width", k.openWide, 70..100, "${k.openWide}%") { k.openWide = it }; Amount("Corners", k.openRound, 8..56, "${k.openRound}") { k.openRound = it } } }
+                item { Column { Heading("When nothing is happening"); Choices(listOf("hidden" to "Hide", "cards" to "Show my cards"), k.rest) { k.rest = it }; if (k.rest == "cards" && CapCards.get(x).all.isEmpty()) Note("Add a card first, under Your cards.") } }
+                looks(k.size)
+            }
+            "look" -> {
+                item { Column { Heading("Background"); Choices(listOf("black" to "Black", "wall" to "Wallpaper", "cover" to "Album cover", "own" to "Your color"), k.back) { k.back = it } } }
+                if (k.back == "own") item { ColorPick("Your background", k.own, null) { k.own = it } }
+                item { ColorPick("Accent", k.accent, "Same as the app") { k.accent = it } }
+                item { Heading("Details") }
+                item { Stack { Amount("Opacity", k.alpha, 30..100, "${k.alpha}%") { k.alpha = it }; Amount("Text size", k.text, 85..130, "${k.text}%") { k.text = it }; Amount("Outline", k.line, 0..4, if (k.line == 0) "None" else "${k.line}") { k.line = it }
+                    Amount("Blur behind the open card", k.blur, 0..100, if (k.blur == 0) "None" else "${k.blur}%") { k.blur = it } } }
+                if (k.line > 0) { item { Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Outline shows progress", "It fills up with the song, timer or download", Icons.loop, k.lineRuns) { k.lineRuns = it } } }; item { ColorPick("Outline color", k.lineColor, "Automatic") { k.lineColor = it } } }
+                item { Column { Heading("Light under your finger"); Choices(TouchLights, k.light) { k.light = it } } }
+                if (k.light != "none") { item { ColorPick("Light color", k.lightColor, "White") { k.lightColor = it } }
+                    item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Light size", k.lightSize, 40..200, "${k.lightSize}%") { k.lightSize = it }; Amount("Light strength", k.lightLevel, 10..100, "${k.lightLevel}%") { k.lightLevel = it }; if (k.light == "sparkle" || k.light == "bend") Amount("Sparkle size", k.grain, 8..40, "${k.grain / 10f}") { k.grain = it }; Amount("Glow on the nearest edge", k.lightEdge, 0..100, if (k.lightEdge == 0) "None" else "${k.lightEdge}%") { k.lightEdge = it } } } }
+                    item { Note("Swipe your finger over the capsule in the preview to see it.") } }
+                item { Heading("Light around the camera") }
+                item { Note("Glows out of the camera itself. If you see a gap or a bright ring around the camera, move Fit until it disappears.") }
+                item { Stack { Amount("Size", k.halo, 0..100, if (k.halo == 0) "None" else "${k.halo}%") { k.halo = it }; if (k.halo > 0) { Amount("Strength", k.haloLevel, 20..100, "${k.haloLevel}%") { k.haloLevel = it }; Amount("Fit", k.haloFit, 80..125, "${k.haloFit}%") { k.haloFit = it } } } }
+                if (k.halo > 0) item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Glitter", k.glitter, 0..100, if (k.glitter == 0) "None" else "${k.glitter}%") { k.glitter = it }; if (k.glitter > 0) Amount("Glitter size", k.glitterSize, 60..180, "${k.glitterSize}%") { k.glitterSize = it } } } }
+                if (k.halo > 0) item { Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Pulse with the music", "Follows the bass while the helper runs", Icons.note, k.haloBeats) { k.haloBeats = it } } }
+                if (k.halo > 0) item { ColorPick("Its color", k.haloColor, "Same as the accent") { k.haloColor = it } }
+                item { Column { Heading("Effect while open"); Choices(CapEffects, k.effect) { k.effect = it } } }
+                looks(k.paint)
+            }
+            "sides" -> {
+                item { Column { Heading("Left"); Choices(SideKinds, k.leftIs) { k.leftIs = it } } }
+                item { Column { Heading("Right"); Choices(SideKinds, k.rightIs) { k.rightIs = it } } }
+                item { Column { Heading("Music bars"); Choices(BarStyles, k.barStyle) { k.barStyle = it } } }
+                item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("How many", k.bars, 3..8, "${k.bars}") { k.bars = it }; Amount("How strongly they react", k.react, 50..150, "${k.react}%") { k.react = it } } } }
+                item { ColorPick("Bar color", k.barColor, "Same as the accent") { k.barColor = it } }
+                item { Column { Heading("Album cover"); Choices(CoverShapes, k.cover) { k.cover = it }; Spacer(Modifier.height(12.dp)); Toggle(0, 1, "Spin like a record", "While music plays", Icons.loop, k.spin) { k.spin = it } } }
+                looks(k.sides)
+            }
+            "motion" -> {
+                item { Heading("Feel") }
+                item { Stack { Amount("Speed", k.speed, 50..200, "${k.speed}%") { k.speed = it }; Amount("Bounce", k.bounce, -1..100, if (k.bounce < 0) "Same as the app" else if (k.bounce == 0) "None" else "${k.bounce}%") { k.bounce = it } } }
+                item { Column { Heading("How it opens"); Choices(listOf("grow" to "Grow", "side" to "Wide first", "down" to "Tall first"), k.opens) { k.opens = it } } }
+                item { Column { Heading("How it arrives"); Choices(listOf("grow" to "Grow in", "drop" to "Drop in", "fade" to "Fade in"), k.arrives) { k.arrives = it } } }
+                looks(k.motion)
+            }
+            "touch" -> {
+                item { Heading("While it is closed") }
+                item { val l = listOf(Triple("tap", "Tap", Icons.pill), Triple("twice", "Double tap", Icons.pill), Triple("hold", "Hold", Icons.lock), Triple("left", "Swipe left", Icons.back), Triple("right", "Swipe right", Icons.next), Triple("down", "Swipe down", Icons.down))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, (id, n, icon) -> Pick(i, l.size, n, if (k.act(id) == "cap:open") "Open the capsule" else actName(x, k.act(id)), icon) { open("act/cap.$id") } } } }
+                item { Note("Swipe up always sends the capsule away." + if (k.twice != "none") " A single tap now waits a moment, to see if a second one follows." else "") }
+                if (listOf("tap", "twice", "hold", "left", "right", "down").none { k.act(it) == "cap:open" }) item { Note("Nothing opens the capsule now. Set one touch to Open the capsule.") }
+                item { VibePick("Vibration", k.buzz) { k.buzz = it } }
+                looks(k.touch)
+            }
+            "ways" -> {
+                item { Heading("Time") }
+                item { Stack { Amount("Open card closes after", k.closes, 0..30, if (k.closes == 0) "Never" else "${k.closes} s") { k.closes = it }; Amount("Paused music leaves after", k.paused, 0..60, if (k.paused == 0) "Never" else "${k.paused} s") { k.paused = it }
+                    Amount("Circles beside it", k.circles, 0..2, if (k.circles == 0) "None" else "${k.circles}") { k.circles = it } } }
+                item { Heading("Where") }
+                item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "When the phone is sideways", "It may cover part of a video", Icons.loop, k.landscape) { k.landscape = it }
+                    Pick(1, 2, "Which apps", k.apps.say, Icons.grid) { open("rules/cap") } } }
+                item { Heading("What goes first") }
+                item { val l = k.order.split(',').filter { id -> Kinds.any { it.id == id } }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, id -> val n = Kinds.first { it.id == id }.name
+                    fun move(by: Int) { k.order = l.toMutableList().apply { removeAt(i); add(i + by, id) }.joinToString(",") }
+                    key(id) { SegmentRow(i, l.size, n, "", trailing = { Row { if (i > 0) Small(Icons.up, "Move $n up") { move(-1) }; if (i < l.size - 1) Small(Icons.down, "Move $n down") { move(1) } } }) { Text("${i + 1}", Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleLarge) } } } } }
+                looks(k.ways)
+            }
+            "lock" -> {
+                item { SwitchCard(k.lock, if (k.lock) "On" else "Off", if (k.lock) "" else "The capsule hides while the phone is locked", Modifier.rise(1)) { k.lock = it } }
+                if (k.lock) {
+                    item { Column(Modifier.rise(2)) { Heading("What a notification may show"); Choices(listOf("app" to "App only", "android" to "Like Android", "none" to "Nothing"), k.lockSay) { k.lockSay = it }
+                        Note(when (k.lockSay) { "app" -> "The app's icon and name. Never who wrote or what it says."; "android" -> "The text shows only where Android's own lock screen would show it, going by your phone's setting and the app's."; else -> "Notifications stay hidden until you unlock." } + if (!k.notes) " Notifications are off for the capsule. Turn them on under Things to show." else "") } }
+                    item { Heading("What else it shows", Modifier.rise(3)) }
+                    item { val l = listOf(Triple("music", "Music", Icons.note), Triple("timer", "Timers", Icons.timer), Triple("power", "Charging", Icons.bolt), Triple("volume", "Volume", Icons.sound), Triple("torch", "Flashlight", Icons.light)); val off = k.lockHide.split(',').filter { it.isNotEmpty() }
+                        val can = mapOf("music" to cap.music, "timer" to cap.timers, "power" to cap.charging, "volume" to k.volume, "torch" to k.torch)
+                        Column(Modifier.rise(4), Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, (id, n, icon) -> Toggle(i, l.size, n, if (can[id] == true) "" else "Off under Things to show", icon, id !in off) { v -> k.lockHide = (if (v) off - id else off + id).distinct().joinToString(",") } } } }
+                    item { Heading("Touch and place") }
+                    item { Toggle(0, 1, "Touch it while locked", "Music, volume, flashlight and timers. Anything else asks you to unlock", Icons.swipe, k.lockTouch) { k.lockTouch = it } }
+                    item { Column(Modifier.padding(top = 3.dp)) { Stack { Amount("Lower on the lock screen", k.lockDown, 0..200, if (k.lockDown == 0) "Same place" else "${k.lockDown}") { k.lockDown = it } } } }
+                }
+                item { Note("Calls, downloads, replies, your cards and secret notifications never show while the phone is locked. Android's own call screen always stays clear.") }
+                looks(k.shut)
+            }
+            "shows" -> {
+                val need = cap.live && !cap.hears
+                fun hear(v: Boolean, set: (Boolean) -> Unit) { if (need) open("capsetup/card") else set(v) }
+                val say = { s: String -> if (need) "Tap to allow notification access first" else s }
+                item { Column(Modifier.rise(1), Arrangement.spacedBy(3.dp)) {
+                    Toggle(0, 9, "Music", say("Song, controls and bars"), Icons.note, cap.music && !need) { v -> hear(v) { cap.music = it } }
+                    Toggle(1, 9, "Timers", say("Time left, from your Clock app"), Icons.timer, cap.timers && !need) { v -> hear(v) { cap.timers = it } }
+                    Toggle(2, 9, "Charging", "Battery level when you plug in", Icons.bolt, cap.charging) { cap.charging = it }
+                    Toggle(3, 9, "Notifications", say("Read and reply from the capsule"), Icons.bell, k.notes && !need) { v -> hear(v) { k.notes = it } }
+                    Toggle(4, 9, "Calls", say("Who is calling, answer and hang up"), Icons.call, k.calls && !need) { v -> hear(v) { k.calls = it } }
+                    Toggle(5, 9, "Downloads and progress", say("Anything with a progress bar"), Icons.down, k.progress && !need) { v -> hear(v) { k.progress = it } }
+                    Toggle(6, 9, "Flashlight", "While it's on, with a brightness slider", Icons.light, k.torch) { k.torch = it }
+                    Toggle(7, 9, "Volume", "When you change it", Icons.sound, k.volume) { k.volume = it }
+                    Toggle(8, 9, "Network speed", "While something downloads or uploads", Icons.wifi, k.net) { k.net = it } } }
+                if (k.notes) { item { Heading("Notifications") }
+                    item { Stack { Amount("Stay for", k.notesFor, 2..15, "${k.notesFor} s") { k.notesFor = it } } }
+                    item { Column(Modifier.padding(top = 3.dp), Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Open by themselves", "Shows the whole message right away", Icons.up, k.notesOpen) { k.notesOpen = it }; Pick(1, 2, "Which apps", k.notesApps.say, Icons.grid) { open("rules/notes") } } }
+                    item { Note("Android still shows its own pop-up too. Notifications never appear in the capsule while the phone is locked.") } }
+                if (k.net) { item { Heading("Network speed") }; item { Stack { Amount("Show it above", k.netOver, 1..50, "${k.netOver / 10f} MB/s") { k.netOver = it } } } }
+                item { Heading("Privacy") }
+                item { Pick(0, 1, "Camera and microphone in use", "Has its own page", Icons.camera) { open("dots/row") } }
+            }
+            "moments" -> {
+                item { Stack { Amount("Stay for", k.momentsFor, 1..8, "${k.momentsFor} s") { k.momentsFor = it } } }
+                MomentKinds.groupBy { it.group }.forEach { (g, l) -> item { Heading(g) }; item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, a -> Toggle(i, l.size, a.title, "", a.icon, k.moments.has(a.id)) { k.moments = k.moments.with(a.id, it); if (it) cap.moment = null } } } } }
+                val on = MomentKinds.filter { k.moments.has(it.id) }
+                if (on.isNotEmpty()) { item { Heading("Your own words and colors") }
+                    on.forEach { a -> item(key = "m${a.id}") { val now = k.momentTexts.lines().firstOrNull { it.substringBefore('\t') == a.id }?.substringAfter('\t').orEmpty()
+                        Column { OutlinedTextField(now, { t -> val clean = t.replace("\n", " ").replace("\t", " ").take(30); k.momentTexts = (k.momentTexts.lines().filter { it.isNotEmpty() && it.substringBefore('\t') != a.id } + if (clean.isEmpty()) emptyList() else listOf("${a.id}\t$clean")).joinToString("\n") }, Modifier.fillMaxWidth().padding(top = 12.dp), label = { Text(a.title) }, placeholder = { Text(a.text) }, singleLine = true, shape = RoundedCornerShape(20.dp))
+                            ColorPick("", k.momentColors.color(a.id) ?: 0, "Same as the capsule") { v -> k.momentColors = k.momentColors.put(a.id, v.takeIf { it != 0 }) } } } } }
+            }
+            else -> { val cards = CapCards.get(x)
+                if (cards.all.isNotEmpty()) item { Column(Modifier.rise(1), Arrangement.spacedBy(3.dp)) { cards.all.forEachIndexed { i, d -> key(d.id) { Pick(i, cards.all.size, d.name, CardTypes.first { it.id == d.type }.name, d.icon) { open("capcard/${d.id}") } } } } }
+                item { Heading("Add a card") }
+                item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { CardTypes.forEachIndexed { i, t -> Pick(i, CardTypes.size, t.name, t.about, t.icon) { val d = CapCard("c${System.currentTimeMillis()}", t.id, t.name, if (t.id == "keys") "flash\nshot\nlock" else ""); cards.save(d); open("capcard/${d.id}") } } } }
+                item { Note("Open the capsule to see your cards. To reach them any time, go to Size and place and choose Show my cards.") }
+            }
+        }
+    }
+}
+@Composable private fun Small(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, go: () -> Unit) = IconButton(go, Modifier.size(48.dp).semantics { contentDescription = name }) { LineIcon(icon, 20.dp) }
+
+@Composable fun CapCardPage(route: String, open: (String) -> Unit, back: () -> Unit) {
+    val x = LocalContext.current; val cards = CapCards.get(x); val d = cards.all.firstOrNull { it.id == route.substringAfter('/') }; val c = MaterialTheme.colorScheme
+    // Kept while the page leaves, after the card itself is gone.
+    var last by remember { mutableStateOf(d) }; if (d != null) last = d; val now = last ?: return
+    var bound by rememberSaveable { mutableIntStateOf(0) }
+    val ready = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (bound != 0) { if (r.resultCode == android.app.Activity.RESULT_OK) cards.save(now.copy(data = "$bound")) else cards.host.deleteAppWidgetId(bound); bound = 0 } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> val id = bound; val info = if (id != 0) AppWidgetManager.getInstance(x).getAppWidgetInfo(id) else null
+        if (r.resultCode != android.app.Activity.RESULT_OK || info == null) { if (id != 0) cards.host.deleteAppWidgetId(id); bound = 0 }
+        else if (info.configure != null && info.widgetFeatures and android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL == 0) runCatching { ready.launch(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).setComponent(info.configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)) }.onFailure { cards.save(now.copy(data = "$id")); bound = 0 }
+        else { cards.save(now.copy(data = "$id")); bound = 0 } }
+    Page(now.name.ifBlank { "Card" }, back, Modifier.growsFrom(route)) {
+        if (now.type != "search") item { Surface(Modifier.rise(0).fillMaxWidth(), RoundedCornerShape(40.dp), c.surfaceContainer) { Box(Modifier.padding(20.dp)) { CardBody(now, Hands({}, {}, {}, {})) } } }
+        item { var name by remember { mutableStateOf(now.name) }; OutlinedTextField(name, { name = it.take(24); cards.save(now.copy(name = name)) }, Modifier.fillMaxWidth().padding(top = 16.dp), label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(20.dp)) }
+        when (now.type) {
+            "note", "qr" -> item { var t by remember { mutableStateOf(now.data) }; OutlinedTextField(t, { t = it.take(1000); cards.save((cards.all.firstOrNull { a -> a.id == now.id } ?: now).copy(data = t)) }, Modifier.fillMaxWidth().padding(top = 12.dp), label = { Text(if (now.type == "qr") "Link or text" else "Text") }, minLines = if (now.type == "qr") 1 else 3, shape = RoundedCornerShape(20.dp)) }
+            "keys" -> { val l = now.data.lines().filter { it.isNotEmpty() }
+                item { Heading("Shortcuts") }
+                item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, a -> SegmentRow(i, l.size + 1, actName(x, a), "", trailing = { Row { if (i > 0) Small(Icons.up, "Move up") { cards.save(now.copy(data = l.toMutableList().apply { removeAt(i); add(i - 1, a) }.joinToString("\n"))) }; TextButton({ cards.save(now.copy(data = (l - a).joinToString("\n"))) }) { Text("Remove") } } }) { if (a.startsWith("app:")) AppFace(a.drop(4), 40.dp) else Blob(MaterialShapes.Cookie7Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer) { LineIcon(Acts.firstOrNull { it.id == a }?.icon ?: Icons.pill, 22.dp) } } }
+                    if (l.size < 8) Pick(l.size, l.size + 1, "Add a shortcut", "An app or an action", Icons.heart) { open("act/card.${now.id}") } } } }
+            "widget" -> item { Button({ bound = cards.host.allocateAppWidgetId(); runCatching { pick.launch(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, bound)) }.onFailure { cards.host.deleteAppWidgetId(bound); bound = 0; Link.log("no widget picker: $it") } }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(if (now.data.isEmpty()) "Choose a widget" else "Choose another widget", style = MaterialTheme.typography.titleMedium) } }
+            "sliders" -> item { Note("The brightness slider appears while the helper is running.") }
+        }
+        item { Heading("Place") }
+        item { Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { val i = cards.all.indexOfFirst { it.id == now.id }
+            FilledTonalButton({ cards.move(now, -1) }, enabled = i > 0, modifier = Modifier.weight(1f).heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Earlier") }; FilledTonalButton({ cards.move(now, 1) }, enabled = i >= 0 && i < cards.all.size - 1, modifier = Modifier.weight(1f).heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Later") } } }
+        item { OutlinedButton({ d?.let { cards.drop(it) }; back() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Remove this card") } }
+    }
+}

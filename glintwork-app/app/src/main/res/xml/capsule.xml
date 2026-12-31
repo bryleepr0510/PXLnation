@@ -1,0 +1,4 @@
+<!-- No event types and no window content: this service can draw, but it can't read the screen. Button presses are only asked for while a button module is on. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="" android:accessibilityFeedbackType="feedbackGeneric" android:canRetrieveWindowContent="false" android:canRequestFilterKeyEvents="true" android:notificationTimeout="0"
+    android:description="@string/capsule_about" android:summary="@string/capsule_summary" android:settingsActivity="com.glintwork.app.MainActivity" />
