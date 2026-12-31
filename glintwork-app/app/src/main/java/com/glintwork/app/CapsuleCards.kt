@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.provider.Settings
 import androidx.compose.animation.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,7 +91,21 @@ class CapCards private constructor(private val app: Context) {
                 is SongItem -> SongRow(i.s, hands.touch); is TimerItem -> TimerRow(i.t, hands.touch); is PowerItem -> PowerRow(i.p); is NoteItem -> NoteRow(i, k, hands)
                 is TorchItem -> Level(i.icon, "Flashlight", i.level.toFloat() / i.top, hands) { v -> torch(x, v) }
                 is VolumeItem -> Level(i.icon, "Volume", i.level.toFloat() / i.top, hands) { v -> volume(x, v) }
-                is NetItem -> Line(i, "Down ${NetItem.speed(i.down)}  Up ${NetItem.speed(i.up)}"); is DotsItem -> Line(i, "An app is using it now"); is MomentItem -> Line(i, ""); is CardItem -> {} } }
+                is NetItem -> Line(i, "Down ${NetItem.speed(i.down)}  Up ${NetItem.speed(i.up)}"); is DotsItem -> Line(i, "An app is using it now"); is MomentItem -> Line(i, ""); is DayItem -> Line(i, "Nothing going on right now"); is AppsItem -> Dock(k, hands); is CardItem -> {} } }
+/** Names and icons of your apps, kept so the row is complete the next time it opens. An app that is gone has no name. */
+private val dockSeen = androidx.compose.runtime.mutableStateMapOf<String, Pair<String, ImageBitmap>?>()
+suspend fun dockLoad(x: android.content.Context, list: String) = withContext(Dispatchers.IO) { list.lines().filter { it.isNotEmpty() }.forEach { p -> val now = runCatching { x.packageManager.run { getLaunchIntentForPackage(p)!!; getApplicationLabel(getApplicationInfo(p, 0)).toString() to getApplicationIcon(p).toBitmap(144, 144).asImageBitmap() } }.getOrNull(); withContext(Dispatchers.Main) { dockSeen[p] = now } } }
+/** The apps you chose. More than fit slide sideways. */
+@Composable fun Dock(k: CapLook, hands: Hands) { val x = LocalContext.current; val c = MaterialTheme.colorScheme; val all = k.dockApps.lines().filter { it.isNotEmpty() }
+    LaunchedEffect(k.dockApps) { dockLoad(x, k.dockApps) }
+    val apps = all.filter { it !in dockSeen || dockSeen[it] != null }; val slide = androidx.compose.foundation.rememberScrollState()
+    LaunchedEffect(slide.isScrollInProgress) { if (slide.isScrollInProgress) hands.touch() }
+    fun go(p: String) { Buzz.play(x, k.buzz); hands.act("app:$p"); hands.close() }
+    @Composable fun Face(p: String, size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(size), Alignment.Center) { dockSeen[p]?.let { Image(it.second, null, Modifier.size(size)) } }
+    if (!k.dockNames) Row(Modifier.horizontalScroll(slide).padding(8.dp)) { apps.forEach { p -> Box(Modifier.size(52.dp).clip(CircleShape).clickable { go(p) }.semantics { contentDescription = dockSeen[p]?.first.orEmpty(); role = Role.Button }, Alignment.Center) { Face(p, 42.dp) } } }
+    else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) { val each = (maxWidth - 24.dp) / if (apps.size > 5) 5.4f else apps.size.coerceAtLeast(1).toFloat()
+        Row(Modifier.horizontalScroll(slide).padding(12.dp)) { apps.forEach { p -> Column(Modifier.width(each).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { go(p) }.padding(2.dp, 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) { Face(p, 50.dp)
+            Text(dockSeen[p]?.first.orEmpty(), color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) } } } } }
 @Composable private fun Line(i: Item, sub: String) { val c = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Blob(MaterialShapes.Cookie7Sided, HEAD, c.primary, c.onPrimary) { LineIcon(i.icon, 28.dp) }
         Column { Text(i.name, color = c.onSurface, style = MaterialTheme.typography.titleLarge); if (sub.isNotEmpty()) Text(sub, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) } } }

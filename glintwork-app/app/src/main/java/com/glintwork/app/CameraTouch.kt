@@ -13,8 +13,8 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams as LP
 
 /**
- * An unseen spot around the camera that keeps Hold and Double tap working while the capsule is hidden.
- * It is only there while one of them is set, and it is as small as a finger needs. Pulling down on it still opens the notifications.
+ * An unseen spot around the camera that keeps Tap, Hold and Double tap working while the capsule is hidden.
+ * It is only there while one of them does something, and it is as small as a finger needs. Pulling down on it still opens the notifications.
  */
 internal class CameraTouch(private val s: AccessibilityService, private val run: (String) -> Unit, /** Brings back a capsule you swiped away. False when there is none. */ private val back: () -> Boolean) {
     private val wm = s.getSystemService(WindowManager::class.java); private val k = CapLook.get(s); private val d = s.resources.displayMetrics.density
@@ -35,10 +35,13 @@ internal class CameraTouch(private val s: AccessibilityService, private val run:
         private val taps = GestureDetector(s, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onLongPress(e: MotionEvent) { if (!pulled) go(k.hold) }
+            // Waits for a second tap only when that one does something.
+            override fun onSingleTapUp(e: MotionEvent): Boolean { if (k.twice == "none" && !pulled) go(k.tap); return true }
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (k.twice != "none" && !pulled) go(k.tap); return true }
             override fun onDoubleTap(e: MotionEvent): Boolean { go(k.twice); return true }
         })
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
-        private fun go(id: String) { if (!k.always || id == "none" || id == "cap:open") return; Buzz.play(s, k.buzz); run(id) }
+        private fun go(id: String) { if (!k.always || id == "none") return; Buzz.play(s, k.buzz); run(id) }
         // Android ignores a window that draws nothing, so this leaves a trace nobody can see.
         override fun onDraw(c: Canvas) = c.drawColor(0x01000000)
         @SuppressLint("ClickableViewAccessibility")

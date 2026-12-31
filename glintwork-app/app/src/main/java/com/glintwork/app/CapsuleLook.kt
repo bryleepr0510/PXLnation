@@ -67,6 +67,8 @@ class CapLook private constructor(c: Context) {
     // What it shows. Everything new starts off.
     var notes by Kept(p, "notes", false); var notesFor by Kept(p, "notes.for", 5); var notesOpen by Kept(p, "notes.open", false); var notesLay by Kept(p, "notes.lay", "middle"); /** The capsule shows pop-ups instead of Android. */ var replace by Kept(p, "replace", true); val replaces get() = replace && notes && calls && notesApps.mode == 0; val notesApps = AppRule(p, "notes", "Apps that pop up")
     var progress by Kept(p, "progress", false); var calls by Kept(p, "calls", true); var record by Kept(p, "record", false); var torch by Kept(p, "torch", false); var volume by Kept(p, "volume", false)
+    // Your own apps, below everything else in the open capsule.
+    var dock by Kept(p, "dock", false); var dockApps by Kept(p, "dock.apps", ""); var dockNames by Kept(p, "dock.names", true)
     /** What an app itself marks as live, such as a delivery, a ride or directions. */
     var live by Kept(p, "live", true)
     /** Android's own chip says the same as our pill. This turns it off for the apps we show, and [chipsOff] remembers which, to put them back. */

@@ -51,7 +51,7 @@ class Extras private constructor(c: Context) {
     }
     var edges by Kept(p, "edges", false); var seen by Kept(p, "edges.seen", true)
     val edgeLook = Group(p, "strip"); var thick by edgeLook.keep("thick", 4); var stripColor by edgeLook.keep("color", 0xFF8AD6C2.toInt()); var stripAlpha by edgeLook.keep("alpha", 60); var touchWide by edgeLook.keep("touch", 24)
-    var reach by edgeLook.keep("reach", 28); var stripBuzz by edgeLook.keep("buzz", 2); var stripSide by edgeLook.keep("sideways", false); val stripApps = AppRule(p, "strip", "Apps with edge swipes")
+    /** How a strip is used: hold leaves the quick swipe to Android's own back, swipe takes it over. */ var stripBy by edgeLook.keep("by", "hold"); var reach by edgeLook.keep("reach", 28); var stripBuzz by edgeLook.keep("buzz", 2); var stripSide by edgeLook.keep("sideways", false); val stripApps = AppRule(p, "strip", "Apps with edge swipes")
     var holdFor by Kept(p, "keys.hold", 500); var keyBuzz by Kept(p, "keys.buzz", 3); var stepPhones by Kept(p, "steps.phones", 0)
     /** Actions added later, by name. */
     private val more = mutableMapOf<String, Kept<String>>()
@@ -87,14 +87,15 @@ class Extras private constructor(c: Context) {
 class Act(val id: String, val name: String, val icon: ImageVector)
 val Acts = listOf(Act("none", "Nothing", Icons.pill), Act("volume", "Show the volume panel", Icons.sound), Act("flash", "Flashlight on or off", Icons.light), Act("play", "Play or pause", Icons.play), Act("next", "Next song", Icons.following), Act("prev", "Previous song", Icons.previous),
     Act("back", "Back", Icons.back), Act("home", "Home screen", Icons.home), Act("recents", "Recent apps", Icons.grid), Act("shade", "Notifications", Icons.down), Act("quick", "Quick Settings", Icons.down), Act("power", "Power menu", Icons.bolt), Act("lock", "Lock the phone", Icons.lock), Act("panel", "Side panel", Icons.grid), Act("studio", "Screenshot studio", Icons.drop), Act("volpanel", "PXLnation's volume panel", Icons.sound), Act("shot", "Take a screenshot", Icons.grid))
-fun actName(c: Context, id: String): String = if (id.startsWith("look:")) Looks.acts(c).firstOrNull { it.id == id }?.name ?: "Deleted look" else if (id.startsWith("rule:")) Rules.get(c).all.firstOrNull { it.id == id.drop(5) }?.let { "Run " + it.name.ifEmpty { "a rule" } } ?: "Deleted rule" else if (id.startsWith("app:")) runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(id.drop(4), 0)) } }.getOrNull()?.let { "Open $it" } ?: "App not installed" else Acts.firstOrNull { it.id == id }?.name ?: "Nothing"
+fun actName(c: Context, id: String): String = if (id == "cap:open") "Open the capsule" else if (id.startsWith("look:")) Looks.acts(c).firstOrNull { it.id == id }?.name ?: "Deleted look" else if (id.startsWith("rule:")) Rules.get(c).all.firstOrNull { it.id == id.drop(5) }?.let { "Run " + it.name.ifEmpty { "a rule" } } ?: "Deleted rule" else if (id.startsWith("app:")) runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(id.drop(4), 0)) } }.getOrNull()?.let { "Open $it" } ?: "App not installed" else Acts.firstOrNull { it.id == id }?.name ?: "Nothing"
 
 class Doer(private val s: AccessibilityService) {
+    /** Opens or closes the capsule. */ var capsule: (() -> Unit)? = null
     private val audio = s.getSystemService(AudioManager::class.java)
     /** [own] is an automation that started by itself. Everything else is a touch, and a locked phone allows only a few of those. */
     fun run(id: String, own: Boolean = false) { if (!own && !Locked.allows(s, id)) { Locked.ask(s, id) { run(id) }; return }; runCatching {
         when (id) {
-            "none" -> {}
+            "none" -> {}; "cap:open" -> capsule?.invoke()
             "volume" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
             "flash" -> torch(); "panel" -> More.get(s).flip?.invoke(); "studio" -> ShotActivity.take(s); "volpanel" -> Extras2.get(s).showVol?.invoke()
             "play" -> media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); "next" -> media(KeyEvent.KEYCODE_MEDIA_NEXT); "prev" -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS)

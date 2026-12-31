@@ -77,14 +77,16 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
                 } }
             }
         }
-        item { Main(x.edges, "Swipe in from a strip, or slide along it", "edges", open) { x.edges = it } }
+        item { Main(x.edges, if (x.stripBy == "hold") "Hold a strip, or slide along it" else "Swipe in from a strip, or slide along it", "edges", open) { x.edges = it } }
+        item { Column { Heading("How to use a strip"); Choices(listOf("hold" to "Press and hold", "swipe" to "Swipe in"), x.stripBy) { x.stripBy = it }
+            Note(if (x.stripBy == "hold") "A quick swipe still goes back, just like everywhere else." else "On a strip, your swipe replaces Android's back swipe. Back still works above and below it.", whole = true) } }
         listOf(x.right to "Right side", x.left to "Left side").forEach { (s, name) ->
             item { Heading(name) }
             item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Toggle(0, if (s.on) 6 else 1, "Use this side", if (s.on) "A strip near the edge" else "Off", Icons.swipe, s.on) { s.on = it }
                 if (s.on) {
-                    Pick(1, 6, "Swipe in", actName(ctx, s.act), Icons.next) { open("act/${s.id}") }
-                    Pick(2, 6, "Hold", actName(ctx, s.extra("hold")), Icons.lock) { open("act/g.${s.id}.hold") }
+                    Pick(1, 6, if (x.stripBy == "hold") "Press and hold" else "Swipe in", actName(ctx, s.act), Icons.next) { open("act/${s.id}") }
+                    if (x.stripBy != "hold") Pick(2, 6, "Hold", actName(ctx, s.extra("hold")), Icons.lock) { open("act/g.${s.id}.hold") }
                     Pick(3, 6, "Double tap", actName(ctx, s.extra("twice")), Icons.pill) { open("act/g.${s.id}.twice") }
                     if (s.to == "acts") { Pick(3, 6, "Slide up", actName(ctx, s.extra("up")), Icons.up) { open("act/g.${s.id}.up") }; Pick(3, 6, "Slide down", actName(ctx, s.extra("down")), Icons.down) { open("act/g.${s.id}.down") } }
                     Amount("Position", s.place, 150..850, if (s.place < 380) "High" else if (s.place > 620) "Low" else "Middle") { s.place = it }
@@ -99,12 +101,12 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
         item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
             if (x.seen) { Amount("Thickness", x.thick, 2..12, "${x.thick}") { x.thick = it }; Amount("Opacity", x.stripAlpha, 10..100, "${x.stripAlpha}%") { x.stripAlpha = it } }
             Amount("Touch area", x.touchWide, 12..48, "${x.touchWide}") { x.touchWide = it }
-            Amount("Swipe distance", x.reach, 12..70, if (x.reach < 22) "Short" else if (x.reach > 45) "Long" else "Normal") { x.reach = it } } }
+            if (x.stripBy != "hold") Amount("Swipe distance", x.reach, 12..70, if (x.reach < 22) "Short" else if (x.reach > 45) "Long" else "Normal") { x.reach = it } } }
         item { VibePick("Vibration", x.stripBuzz) { x.stripBuzz = it } }
         item { Heading("When") }
         item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "When the phone is sideways", "", Icons.loop, x.stripSide) { x.stripSide = it }; Pick(1, 2, "Which apps", x.stripApps.say, Icons.grid) { open("rules/strip") } } }
         looks(x.edgeLook)
-        item { Text("On a strip, your swipe replaces Android's back swipe. Back still works above and below it. Strips hide on the lock screen.", Modifier.padding(8.dp, 16.dp, 8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        item { Text("Strips hide on the lock screen.", Modifier.padding(8.dp, 16.dp, 8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
         about("Only touches on the strips. It can't read your screen.", "Edge Action (formerly EdgeVolume)", "By sudoflash01, GPLv3", open)
     }
 }
@@ -115,7 +117,7 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
     val apps by produceState(emptyList<Pair<String, String>>()) { value = withContext(Dispatchers.IO) { ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName to it.loadLabel(ctx.packageManager).toString() }.distinctBy { it.first }.sortedBy { it.second.lowercase() } } }
     @Composable fun row(i: Int, n: Int, id: String, name: String, lead: @Composable (Boolean) -> Unit) = SegmentRow(i, n, name, "", Modifier.padding(bottom = 3.dp).semantics { selected = now == id }, { x.act(key, id); back() }, { if (now == id) Blob(MaterialShapes.Cookie9Sided, 32.dp, Amber, OnAmber) { LineIcon(Icons.check, 18.dp) } }, lead)
     Page(if (key.startsWith("g.move.")) MoveKinds.firstOrNull { it.first == key.drop(7) }?.second ?: "Movement" else when (key) { "up" -> "Hold volume up"; "down" -> "Hold volume down"; "left" -> "Left swipe"; "shortleft" -> "Left button"; "shortright" -> "Right button"; "g.tile1", "g.tile2", "g.tile3" -> "Tile action"; "g.keys.up2" -> "Double press up"; "g.keys.down2" -> "Double press down"; "g.left.hold", "g.right.hold" -> "Hold"; "g.left.twice", "g.right.twice" -> "Double tap"; "g.left.up", "g.right.up" -> "Slide up"; "g.left.down", "g.right.down" -> "Slide down"; "cap.tap" -> "Tap"; "cap.twice" -> "Double tap"; "cap.hold" -> "Hold"; "cap.left" -> "Swipe left"; "cap.right" -> "Swipe right"; "cap.down" -> "Swipe down"; else -> if (key.startsWith("card.")) "Add a shortcut" else "Right swipe" }, back, Modifier.growsFrom(route)) {
-        val acts = if (key.startsWith("cap.")) listOf(Act("cap:open", "Open the capsule", Icons.pill)) + Acts else if (key.startsWith("card.")) Acts.drop(1) else Acts
+        val acts = if (key.startsWith("card.")) Acts.drop(1) else listOf(Act("cap:open", "Open the capsule", Icons.pill)) + Acts
         val mine = Looks.acts(ctx) + Rules.get(ctx).all.map { Act("rule:${it.id}", actName(ctx, "rule:${it.id}"), Icons.loop) }
         itemsIndexed(acts) { i, a -> row(i, acts.size, a.id, a.name) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(a.icon, 22.dp) } } }
         if (mine.isNotEmpty()) { item { Heading("Your looks and rules") }; itemsIndexed(mine) { i, a -> row(i, mine.size, a.id, a.name) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.tertiaryContainer, c.onTertiaryContainer, it) { LineIcon(a.icon, 22.dp) } } } }

@@ -85,9 +85,10 @@ private val first = mutableStateOf<List<Any>?>(null)
             Pick(7, 8, "On the lock screen", if (!k.lock) "Off" else when (k.lockSay) { "app" -> "On. Notifications show only the app"; "android" -> "On. Notifications follow Android"; else -> "On, without notifications" }, Icons.lock) { open("cap/lock") } } }
         item { Heading("What it shows") }
         item { val on = listOf(cap.music, cap.timers, cap.charging, k.notes, k.calls, k.progress, k.torch, k.volume, k.net, k.record).count { it }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Pick(0, 3, "Things to show", "$on of 10 on", Icons.grid) { open("cap/shows") }
-            Pick(1, 3, "Short pop-ups", k.moments.lines().count { it.isNotEmpty() }.let { if (it == 0) "Headphones, Wi-Fi, low battery and more" else "$it on" }, Icons.bell) { open("cap/moments") }
-            Pick(2, 3, "Your cards", cards.all.size.let { if (it == 0) "Shortcuts, sliders, QR codes and more" else "$it in the capsule" }, Icons.heart) { open("cap/cards") } } }
+            Pick(0, 4, "Things to show", "$on of 10 on", Icons.grid) { open("cap/shows") }
+            Pick(1, 4, "Short pop-ups", k.moments.lines().count { it.isNotEmpty() }.let { if (it == 0) "Headphones, Wi-Fi, low battery and more" else "$it on" }, Icons.bell) { open("cap/moments") }
+            Pick(2, 4, "Your cards", cards.all.size.let { if (it == 0) "Shortcuts, sliders, QR codes and more" else "$it in the capsule" }, Icons.heart) { open("cap/cards") }
+            Pick(3, 4, "Apps in the capsule", if (!k.dock) "Off" else k.dockApps.lines().count { it.isNotEmpty() }.let { if (it == 0) "Choose your apps" else if (it == 1) "1 app" else "$it apps" }, Icons.grid) { open("cap/apps") } } }
         looks(k.whole)
         item { Heading("How to use it") }
         item { Text("Tap to open, and tap outside to close. Swipe up to send it away until something new starts. You can change the other touches yourself.", Modifier.padding(8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
@@ -99,11 +100,22 @@ private val first = mutableStateOf<List<Any>?>(null)
 
 @Composable fun CapPage(route: String, open: (String) -> Unit, back: () -> Unit) {
     val x = LocalContext.current; val k = CapLook.get(x); val cap = Capsule.get(x); val e = Extras.get(x); val which = route.substringAfter('/')
-    val title = when (which) { "size" -> "Size and place"; "look" -> "Colors and effects"; "sides" -> "Sides and bars"; "motion" -> "Motion"; "touch" -> "Touch"; "ways" -> "Behavior"; "many" -> "Several at once"; "lock" -> "On the lock screen"; "shows" -> "Things to show"; "moments" -> "Short pop-ups"; else -> "Your cards" }
+    val title = when (which) { "size" -> "Size and place"; "look" -> "Colors and effects"; "sides" -> "Sides and bars"; "motion" -> "Motion"; "touch" -> "Touch"; "ways" -> "Behavior"; "many" -> "Several at once"; "lock" -> "On the lock screen"; "shows" -> "Things to show"; "moments" -> "Short pop-ups"; "apps" -> "Apps in the capsule"; "pick" -> "Choose apps"; else -> "Your cards" }
+    val listed = if (which == "pick") rememberApps(remember { k.dockApps }) else emptyList(); val mine = k.dockApps.lines().filter { it.isNotEmpty() }
     Page(title, back, Modifier.growsFrom(route)) {
         if (which in listOf("size", "look", "sides", "motion")) item { Stage(k) }
         if (which == "many") item { Stage(k, 1) }
         when (which) {
+            "apps" -> {
+                if (k.dock && mine.isNotEmpty()) item { Box(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth(), Alignment.Center) { CapTheme(k, null) { Surface(if (k.dockNames) Modifier.fillMaxWidth() else Modifier, RoundedCornerShape(32.dp), Color.Black) { Dock(k, Hands({}, {}, {}, {})) } } } }
+                item { Toggle(0, 1, "Show my apps", "Last, when you open the capsule yourself", Icons.grid, k.dock) { k.dock = it; if (it && k.dockApps.isBlank()) open("cap/pick") } }
+                if (k.dock) { item { Column { Heading("Style"); Choices(listOf(true to "With names", false to "Icons only"), k.dockNames) { k.dockNames = it } } }
+                    item { Heading("Your apps") }
+                    item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { mine.forEachIndexed { i, a -> SegmentRow(i, mine.size + 1, actName(x, "app:$a").removePrefix("Open "), "", trailing = { Row { if (i > 0) Small(Icons.up, "Move up") { k.dockApps = mine.toMutableList().apply { removeAt(i); add(i - 1, a) }.joinToString("\n") }; TextButton({ k.dockApps = (mine - a).joinToString("\n") }) { Text("Remove") } } }) { AppFace(a, 40.dp) } }
+                        Pick(mine.size, mine.size + 1, "Choose apps", "${mine.size} of $DOCK", Icons.grid) { open("cap/pick") } } } }
+                item { Note("Tap the capsule or the camera to open it. Your apps don't show under a call or an alarm that opens by itself, or on the lock screen." + if (!k.always || k.tap != "cap:open") " Tap at the camera is changed under Touch." else "") }
+            }
+            "pick" -> { item { Note(if (mine.size >= DOCK) "That's all $DOCK. Turn one off to choose another." else "${mine.size} of $DOCK chosen", whole = true) }; apps(listed, k.dockApps) { if (it.lines().count { a -> a.isNotEmpty() } <= DOCK) k.dockApps = it } }
             "many" -> {
                 item { Column { Heading("When a second pill splits off"); Choices(listOf("matter" to "Important", "always" to "Always", "never" to "Never"), k.split) { k.split = it }
                     Note(when (k.split) { "matter" -> "Only for the kinds you turn on below. Everything else waits in the cards."; "always" -> "For anything that happens next to something else."; else -> "Everything stays in one capsule." }) } }
@@ -178,7 +190,7 @@ private val first = mutableStateOf<List<Any>?>(null)
                 item { Column(Modifier.padding(top = 16.dp)) { Toggle(0, 1, "Swipe to bring it back", "After you send the capsule away, swipe left or right at the camera", Icons.loop, k.returns) { k.returns = it } } }
                 item { Note("Swipe up always sends the capsule away." + if (k.twice != "none") " A single tap now waits a moment, to see if a second one follows." else "") }
                 if (listOf("tap", "twice", "hold", "left", "right", "down").none { k.act(it) == "cap:open" }) item { Note("Nothing opens the capsule now. Set one touch to Open the capsule.") }
-                item { Column(Modifier.padding(top = 16.dp)) { Toggle(0, 1, "Also while it's hidden", "Hold and Double tap work at the camera even when nothing is showing", Icons.camera, k.always) { k.always = it } } }
+                item { Column(Modifier.padding(top = 16.dp)) { Toggle(0, 1, "Also while it's hidden", "Tap, Hold and Double tap work at the camera even when nothing is showing", Icons.camera, k.always) { k.always = it } } }
                 item { VibePick("Vibration", k.buzz) { k.buzz = it } }
                 looks(k.touch)
             }
@@ -284,3 +296,4 @@ private val first = mutableStateOf<List<Any>?>(null)
         item { OutlinedButton({ d?.let { cards.drop(it) }; back() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Remove this card") } }
     }
 }
+/** The most apps in the capsule. */ private const val DOCK = 10

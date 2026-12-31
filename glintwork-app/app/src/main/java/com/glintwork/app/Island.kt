@@ -69,6 +69,7 @@ class Show(val items: List<Item>, val cam: Boolean = false, val mic: Boolean = f
     val first get() = items.firstOrNull()
     val dots get() = cam || mic
     var locked = false
+    /** Whether your apps come last. */ var dock = false
     val empty get() = items.isEmpty()
     /** What a swipe up sends away. Short pop-ups don't count, so they never bring back what you sent away. */
     val id get() = items.filter { it.kind !in passing }.joinToString("\n") { if (it.kind == "net") "net" else it.id }
@@ -204,7 +205,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         fun pairW() = lerp(height, pairWide.value, apart.value.coerceIn(0f, 1.1f)).coerceAtLeast(1.dp)
         /** The capsule's left end, and the second pill's. */ fun mainX() = (maxWidth - wideNow()) / 2 + sideNow()
         fun pairX(): Dp { val p = apart.value; return mainX() + wideNow() - height * (1f - p) + gap * p }
-        val others = if (k.cards == "apart") show.items.drop(1).filter { it !is CardItem && it !is DotsItem }.take(4) else emptyList()
+        val others = (if (k.cards == "apart") show.items.drop(1).filter { it !is CardItem && it !is DotsItem }.take(4) else emptyList()).let { if (show.dock && k.dockApps.isNotBlank()) it + AppsItem else it }
         var tail by remember { mutableIntStateOf(0) }
         /** How far a card has dropped. All of them hang on the opening itself, one a little after the other, so they follow your finger too. */
         fun fall(i: Int) = ((tall() - .3f - .1f * i) / .4f).coerceIn(0f, 1f) + (tall() - 1f).coerceIn(0f, .04f)
@@ -245,9 +246,9 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         }
         // Each thing that is happening gets a card of its own. They drop out from under the first one.
         if (cardIn && others.isNotEmpty()) Column(Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (topNow() + highNow()).roundToPx()) }.width(wide).onSizeChanged { tail = it.height }.pointerInput(Unit) { cardTouch(0.dp, ::push, ::let) { now.close() } }) {
-            others.forEachIndexed { i, o -> key(o.id) {
-                Box(Modifier.padding(top = 8.dp).fillMaxWidth().graphicsLayer { translationY = -(1f - fall(i)) * 64.dp.toPx() - pull.value * 24.dp.toPx(); alpha = (fall(i) * 1.6f).coerceIn(0f, 1f); scaleX = .86f + .14f * fall(i); scaleY = scaleX; transformOrigin = TransformOrigin(.5f, 0f); shape = RoundedCornerShape(minOf(openRound(), 32.dp)); clip = true }
-                    .drawBehind { drawRect(back.value) }.drawWithContent { drawContent(); capLine(lineWide.value, lineInk.value, minOf(openRound(), 32.dp).toPx(), null, c.primary) }.pointerInput(Unit) { detectTapGestures {} }.padding(16.dp)) { Live(o, k, hands) } } }
+            others.forEachIndexed { i, o -> key(o.id) { val slim = o is AppsItem && !k.dockNames
+                Box(Modifier.padding(top = 8.dp).then(if (slim) Modifier.align(Alignment.CenterHorizontally) else Modifier.fillMaxWidth()).graphicsLayer { translationY = -(1f - fall(i)) * 64.dp.toPx() - pull.value * 24.dp.toPx(); alpha = (fall(i) * 1.6f).coerceIn(0f, 1f); scaleX = .86f + .14f * fall(i); scaleY = scaleX; transformOrigin = TransformOrigin(.5f, 0f); shape = RoundedCornerShape(minOf(openRound(), 32.dp)); clip = true }
+                    .drawBehind { drawRect(back.value) }.drawWithContent { drawContent(); capLine(lineWide.value, lineInk.value, minOf(openRound(), 32.dp).toPx(), null, c.primary) }.pointerInput(Unit) { detectTapGestures {} }.padding(if (o is AppsItem) 0.dp else 16.dp)) { Live(o, k, hands) } } }
         }
         // Opening, closing and pressing ask for the full screen speed. The bars inside ask for less.
         Box(Modifier.align(Alignment.TopCenter).offset { IntOffset(sideNow().roundToPx(), topNow().roundToPx()) }.then(pace).graphicsLayer { scaleX = press.value; scaleY = press.value; alpha = seen(); translationY = fallen() * (height + top).toPx(); shape = RoundedCornerShape(roundNow()); clip = true }

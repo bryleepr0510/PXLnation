@@ -61,6 +61,10 @@ class TorchItem(val level: Int, val top: Int) : Item("torch", "torch", Icons.lig
 class VolumeItem(val level: Int, val top: Int) : Item("volume", "volume", if (level == 0) Icons.mute else Icons.sound, "Volume") { override val short get() = "${level * 100 / top.coerceAtLeast(1)}%"; override fun part() = level.toFloat() / top.coerceAtLeast(1) }
 class NetItem(val down: Long, val up: Long) : Item("net", "net", Icons.wifi, "Network speed") { override val short get() = speed(maxOf(down, up)); companion object { fun speed(b: Long) = if (b >= 1_000_000) "%.1f MB/s".format(b / 1e6) else "${b / 1000} KB/s" } }
 class MomentItem(val what: String, icon: ImageVector, name: String, override val color: Int) : Item("moment|$what|${SystemClock.elapsedRealtime()}", "moment", icon, name)
+/** The date, when you open the capsule and nothing is going on. */
+class DayItem(day: String) : Item("day", "day", Icons.day, day)
+/** The row of apps you chose. Always the last card. */
+object AppsItem : Item("apps", "apps", Icons.grid, "Your apps")
 class CardItem(val card: CapCard) : Item("card|${card.id}", "card", card.icon, card.name)
 
 class MomentKind(val id: String, val group: String, val title: String, val text: String, val icon: ImageVector)

@@ -87,6 +87,8 @@ class CapsuleService : AccessibilityService() {
     /** Status icons may step aside, but never a battery that is running out. */
     private val roomy get() = k.clear && Link.helper != null && !saver && !low && !locked
     private var picked by mutableStateOf<String?>(null); private var timerMost = 0L
+    /** Tapped at the camera while nothing showed. The capsule comes for as long as it is open. */ private var asked by mutableStateOf(false)
+    /** Opened with a finger, not by a call, an alarm or a message. Only then your apps come along. */ private var byHand by mutableStateOf(false)
     private var typing: Boolean
         get() = capsule.typing
         set(v) { capsule.typing = v }
@@ -111,8 +113,9 @@ class CapsuleService : AccessibilityService() {
         // With nothing going on, your own cards may keep a small capsule around.
         if (ringing) return Show(listOfNotNull(capsule.call?.takeIf { k.calls && !locked && !(capsule.ringBanner && capsule.rings != null) }), false, false, !locked)
         if (open) only?.let { o -> val i = all.firstOrNull { alone(it, o) }; if (i != null) alone = i; (i ?: alone?.takeIf { alone(it, o) })?.let { return Show(listOf(it), cam, mic, false) } }
-        if (all.isNotEmpty()) return arrange(all, k, cam, mic, !locked, roomy, picked).also { it.locked = locked }
-        return Show(if (all.isEmpty() && k.rest == "cards" && !locked) listOfNotNull(cards.all.firstOrNull()?.let(::CardItem)) else all, cam, mic, !locked)
+        if (all.isNotEmpty()) return arrange(all, k, cam, mic, !locked, roomy, picked).also { it.locked = locked; it.dock = byHand && !locked && k.dock }
+        val mine = if (!locked && (asked || k.rest == "cards")) cards.all.firstOrNull()?.let(::CardItem) else null
+        return Show(listOfNotNull(mine ?: if (asked) DayItem(today()) else null), cam, mic, !locked).also { it.locked = locked; it.dock = byHand && !locked && k.dock }
     }
     /** The card that is open by itself. It stays as it was while it closes, so ending it doesn't open all the others. */
     private var alone: Item? = null
@@ -127,7 +130,7 @@ class CapsuleService : AccessibilityService() {
     private fun sent(v: Show) = hidden?.lines()?.containsAll(v.id.lines()) == true
     /** Something you swiped away that a swipe at the camera may bring back. */
     private val waits get() = k.returns && hidden != null && !capsule.example && view().let { !it.empty && sent(it) }
-    private fun wanted(): Boolean { val v = view(); return capsule.on && (!capsule.banner || open || capsule.example) && (!ringing || v.items.any { it.kind == "call" }) && (!locked || k.lock && lit) && (!sideways || k.landscape) && !v.empty && (capsule.example || (k.apps.mode == 0 || k.apps.allows(front)) && (v.items.any { it.kind in Show.passing } || !sent(v))) }
+    private fun wanted(): Boolean { val v = view(); return capsule.on && (!capsule.banner || open || capsule.example) && (!ringing || v.items.any { it.kind == "call" }) && (!locked || k.lock && lit) && (!sideways || k.landscape) && !v.empty && (capsule.example || asked && open || (k.apps.mode == 0 || k.apps.allows(front)) && (v.items.any { it.kind in Show.passing } || !sent(v))) }
 
     override fun onServiceConnected() {
         // Created here first. A state that is born while another one is being read makes Compose crash.
@@ -151,17 +154,19 @@ class CapsuleService : AccessibilityService() {
         announce()
         scope.launch { snapshotFlow { wanted() }.collect { if (it) show() else hide() } }
         scope.launch { snapshotFlow { spareSpot() }.collect { spare.place(it) } }
+        // Ready before you open it, so the icons don't turn up one by one.
+        scope.launch { snapshotFlow { if (k.dock) k.dockApps else "" }.collectLatest { dockLoad(this@CapsuleService, it) } }
         // Once nothing is left to show, a song you swiped away may come back the next time it starts.
         scope.launch { snapshotFlow { view(true).id.isEmpty() }.collect { if (it) hidden = null } }
-        scope.launch { snapshotFlow { open }.collect { if (!it) { typing = false; picked = null; if (only != null) scope.launch { delay(260); if (!open) only = null } }; resize(it) } }
+        scope.launch { snapshotFlow { open }.collect { if (!it) { typing = false; picked = null; asked = false; if (only != null) scope.launch { delay(260); if (!open) only = null } }; resize(it) } }
         scope.launch { snapshotFlow { listOf(typing, locked, k.lockTouch, k.lockDown, k.dx, k.dy, k.tall, k.wide, k.circles, k.blur, k.alpha, k.openWide, k.notes, k.moments.isNotBlank(), sideways, wideWin) }.drop(1).collect { view?.let { runCatching { wm.updateViewLayout(it, params(open)) } } } }
         scope.launch { snapshotFlow { k.moments.isNotBlank() && capsule.on }.collect { moments.listen(it) } }
         // A notification leaves by itself, unless you are reading it.
         scope.launch { snapshotFlow { ringing }.collect { if (it) open = false } }
         // In place of Android's pop-up, a call or an alarm shows its buttons right away.
-        scope.launch { snapshotFlow { if (!capsule.ours) null else if (ringing) capsule.call?.key else capsule.alarm?.key }.collect { if (it != null) { typing = false; only = null; open = true } else if (urgent) open = false; urgent = it != null } }
+        scope.launch { snapshotFlow { if (!capsule.ours) null else if (ringing) capsule.call?.key else capsule.alarm?.key }.collect { if (it != null) { typing = false; only = null; byHand = false; open = true } else if (urgent) open = false; urgent = it != null } }
         scope.launch { snapshotFlow { takesOver() }.collect(::popUps) }
-        scope.launch { snapshotFlow { capsule.note }.collectLatest { n -> if (n != null) { if (k.notesOpen && !locked && !open) open = true; delay(k.notesFor * 1000L); while (open) delay(500); capsule.note = null } } }
+        scope.launch { snapshotFlow { capsule.note }.collectLatest { n -> if (n != null) { if (k.notesOpen && !locked && !open) { byHand = false; open = true }; delay(k.notesFor * 1000L); while (open) delay(500); capsule.note = null } } }
         scope.launch { snapshotFlow { capsule.level }.collectLatest { if (it != null) { delay(2_000); while (open) delay(500); capsule.level = null } } }
         scope.launch { snapshotFlow { k.net && capsule.on && lit && !locked }.collectLatest { on -> if (!on) capsule.net = null else { var d = android.net.TrafficStats.getTotalRxBytes(); var u = android.net.TrafficStats.getTotalTxBytes(); var quiet = 9
             while (true) { delay(2_000); val a = android.net.TrafficStats.getTotalRxBytes(); val b = android.net.TrafficStats.getTotalTxBytes(); val n = NetItem((a - d) / 2, (b - u) / 2); d = a; u = b; if (maxOf(n.down, n.up) >= k.netOver * 100_000L) quiet = 0 else quiet++; capsule.net = if (quiet < 3) n else null } } } }
@@ -174,7 +179,7 @@ class CapsuleService : AccessibilityService() {
         scope.launch { snapshotFlow { open to touched }.collect { closing?.cancel(); if (it.first && k.closes > 0) closing = scope.launch { delay(maxOf(k.closes, if (nudged) k.nudgeFor else 0) * 1000L); while (typing || urgent) delay(1000); open = false } } }
         scope.launch { snapshotFlow { open && only?.let(::ended) == true }.collect { if (it) open = false } }
         ears.start(); rules.alarm()
-        doer.onCamera = { capsule.cam = it }; doer.start(); x.act = { scope.launch { doer.run(it) } }; x.auto = { scope.launch { doer.run(it, true) } }
+        doer.capsule = { act("cap:open") }; doer.onCamera = { capsule.cam = it }; doer.start(); x.act = { scope.launch { doer.run(it) } }; x.auto = { scope.launch { doer.run(it, true) } }
         getSystemService(android.media.AudioManager::class.java).let { a -> a.registerAudioRecordingCallback(mics, null); capsule.mic = a.activeRecordingConfigurations.isNotEmpty() }
         scope.launch { snapshotFlow { listOf(disp.shorts && locked && lit, disp.shortLeft, disp.shortRight) }.collect { shorts.show(it[0] as Boolean) } }
         // Icons the capsule would cut through step aside, and come back a moment after it's narrow again.
@@ -196,7 +201,7 @@ class CapsuleService : AccessibilityService() {
         scope.launch { snapshotFlow { capsule.song?.takeIf { it.playing && !capsule.example && (shown && lit && capsule.music || extra.music) }?.id?.substringBefore('|') to Link.helper }.collect { (app, h) -> Sound.listen(h, app) } }
         // Android only says which app is in front while a module needs to know.
         scope.launch { snapshotFlow { watching }.collect { w -> serviceInfo = serviceInfo?.apply { eventTypes = if (w) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0 } ?: return@collect; if (!w) { front = ""; nightFor(this@CapsuleService, "") } } }
-        scope.launch { snapshotFlow { listOf(x.edges && !locked && (!sideways || x.stripSide) && (x.stripApps.mode == 0 || x.stripApps.allows(front)), x.seen, x.left.on, x.left.place, x.left.tall, x.right.on, x.right.place, x.right.tall, x.thick, x.stripColor, x.stripAlpha, x.touchWide) }.collect { strips.draw(it[0] as Boolean) } }
+        scope.launch { snapshotFlow { listOf(x.edges && !locked && (!sideways || x.stripSide) && (x.stripApps.mode == 0 || x.stripApps.allows(front)), x.seen, x.left.on, x.left.place, x.left.tall, x.right.on, x.right.place, x.right.tall, x.thick, x.stripColor, x.stripAlpha, x.touchWide, x.stripBy) }.collect { strips.draw(it[0] as Boolean) } }
         scope.launch { snapshotFlow { x.flashes }.drop(1).collect { if (!getSystemService(android.os.PowerManager::class.java).isInteractive) { if (x.glowDark) DarkLight.show(this@CapsuleService, x.flashFrom) else Link.log("stays dark: switched off") } else if (x.glowLocked || !Locked.now(this@CapsuleService)) glow.light(x.glowLook, x.flashColor) else Link.log("no edge light: locked") } }
         scope.launch { snapshotFlow { alerts.pocket && lit }.collect { pocket.listen(it) } }
         scope.launch { snapshotFlow { alerts.awake to (alerts.awakeApps.has(front) && !locked && (!alerts.awakePlugged || capsule.charging)) }.collectLatest { (t, app) -> awake.set(t != 0L || app); if (t > 0) { delay(t - android.os.SystemClock.elapsedRealtime()); alerts.awake = 0 } } }
@@ -260,10 +265,10 @@ class CapsuleService : AccessibilityService() {
     }
 
     private val spare by lazy { CameraTouch(this, ::act) { waits.also { if (it) hidden = null } } }
-    /** Hold and Double tap at the camera keep working while the capsule is away, unless a call rings or the lock screen shouldn't react. */
+    /** Tap, Hold and Double tap at the camera keep working while the capsule is away, unless a call rings or the lock screen shouldn't react. */
     private fun spareSpot(): android.graphics.Rect? {
         if (!capsule.on || !k.always && !waits || wanted() || ringing || capsule.banner || !lit || sideways || locked && !(k.lock && k.lockTouch) || k.apps.mode != 0 && !k.apps.allows(front)) return null
-        if (!waits && listOf(k.hold, k.twice).all { it == "none" || it == "cap:open" }) return null
+        if (!waits && listOf(k.tap, k.hold, k.twice).all { it == "none" }) return null
         val s = spot(); val mid = eye()?.centerX() ?: 0f; val x = (wm.maximumWindowMetrics.bounds.width() / 2f + mid).toInt(); val half = px(36f)
         return android.graphics.Rect(x - half, 0, x + half, s.top + s.height)
     }
@@ -283,7 +288,7 @@ class CapsuleService : AccessibilityService() {
                 val now = view(); if (wanted()) last = now; val show = if (wanted()) now else last
                 val at = remember(dy, k.tall, sideways) { spot() }; val cam = remember(sideways) { eye() }
                 CapTheme(k, show.song) {
-                    Island(show, k, shown, open, (at.top / d).dp, (at.height / d).dp, Hands(::act, { open = false }, { if (open) open = false else if (capsule.note != null) capsule.note = null else hidden = view().id }, { touched++ }, { picked = it.id; open = true; touched++ }, { typing = it }, { only = it.id; open = true; touched++ }), cam, true, soft)
+                    Island(show, k, shown, open, (at.top / d).dp, (at.height / d).dp, Hands(::act, { open = false }, { if (open) open = false else if (capsule.note != null) capsule.note = null else hidden = view().id }, { touched++ }, { picked = it.id; byHand = true; open = true; touched++ }, { typing = it }, { only = it.id; open = true; touched++ }), cam, true, soft)
                 }
             }
         }
@@ -291,7 +296,10 @@ class CapsuleService : AccessibilityService() {
         owner = o; view = v; o.registry.currentState = Lifecycle.State.RESUMED
         shown = true
     }
-    private fun act(id: String) { if (id == "cap:open") { open = !open; touched++ } else doer.run(id) }
+    private fun act(id: String) { if (id == "cap:open") { if (!open) { if (!wanted()) { hidden = null; asked = true }; byHand = true }; open = !open; touched++
+        // Off, sideways or ringing: there is no capsule to open.
+        if (open && !wanted()) { open = false; asked = false } } else doer.run(id) }
+    private fun today() = android.text.format.DateFormat.format(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEEMMMMd"), System.currentTimeMillis()).toString()
     /** How long the capsule needs to leave. Slower animations, here or in Android, must not cut it off. */
     private val rest get() = ((55_000L / k.speed.coerceAtLeast(50)).coerceAtLeast(600L) * android.animation.ValueAnimator.getDurationScale().coerceAtLeast(1f)).toLong()
     private fun hide() {
