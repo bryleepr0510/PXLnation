@@ -31,4 +31,8 @@ interface IHelper {
     boolean setTiles(String list);
     // The capsule shows pop-ups instead of Android. If the app goes away meanwhile, the helper turns Android's back on.
     oneway void guardPopUps(boolean on);
+    // Screen brightness as Android's own slider sees it: the level now, the lowest and the highest allowed at the moment. Null if unknown.
+    float[] brightness();
+    // Sets that level at once while a finger slides. With keep, it also stays afterwards.
+    boolean setBrightness(float level, boolean keep);
 }

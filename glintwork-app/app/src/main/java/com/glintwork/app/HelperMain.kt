@@ -151,6 +151,15 @@ object HelperMain {
             if (!ok) { log("refused setting $key"); return false }
             return if (value == null) run("settings", "delete", "system", key) else run("settings", "put", "system", key, value)
         }
+        /** The calls behind Android's own brightness slider. Changing only the saved setting lets automatic brightness take up to half a minute. */
+        private val screen by lazy { service("display", "android.hardware.display.IDisplayManager") }
+        private fun screenCall(name: String, vararg v: Any): Any? { val id = Binder.clearCallingIdentity(); try { return Class.forName("android.hardware.display.IDisplayManager").methods.first { it.name == name && it.parameterCount == v.size }.invoke(screen, *v) } finally { Binder.restoreCallingIdentity(id) } }
+        override fun brightness(): FloatArray? = runCatching {
+            val i = screenCall("getBrightnessInfo", 0)!!
+            val all = listOf("brightness", "brightnessMinimum", "brightnessMaximum").map { n -> i.javaClass.getField(n).getFloat(i) }.toFloatArray()
+            if (all.all { it.isFinite() } && all[2] > all[1]) all else null
+        }.onFailure { log("no brightness range: $it") }.getOrNull()
+        override fun setBrightness(level: Float, keep: Boolean): Boolean { if (level !in 0f..1f) return false; return runCatching { screenCall(if (keep) "setBrightness" else "setTemporaryBrightness", 0, level); true }.onFailure { log("no direct brightness: $it") }.getOrDefault(false) }
         override fun capture(): android.os.ParcelFileDescriptor { val (r, w) = android.os.ParcelFileDescriptor.createPipe().let { it[0] to it[1] }; log("screenshot")
             thread { runCatching { val p = ProcessBuilder("screencap", "-p").redirectError(java.io.File("/dev/null")).start(); android.os.ParcelFileDescriptor.AutoCloseOutputStream(w).use { p.inputStream.copyTo(it) }; p.waitFor() }.onFailure { runCatching { w.close() } } }; return r }
         override fun tiles(): String { val id = Binder.clearCallingIdentity(); return try { val p = ProcessBuilder("settings", "get", "secure", "sysui_qs_tiles").start(); p.inputStream.bufferedReader().readText().trim().takeIf { it != "null" }.orEmpty() } finally { Binder.restoreCallingIdentity(id) } }

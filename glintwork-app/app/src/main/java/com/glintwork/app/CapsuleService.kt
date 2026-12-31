@@ -34,6 +34,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
@@ -102,7 +103,7 @@ class CapsuleService : AccessibilityService() {
         if (!locked) { capsule.call?.takeIf { k.calls }?.let { l += it }; capsule.record?.takeIf { k.record }?.let { l += it }; capsule.note?.takeIf { k.notes }?.let { l += it }; l += capsule.loads.filter { if (it.live) k.live else k.progress }.take(4) } else capsule.note?.takeIf { k.notes }?.locked(k.lockSay)?.let { l += it }
         capsule.level?.takeIf { k.volume }?.let { l += it }
         capsule.timer?.takeIf { capsule.timers && !over && (!locked || it.id.contains("clock")) }?.let { l += TimerItem(it, timerMost) }
-        capsule.song?.takeIf { capsule.music && (!stale || open) && (it.playing || capsule.call == null || !k.calls) }?.let { l += SongItem(it) }
+        capsule.song?.takeIf { capsule.music && !stale && (it.playing || capsule.call == null || !k.calls) }?.let { l += SongItem(it) }
         x.torch?.takeIf { k.torch }?.let { l += TorchItem(it.first, it.second) }
         if (cam || mic) l += DotsItem(cam, mic)
         capsule.net?.takeIf { k.net && !locked }?.let { l += it }
@@ -170,7 +171,9 @@ class CapsuleService : AccessibilityService() {
         scope.launch { snapshotFlow { capsule.level }.collectLatest { if (it != null) { delay(2_000); while (open) delay(500); capsule.level = null } } }
         scope.launch { snapshotFlow { k.net && capsule.on && lit && !locked }.collectLatest { on -> if (!on) capsule.net = null else { var d = android.net.TrafficStats.getTotalRxBytes(); var u = android.net.TrafficStats.getTotalTxBytes(); var quiet = 9
             while (true) { delay(2_000); val a = android.net.TrafficStats.getTotalRxBytes(); val b = android.net.TrafficStats.getTotalTxBytes(); val n = NetItem((a - d) / 2, (b - u) / 2); d = a; u = b; if (maxOf(n.down, n.up) >= k.netOver * 100_000L) quiet = 0 else quiet++; capsule.net = if (quiet < 3) n else null } } } }
-        scope.launch { snapshotFlow { capsule.song?.let { it.id to it.playing } }.collect { s -> fading?.cancel(); stale = false; if (s?.second == false) fading = scope.launch { if (k.paused > 0) { delay(k.paused * 1000L); stale = true } } } }
+        scope.launch { snapshotFlow { capsule.song?.let { it.id to it.playing } }.collect { s -> fading?.cancel(); stale = false; if (s?.second == false) fading = scope.launch { if (k.paused > 0) { delay(k.paused * 1000L)
+            // Never while it is open, so Play doesn't vanish under a finger. Once gone, a tap doesn't bring it back.
+            snapshotFlow { open }.first { !it }; stale = true } } } }
         scope.launch { snapshotFlow { capsule.timer }.collectLatest { t -> if (t == null) timerMost = 0 else timerMost = maxOf(timerMost, t.left())
             val wait = t?.zero?.takeIf { !t.up }?.let { it + 60_000 - android.os.SystemClock.elapsedRealtime() }
             over = wait != null && wait <= 0; if (wait != null && wait > 0) { delay(wait); over = true }

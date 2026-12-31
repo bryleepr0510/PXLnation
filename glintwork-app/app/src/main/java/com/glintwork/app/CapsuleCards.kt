@@ -117,11 +117,18 @@ suspend fun dockLoad(x: android.content.Context, list: String) = withContext(Dis
         Slider(at.coerceIn(0f, 1f), { held = true; at = it; hands.touch(); set(it) }, Modifier.weight(1f).semantics { contentDescription = name }, onValueChangeFinished = { held = false }) } }
 /** The helper needs a moment for each change, so only the newest one waits in line. */
 object Bright {
-    /** Squared, so the dark end moves as evenly as the bright one. */
-    fun now(c: Context) = kotlin.math.sqrt(android.provider.Settings.System.getInt(c.contentResolver, "screen_brightness", 128) / 255f)
-    fun set(v: Float) = set((v * v * 255).toInt().coerceIn(1, 255))
-    private val next = java.util.concurrent.atomic.AtomicInteger(-1); private val line = java.util.concurrent.Executors.newSingleThreadExecutor()
-    fun set(v: Int) { if (next.getAndSet(v) < 0) line.execute { val n = next.getAndSet(-1); if (n > 0) runCatching { Link.helper?.setDisplay("screen_brightness", "$n") } } } }
+    /** The same curve as Android's own slider, so both show the same level and the dark end moves as evenly as the bright one. */
+    private fun up(part: Float): Float { val v = part.coerceIn(0f, 1f) * 12f; return (if (v <= 1f) kotlin.math.sqrt(v) * .5f else .17883277f * kotlin.math.ln(v - .28466892f) + .55991073f).coerceIn(0f, 1f) }
+    private fun down(at: Float): Float { val x = at.coerceIn(0f, 1f); return ((if (x <= .5f) x * x * 4f else kotlin.math.exp((x - .55991073f) / .17883277f) + .28466892f) / 12f).coerceIn(0f, 1f) }
+    /** Android allows more light in the sun than in the dark, so the top of the slider moves. */ @Volatile private var range: FloatArray? = null
+    fun now(c: Context): Float { val r = runCatching { Link.helper?.brightness() }.getOrNull(); range = r
+        return if (r != null) up((r[0] - r[1]) / (r[2] - r[1])) else up((android.provider.Settings.System.getInt(c.contentResolver, "screen_brightness", 128) - 1) / 254f) }
+    private val next = java.util.concurrent.atomic.AtomicReference<Float?>(null); private val line = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(); private var stay: java.util.concurrent.ScheduledFuture<*>? = null
+    /** Changes the screen at once, and makes the level stay a moment after the last change. */
+    fun set(v: Float) { if (next.getAndSet(v) == null) line.execute { next.getAndSet(null)?.let { send(it, false); stay?.cancel(false); stay = line.schedule({ send(it, true) }, 250, java.util.concurrent.TimeUnit.MILLISECONDS) } } }
+    private fun send(v: Float, keep: Boolean) { val h = Link.helper ?: return; val r = range
+        val ok = r != null && runCatching { h.setBrightness(r[1] + (r[2] - r[1]) * down(v), keep) }.getOrDefault(false)
+        if (!ok && keep) runCatching { h.setDisplay("screen_brightness", "${(down(v) * 254f + 1.5f).toInt().coerceIn(1, 255)}") } } }
 fun volume(x: Context, v: Float) { val a = x.getSystemService(AudioManager::class.java); runCatching { a.setStreamVolume(AudioManager.STREAM_MUSIC, (v * a.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + .5f).toInt(), 0) } }
 fun torch(x: Context, v: Float) { val m = x.getSystemService(CameraManager::class.java); val (id, top) = lamp(m) ?: return; runCatching { if (v < .02f) m.setTorchMode(id, false) else if (top > 1) m.turnOnTorchWithStrengthLevel(id, (v * top + .5f).toInt().coerceIn(1, top)) else m.setTorchMode(id, true) } }
 /** The back flashlight, and how many levels it has. */
@@ -172,7 +179,7 @@ fun qr(text: String): ImageBitmap? = runCatching { val g = QRCodeWriter().encode
             if (l.isEmpty()) Text("No shortcuts yet. Add some in PXLnation.", color = c.onSurfaceVariant) else repeat((4 - l.size % 4) % 4) { Spacer(Modifier.weight(1f)) } }
         "sliders" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { val a = x.getSystemService(AudioManager::class.java)
             Level(Icons.sound, "Volume", a.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / a.getStreamMaxVolume(AudioManager.STREAM_MUSIC), hands) { volume(x, it) }
-            if (Link.helper != null) Level(Icons.light, "Brightness", Settings.System.getInt(x.contentResolver, "screen_brightness", 128) / 255f, hands) { v -> Bright.set((v * 254 + 1).toInt()) }
+            if (Link.helper != null) { var b by remember { mutableFloatStateOf(Bright.now(x)) }; Level(Icons.light, "Brightness", b, hands) { v -> b = v; Bright.set(v) } }
             val seen = Extras.get(x).torch; Level(Icons.bolt, "Flashlight", seen?.let { it.first.toFloat() / it.second } ?: 0f, hands) { torch(x, it) } }
         "note" -> Column { Text(d.name, color = c.onSurface, style = MaterialTheme.typography.titleMedium); Text(d.data, color = c.onSurfaceVariant, maxLines = 10, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
         "qr" -> { val b = remember(d.data) { qr(d.data) }; Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) { if (b != null) Image(b, "QR code for ${d.name}", Modifier.size(200.dp).clip(RoundedCornerShape(20.dp)), filterQuality = androidx.compose.ui.graphics.FilterQuality.None); Text(if (b == null) "This text is too long for a QR code" else d.name, color = c.onSurface, style = MaterialTheme.typography.titleMedium) } }

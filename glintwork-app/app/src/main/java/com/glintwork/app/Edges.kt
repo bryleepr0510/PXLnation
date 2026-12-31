@@ -25,11 +25,11 @@ import kotlin.math.*
 /** The strips along the sides of the screen. */
 class Strips(private val s: AccessibilityService, private val doer: Doer) {
     private val wm = s.getSystemService(WindowManager::class.java); private val audio = s.getSystemService(AudioManager::class.java)
-    private val all = Extras.get(s); private val views = mutableMapOf<String, Strip>()
+    private val all = Extras.get(s); private val views = mutableMapOf<String, Strip>(); private val level = LevelShow(s)
     private val d = s.resources.displayMetrics.density
     fun draw(show: Boolean) = listOf(all.left, all.right).forEach { side ->
         val old = views[side.id]
-        if (!show || !side.on) { if (old != null) { runCatching { wm.removeViewImmediate(old) }; views -= side.id }; return@forEach }
+        if (!show || !side.on) { if (old != null) { runCatching { wm.removeViewImmediate(old) }; views -= side.id; level.drop() }; return@forEach }
         val screen = wm.maximumWindowMetrics.bounds.height(); val h = (side.tall * d).toInt()
         val lp = LP((all.touchWide.coerceIn(12, 48) * d).toInt(), h, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or if (side.id == "right") Gravity.RIGHT else Gravity.LEFT; y = (screen * side.place / 1000f - h / 2f).toInt().coerceIn(0, screen - h); title = "PXLnation ${side.id} edge"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -60,23 +60,23 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
         private fun tick() { if (all.stripBuzz > 0) performHapticFeedback(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK) }
         override fun onTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; mode = 0; from = audio.getStreamVolume(AudioManager.STREAM_MUSIC); last = from; light0 = bright.now(s); if (holds) postDelayed(hold, HOLD) else { grow(1f); if (side.extra("hold") != "none") postDelayed(hold, 450) } }
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; mode = 0; from = audio.getStreamVolume(AudioManager.STREAM_MUSIC); last = from; if (side.to == "bright") light0 = bright.now(s); if (holds) postDelayed(hold, HOLD) else { grow(1f); if (side.extra("hold") != "none") postDelayed(hold, 450) } }
                 MotionEvent.ACTION_MOVE -> {
                     val inward = if (right) x0 - e.rawX else e.rawX - x0; val up = y0 - e.rawY
                     if (abs(inward) > 10 * d || abs(up) > 10 * d) removeCallbacks(hold)
                     if (mode == 0 && !holds && inward > all.reach * d && inward > abs(up)) { mode = 1; did(); doer.run(side.act) }
                     else if (mode == 0 && side.to == "acts" && abs(up) > 40 * d && abs(up) > abs(inward)) { mode = 3; did(); doer.run(side.extra(if (up > 0) "up" else "down")) }
-                    else if (mode == 0 && (side.to == "volume" || side.to == "bright") && abs(up) > 14 * d && abs(up) > abs(inward)) { mode = 2; if (holds) grow(1f); tick() }
+                    else if (mode == 0 && (side.to == "volume" || side.to == "bright") && abs(up) > 14 * d && abs(up) > abs(inward)) { mode = 2; if (holds) grow(1f); tick(); if (side.to == "bright" && Link.helper == null) Link.log("brightness needs the helper") }
                     // 260 dp of finger movement covers the whole range.
-                    if (mode == 2 && side.to == "bright") { val to = (light0 + up / (260 * d)).coerceIn(0f, 1f); val step = (to * 20).roundToInt(); if (step != last) { last = step; tick() }; bright.set(to) }
+                    if (mode == 2 && side.to == "bright") { val to = (light0 + up / (260 * d)).coerceIn(0f, 1f); val step = (to * 20).roundToInt(); if (step != last) { last = step; tick() }; if (Link.helper != null) { bright.set(to); val at = IntArray(2); getLocationOnScreen(at); level.show(to, right, at[1] + height / 2, all.stripColor) } }
                     else if (mode == 2) {
                         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1); val to = (from + (up / (260 * d / max)).roundToInt()).coerceIn(0, max)
                         if (to != last) { last = to; tick(); runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, to, AudioManager.FLAG_SHOW_UI) } }
                     }
                 }
-                MotionEvent.ACTION_UP -> { removeCallbacks(hold); grow(0f)
+                MotionEvent.ACTION_UP -> { removeCallbacks(hold); grow(0f); level.leave()
                     if (mode == 0) { if (e.eventTime - tapped < 320) { tapped = 0; if (side.extra("twice") != "none") { did(); doer.run(side.extra("twice")) } } else tapped = e.eventTime } }
-                MotionEvent.ACTION_CANCEL -> { removeCallbacks(hold); grow(0f) }
+                MotionEvent.ACTION_CANCEL -> { removeCallbacks(hold); grow(0f); level.leave() }
             }
             return true
         }
