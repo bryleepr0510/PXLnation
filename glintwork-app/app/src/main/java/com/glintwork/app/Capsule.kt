@@ -62,9 +62,11 @@ class Capsule private constructor(private val app: Context) {
     var timers: Boolean get() = timersState.value; set(v) = put("timers", timersState, v)
     var charging: Boolean get() = chargingState.value; set(v) = put("charging", chargingState, v)
 
-    /** Android has started our Accessibility service, so the capsule can draw. */
+    /** Apps whose live update both we and Android show right now. */
+    var chips by mutableStateOf(setOf<String>())
     /** Where the closed capsule is, left to right in pixels, so other drawings can stay clear of it. */
     var span by mutableStateOf(0..0)
+    /** Android has started our Accessibility service, so the capsule can draw. */
     var live by mutableStateOf(false)
     /** Music and timers can be seen. */
     var hears by mutableStateOf(false)
@@ -91,6 +93,9 @@ class Capsule private constructor(private val app: Context) {
 
     fun drawAllowed() = Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         .split(':').any { ComponentName.unflattenFromString(it) == draws(app) }
+    /** What still has to be allowed for what is switched on. A restored backup switches things on without any permission. */
+    fun missing(): String? { val glow = Extras.get(app).glow
+        return if (!on && !glow) null else if (!live && !drawAllowed()) "Accessibility" else if (!hears && !hearAllowed()) "Notification access" else null }
     fun hearAllowed() = app.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(hearer(app))
 
     companion object {
@@ -117,7 +122,7 @@ class CapsuleListener : NotificationListenerService() {
             sessions.removeOnActiveSessionsChangedListener(changed)
             sessions.addOnActiveSessionsChangedListener(changed, Capsule.hearer(this))
             rebind(sessions.getActiveSessions(Capsule.hearer(this)))
-            timings.clear(); activeNotifications.orEmpty().forEach { n -> if (n.isOngoing) extra(n); read(n)?.let { t -> timings[t.id] = t } }; pickTimer()
+            timings.clear(); activeNotifications.orEmpty().forEach { n -> if (n.isOngoing) extra(n); val t = read(n); t?.let { timings[it.id] = it }; chip(n, t != null) }; pickTimer()
         }.onFailure { Link.log("capsule cannot listen: $it") }
         capsule.comeBack(this, 1)
     }
@@ -183,14 +188,19 @@ class CapsuleListener : NotificationListenerService() {
         // Read even with calls turned off, only so that nothing covers Answer and Decline.
         if (n.notification.category == Notification.CATEGORY_CALL) { val type = n.notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
             if (type == 1 || type == 0 && n.notification.fullScreenIntent != null && !n.notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) capsule.rings = n.key else if (capsule.rings == n.key) capsule.rings = null }
-        alert(n); extra(n); val t = read(n); if (t != null) timings[n.key] = t else if (timings.remove(n.key) == null) return; pickTimer() }
+        alert(n); extra(n); val t = read(n); chip(n, t != null); if (t != null) timings[n.key] = t else if (timings.remove(n.key) == null) return; pickTimer() }
+    /** Remembers which apps get a chip from Android for something our capsule shows as well. */
+    private fun chip(n: StatusBarNotification, timer: Boolean) { val o = n.notification
+        if (o.flags and Notification.FLAG_PROMOTED_ONGOING != 0 && (if (timer) capsule.timers else look.live && o.category != Notification.CATEGORY_CALL) && n.packageName !in capsule.chips) capsule.chips += n.packageName }
     /** Messages, calls and downloads for the capsule. Read only while you turned them on. */
     private val look by lazy { CapLook.get(this) }; private val loads = linkedMapOf<String, NoteItem>()
     private fun extra(n: StatusBarNotification) {
         if (n.packageName == packageName) return; val o = n.notification; val x = o.extras
         if (look.calls && o.category == Notification.CATEGORY_CALL && (n.isOngoing || o.fullScreenIntent != null)) { capsule.call = noteItem(this, n, "call"); return }
         val moving = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
-        if (moving && look.progress && !x.containsKey(Notification.EXTRA_MEDIA_SESSION)) { noteItem(this, n, "progress")?.let { loads[n.key] = it }; capsule.loads = loads.values.toList(); return }
+        // Timers have their own place, so a clock's live update isn't shown twice.
+        val live = look.live && (o.flags and Notification.FLAG_PROMOTED_ONGOING != 0 || o.isRequestPromotedOngoing && o.hasPromotableCharacteristics()) && o.category != Notification.CATEGORY_CALL && read(n) == null
+        if ((moving && look.progress || live) && !x.containsKey(Notification.EXTRA_MEDIA_SESSION)) { noteItem(this, n, "progress", live = live)?.let { loads[n.key] = it }; capsule.loads = loads.values.toList(); return }
         if (loads.remove(n.key) != null) capsule.loads = loads.values.toList()
         if (!look.notes || n.isOngoing || moving || !look.notesApps.allows(n.packageName) || o.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val now = SystemClock.elapsedRealtime(); val before = popped[n.key]; if (before != null && (o.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 || now - before < 2_000)) return

@@ -14,6 +14,10 @@ interface IHelper {
     boolean setDisplay(String key, String value);
     // Hides notification icons while the capsule is out. Undone when the app or the helper stops.
     oneway void tidyStatusBar(boolean on);
+    // Makes room for the second pill: hides the signal, Wi-Fi and battery icons. Android itself undoes this if the helper ever dies.
+    oneway void hideIcons(boolean on);
+    // Turns Android's own Live Updates for one app off or back on, the same switch as in that app's notification settings.
+    boolean liveUpdates(String app, boolean on);
     // Pauses or wakes one app, the same way Digital Wellbeing does.
     boolean pauseApp(String app, boolean paused);
     // Reports how loud one music app is, for the bars in the capsule. Null stops it.

@@ -82,12 +82,16 @@ class CapsuleService : AccessibilityService() {
     private fun px(v: Float) = (v * resources.displayMetrics.density).roundToInt()
     private val k by lazy { CapLook.get(this) }; private val cards by lazy { CapCards.get(this) }; private val moments by lazy { Moments(this, scope) }
     /** One of several things, picked by its circle. It goes first until the capsule closes. */
+    /** The only one to show while a card is open, after a tap on its own pill. */
+    private var only by mutableStateOf<String?>(null); private var wideWin by mutableStateOf(false); private var saver by mutableStateOf(false); private var low by mutableStateOf(false)
+    /** Status icons may step aside, but never a battery that is running out. */
+    private val roomy get() = k.clear && Link.helper != null && !saver && !low && !locked
     private var picked by mutableStateOf<String?>(null); private var typing by mutableStateOf(false); private var timerMost = 0L
     private fun view(): Show { if (capsule.example) return Example
         val cam = disp.dots && capsule.cam; val mic = disp.dots && capsule.mic; val first = mutableListOf<Item>(); val l = mutableListOf<Item>()
         if (!locked) capsule.moment?.let { first += it }
         capsule.power?.takeIf { capsule.charging }?.let { first += PowerItem(it) }
-        if (!locked) { capsule.call?.takeIf { k.calls }?.let { l += it }; capsule.note?.takeIf { k.notes }?.let { l += it }; if (k.progress) l += capsule.loads.take(3) } else capsule.note?.takeIf { k.notes }?.locked(k.lockSay)?.let { l += it }
+        if (!locked) { capsule.call?.takeIf { k.calls }?.let { l += it }; capsule.note?.takeIf { k.notes }?.let { l += it }; l += capsule.loads.filter { if (it.live) k.live else k.progress }.take(4) } else capsule.note?.takeIf { k.notes }?.locked(k.lockSay)?.let { l += it }
         capsule.level?.takeIf { k.volume }?.let { l += it }
         capsule.timer?.takeIf { capsule.timers && !over && (!locked || it.id.contains("clock")) }?.let { l += TimerItem(it, timerMost) }
         capsule.song?.takeIf { capsule.music && (!stale || open) }?.let { l += SongItem(it) }
@@ -97,11 +101,15 @@ class CapsuleService : AccessibilityService() {
         val all = (first + l.sortedBy { k.rank(it.kind) }.sortedBy { it.id != picked }).filter { !locked || it.kind == "dots" || it.kind !in k.lockHide.split(',') }
         // With nothing going on, your own cards may keep a small capsule around.
         if (ringing) return Show(listOfNotNull(capsule.call?.takeIf { k.calls && !locked }), false, false, !locked)
+        if (open) only?.let { o -> all.firstOrNull { it.id == o }?.let { return Show(listOf(it), cam, mic, false) } }
+        if (all.isNotEmpty()) return arrange(all, k, cam, mic, !locked, roomy, picked).also { it.locked = locked }
         return Show(if (all.isEmpty() && k.rest == "cards" && !locked) listOfNotNull(cards.all.firstOrNull()?.let(::CardItem)) else all, cam, mic, !locked)
     }
     private fun wanted(): Boolean { val v = view(); return capsule.on && (!ringing || v.items.any { it.kind == "call" }) && (!locked || k.lock && lit) && (!sideways || k.landscape) && !v.empty && (capsule.example || (k.apps.mode == 0 || k.apps.allows(front)) && (v.items.any { it.kind in Show.passing } || v.id != hidden)) }
 
     override fun onServiceConnected() {
+        // Created here first. A state that is born while another one is being read makes Compose crash.
+        Link.helper; Sound.live
         capsule.live = true
         locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         getSystemService(android.media.AudioManager::class.java).run { addOnModeChangedListener(mainExecutor, modes); loud = mode == android.media.AudioManager.MODE_RINGTONE }
@@ -111,18 +119,19 @@ class CapsuleService : AccessibilityService() {
                 Intent.ACTION_SCREEN_OFF -> { gate.screenOff(); freezeGroup(this@CapsuleService); rules.fire("off"); lit = false; alerts.keep(false); locked = true; open = false }
                 Intent.ACTION_SCREEN_ON -> { lit = true; locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked }
                 Intent.ACTION_USER_PRESENT -> { locked = false; rules.fire("unlock"); moments.say("unlock"); extra.unlocked(); Tones.play(this@CapsuleService, "unlock"); if (front.isNotEmpty() && watching) gate.front(front) }
-                Intent.ACTION_BATTERY_CHANGED -> { val now = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1); val was = battery; battery = now; extra2.battery(now, i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0); if (was != now) redrawWidgets(this@CapsuleService, "battery"); if (was >= 0 && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0) rules.fire("low") { r -> r.with.toIntOrNull()?.let { was > it && now <= it } == true } }
+                Intent.ACTION_BATTERY_CHANGED -> { val now = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1); val was = battery; battery = now; low = now in 0..15 && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0; extra2.battery(now, i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0); if (was != now) redrawWidgets(this@CapsuleService, "battery"); if (was >= 0 && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0) rules.fire("low") { r -> r.with.toIntOrNull()?.let { was > it && now <= it } == true } }
                 "android.media.VOLUME_CHANGED_ACTION" -> if (k.volume && i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == 3) { val a = getSystemService(android.media.AudioManager::class.java); val v = a.getStreamVolume(3); if (v != i.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1)) capsule.level = VolumeItem(v, a.getStreamMaxVolume(3)) }
+                android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> saver = getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
                 Intent.ACTION_POWER_CONNECTED -> { plugged(); extra.plugged(); Tones.play(this@CapsuleService, "plug"); rules.fire("plug") }
                 Intent.ACTION_POWER_DISCONNECTED -> { Tones.play(this@CapsuleService, "unplug"); rules.fire("unplug"); unplug?.cancel(); capsule.power = null }
             } }
-        }.also { registerReceiver(it, IntentFilter().apply { listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED, Intent.ACTION_BATTERY_CHANGED, "android.media.VOLUME_CHANGED_ACTION").forEach(::addAction) }) }
+        }.also { registerReceiver(it, IntentFilter().apply { saver = getSystemService(android.os.PowerManager::class.java).isPowerSaveMode; listOf(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED, Intent.ACTION_BATTERY_CHANGED, "android.media.VOLUME_CHANGED_ACTION").forEach(::addAction) }) }
         announce()
         scope.launch { snapshotFlow { wanted() }.collect { if (it) show() else hide() } }
         // Once nothing is left to show, a song you swiped away may come back the next time it starts.
         scope.launch { snapshotFlow { view().id.isEmpty() }.collect { if (it) hidden = null } }
-        scope.launch { snapshotFlow { open }.collect { if (!it) { typing = false; picked = null }; resize(it) } }
-        scope.launch { snapshotFlow { listOf(typing, locked, k.lockTouch, k.lockDown, k.dx, k.dy, k.tall, k.wide, k.circles, k.blur, k.alpha, k.openWide, k.notes, k.moments.isNotBlank(), sideways) }.drop(1).collect { view?.let { runCatching { wm.updateViewLayout(it, params(open)) } } } }
+        scope.launch { snapshotFlow { open }.collect { if (!it) { typing = false; picked = null; if (only != null) scope.launch { delay(260); if (!open) only = null } }; resize(it) } }
+        scope.launch { snapshotFlow { listOf(typing, locked, k.lockTouch, k.lockDown, k.dx, k.dy, k.tall, k.wide, k.circles, k.blur, k.alpha, k.openWide, k.notes, k.moments.isNotBlank(), sideways, wideWin) }.drop(1).collect { view?.let { runCatching { wm.updateViewLayout(it, params(open)) } } } }
         scope.launch { snapshotFlow { k.moments.isNotBlank() && capsule.on }.collect { moments.listen(it) } }
         // A notification leaves by itself, unless you are reading it.
         scope.launch { snapshotFlow { ringing }.collect { if (it) open = false } }
@@ -142,6 +151,18 @@ class CapsuleService : AccessibilityService() {
         getSystemService(android.media.AudioManager::class.java).let { a -> a.registerAudioRecordingCallback(mics, null); capsule.mic = a.activeRecordingConfigurations.isNotEmpty() }
         scope.launch { snapshotFlow { listOf(disp.shorts && locked && lit, disp.shortLeft, disp.shortRight) }.collect { shorts.show(it[0] as Boolean) } }
         scope.launch { snapshotFlow { Triple(disp.tidy && shown && (!disp.tidyOpen || open), Link.helper, 0) }.collect { (on, h) -> runCatching { h?.tidyStatusBar(on) } } }
+        // The window makes room before the second pill comes out, and shrinks after it is gone.
+        scope.launch { snapshotFlow { view().second != null }.collectLatest { if (!it) delay(rest); wideWin = it } }
+        scope.launch { snapshotFlow { (shown && lit && view().let { it.second != null && it.roomy }) to Link.helper }.collectLatest { (on, h) -> if (!on) delay(if (lit) 260 else 0); runCatching { h?.hideIcons(on) } } }
+        // Android's own chip goes away for the apps we show, and comes back when this is turned off.
+        scope.launch { snapshotFlow { Triple(k.oneChip && capsule.on, capsule.chips, Link.helper) }.collect { (on, now, h) -> if (h != null) chips(h, on, now) } }
+        // If the helper dies, for example because Android needed the memory, bring it back. Not when you stopped it yourself, and only a few tries.
+        scope.launch { snapshotFlow { Link.helper == null }.collectLatest { gone -> if (gone) for (wait in listOf(8_000L, 60_000L, 600_000L)) { delay(wait)
+            if (Link.stopped || !(needsHelper(this@CapsuleService) || k.split != "never" && k.clear) || !Wireless.paired(this@CapsuleService)) continue
+            val bad = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Wireless.startHelper(applicationContext, 4000) }; Link.log(if (bad == null) "helper is back" else "helper not back yet: $bad") } } }
+        // Something live that is nearly there opens its card by itself, once.
+        scope.launch { val was = mutableMapOf<String, Float>(); snapshotFlow { capsule.loads.filter { it.live } }.collect { l -> was.keys.retainAll(l.map { it.id }.toSet())
+            l.forEach { i -> val p = i.progress ?: return@forEach; val before = was.put(i.id, p); if (before != null && before < .9f && p >= .9f && p < 1f && k.nudge && k.live && getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_ALL && !open && !locked && lit && !sideways && shown) { val t = ++touched; only = i.id; open = true; scope.launch { delay(4_000); if (only == i.id && touched == t) open = false } } } } }
         // The bars follow the real sound, but only while someone can see them.
         scope.launch { snapshotFlow { capsule.song?.takeIf { it.playing && !capsule.example && (shown && lit && !open && capsule.music || extra.music) }?.id?.substringBefore('|') to Link.helper }.collect { (app, h) -> Sound.listen(h, app) } }
         // Android only says which app is in front while a module needs to know.
@@ -201,19 +222,21 @@ class CapsuleService : AccessibilityService() {
     }
     private fun params(big: Boolean): LP {
         val s = spot(); val screen = wm.maximumWindowMetrics.bounds.width()
-        val w = if (big) minOf(screen, px(440f)) else minOf(screen, px(widest(k) + 2 * AIR + 2 * kotlin.math.abs(k.dx)) + 2 * k.circles * (s.height + px(6f)))
-        val h = if (big) s.top + px(560f) else s.top + s.height + px(AIR)
+        val w = if (big) minOf(screen, px(440f)) else if (wideWin) screen else minOf(screen, px(widest(k) + 2 * AIR + 2 * kotlin.math.abs(k.dx)) + 2 * k.circles * (s.height + px(6f)))
+        val h = if (big) (if (k.cards == "apart" && only == null && view().items.size > 1) maxOf(s.top + px(560f), wm.maximumWindowMetrics.bounds.height() - px(24f)) else s.top + px(560f)) else s.top + s.height + px(AIR)
         return LP(w, h, LP.TYPE_ACCESSIBILITY_OVERLAY, (if (typing && big) 0 else LP.FLAG_NOT_FOCUSABLE) or (if (big && k.blur > 0) LP.FLAG_BLUR_BEHIND else 0) or (if (locked && !k.lockTouch) LP.FLAG_NOT_TOUCHABLE else 0) or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_WATCH_OUTSIDE_TOUCH or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0; windowAnimations = 0; setCanPlayMoveAnimation(false); title = "Pixelation capsule"; if (big && k.blur > 0) blurBehindRadius = px(k.blur / 3f); softInputMode = LP.SOFT_INPUT_ADJUST_NOTHING
         }
     }
 
+    private var soft: SoftBlur? = null
     private var ending: Job? = null; private var shrinking: Job? = null
     private fun show() {
         ending?.cancel(); hidden = null
         if (view != null) { shown = true; return }
         val o = Owner(); val d = resources.displayMetrics.density
+        val soft = runCatching { SoftBlur(this).also { it.open() } }.onFailure { Link.log("no soft blur, using the tint: $it") }.getOrNull(); this.soft?.close(); this.soft = soft
         val v = ComposeView(this).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
             setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_OUTSIDE) open = false; false }
@@ -223,7 +246,7 @@ class CapsuleService : AccessibilityService() {
                 val now = view(); if (wanted()) last = now; val show = if (wanted()) now else last
                 val at = remember(dy, k.tall, sideways) { spot() }; val cam = remember(sideways) { eye() }
                 CapTheme(k, show.song) {
-                    Island(show, k, shown, open, (at.top / d).dp, (at.height / d).dp, Hands(::act, { open = false }, { if (open) open = false else if (capsule.note != null) capsule.note = null else hidden = view().id }, { touched++ }, { picked = it.id; open = true; touched++ }, { typing = it }), cam)
+                    Island(show, k, shown, open, (at.top / d).dp, (at.height / d).dp, Hands(::act, { open = false }, { if (open) open = false else if (capsule.note != null) capsule.note = null else hidden = view().id }, { touched++ }, { picked = it.id; open = true; touched++ }, { typing = it }, { only = it.id; open = true; touched++ }), cam, true, soft)
                 }
             }
         }
@@ -238,7 +261,7 @@ class CapsuleService : AccessibilityService() {
         open = false; shown = false
         ending?.cancel(); ending = scope.launch { delay(rest); drop() }
     }
-    private fun drop() { view?.let { runCatching { wm.removeViewImmediate(it) } }; owner?.registry?.currentState = Lifecycle.State.DESTROYED; view = null; owner = null }
+    private fun drop() { soft?.close(); soft = null; view?.let { runCatching { wm.removeViewImmediate(it) } }; owner?.registry?.currentState = Lifecycle.State.DESTROYED; view = null; owner = null }
     /** The window grows before the card opens and shrinks after it has closed, so it never blocks more of the screen than it needs. */
     private fun resize(big: Boolean) {
         shrinking?.cancel()
@@ -263,10 +286,13 @@ class CapsuleService : AccessibilityService() {
     override fun onInterrupt() {}
     override fun onUnbind(i: Intent?): Boolean { stop(); return super.onUnbind(i) }
     override fun onDestroy() { runCatching { getSystemService(android.media.AudioManager::class.java).removeOnModeChangedListener(modes) }; stop(); super.onDestroy() }
+    private fun chips(h: IHelper, on: Boolean, now: Set<String>) { val off = k.chipsOff.split(',').filter { it.isNotEmpty() }.toSet()
+        runCatching { k.chipsOff = (if (on) off + (now - off).filter { h.liveUpdates(it, false) } else off.filterNot { h.liveUpdates(it, true) }).joinToString(",") }.onFailure { Link.log("chips: $it") } }
     private fun stop() {
+        Link.helper?.let { chips(it, false, emptySet()) }
         capsule.live = false; capsule.power = null
         receiver?.let { runCatching { unregisterReceiver(it) } }; receiver = null
-        ears.stop(); gate.uncover(); x.act = null; shorts.show(false); capsule.cam = false; capsule.mic = false; runCatching { getSystemService(android.media.AudioManager::class.java).unregisterAudioRecordingCallback(mics) }; runCatching { Link.helper?.tidyStatusBar(false) }
+        ears.stop(); gate.uncover(); x.act = null; shorts.show(false); capsule.cam = false; capsule.mic = false; runCatching { getSystemService(android.media.AudioManager::class.java).unregisterAudioRecordingCallback(mics) }; runCatching { Link.helper?.tidyStatusBar(false); Link.helper?.hideIcons(false) }
         moments.listen(false); capsule.moment = null; capsule.net = null; capsule.level = null
         extra.stop(); extra2.stop(); awake.set(false); pocket.listen(false); doer.stop(); buttons.clear(); strips.draw(false); glow.stop()
         writes?.dispose(); writes = null

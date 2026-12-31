@@ -38,11 +38,13 @@ import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.toPath
 
-@Composable fun HomeScreen(open: (String) -> Unit) { val across = if (LocalDensity.current.fontScale > 1.4f) 1 else 2; Page("Pixelation", null, action = {
+@Composable fun HomeScreen(open: (String) -> Unit) { val across = if (LocalDensity.current.fontScale > 1.4f) 1 else 2; val cap = Capsule.get(LocalContext.current)
+    var missing by remember { mutableStateOf(cap.missing()) }; androidx.lifecycle.compose.LifecycleResumeEffect(cap.live, cap.hears, cap.on) { missing = cap.missing(); onPauseOrDispose { } }; Page("Pixelation", null, action = {
     FilledTonalIconButton({ open("settings/gear") }, IconButtonDefaults.shapes(), Modifier.size(56.dp, 48.dp).growsFrom("settings/gear")) { Icon(Icons.gear, "Settings") }
 }) {
     // Only while it needs you. Once it runs, it lives in Settings.
     if (Link.helper == null) item("helper") { HelperCard(Modifier.animateItem().rise(0).growsFrom("setup/card")) { open("setup/card") } }
+    missing?.let { what -> item("missing") { MissingCard(what, if (cap.on) "Capsule" else "Edge lighting", Modifier.animateItem().padding(top = if (Link.helper == null) 8.dp else 0.dp).rise(0).growsFrom(if (cap.on) "capsetup/card" else "capsetup/glow")) { open(if (cap.on) "capsetup/card" else "capsetup/glow") } } }
     // Two cards to a row, or one with very large text. The tight corners of four neighbors meet in the middle, like a clover.
     itemsIndexed(Sections.chunked(across), { _, r -> r[0].id }) { row, pair ->
         Row(Modifier.animateItem().padding(top = if (row == 0) 16.dp else 8.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {

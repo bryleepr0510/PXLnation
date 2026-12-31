@@ -38,9 +38,9 @@ class TimerItem(val t: Timing, private val most: Long) : Item("timer|${t.id}", "
 class PowerItem(val p: Power) : Item("power", "power", Icons.bolt, "Charging", 188) { override val short get() = "${p.percent}%"; override fun part() = p.percent / 100f }
 class DotsItem(val cam: Boolean, val mic: Boolean) : Item("dots|$cam$mic", "dots", if (cam) Icons.camera else Icons.mic, if (cam && mic) "Camera and microphone in use" else if (cam) "Camera in use" else "Microphone in use", 164) { override val short get() = if (cam) "Camera" else "Mic" }
 /** A notification: a message, a download or a call. */
-class NoteItem(val key: String, kind: String, val pkg: String, title: String, val text: String, override val color: Int, override val picture: ImageBitmap?, val actions: List<Pair<String, PendingIntent>>, val reply: Pair<PendingIntent, RemoteInput>?, val open: PendingIntent?, val progress: Float?, val since: Long?, private val level: Int = 0, private val app: String = "", private val face: ImageBitmap? = null) :
-    Item("$kind|$key", kind, when (kind) { "call" -> Icons.call; "progress" -> Icons.down; else -> Icons.bell }, title, when (kind) { "call" -> 208; "progress" -> 176; else -> 280 }) {
-    override val short get() = when (kind) { "progress" -> progress?.let { "${(it * 100).toInt()}%" } ?: "..."; "call" -> since?.let { val s = ((System.currentTimeMillis() - it) / 1000).coerceAtLeast(0); "%d:%02d".format(s / 60, s % 60) } ?: "Call"; else -> name }
+class NoteItem(val key: String, kind: String, val pkg: String, title: String, val text: String, override val color: Int, override val picture: ImageBitmap?, val actions: List<Pair<String, PendingIntent>>, val reply: Pair<PendingIntent, RemoteInput>?, val open: PendingIntent?, val progress: Float?, val since: Long?, private val level: Int = 0, private val app: String = "", private val face: ImageBitmap? = null, /** Marked by its app as happening right now. */ val live: Boolean = false, private val brief: String? = null) :
+    Item("$kind|$key", kind, when (kind) { "call" -> Icons.call; "progress" -> if (live) Icons.next else Icons.down; else -> Icons.bell }, title, when (kind) { "call" -> 208; "progress" -> 176; else -> 280 }) {
+    override val short get() = when (kind) { "progress" -> brief ?: progress?.let { "${(it * 100).toInt()}%" } ?: if (live) name else "..."; "call" -> since?.let { val s = ((System.currentTimeMillis() - it) / 1000).coerceAtLeast(0); "%d:%02d".format(s / 60, s % 60) } ?: "Call"; else -> name }
     override fun part() = progress
     /** Only the app's icon and name. */
     private val closed by lazy { NoteItem(key, kind, pkg, app, "New notification", color, face, emptyList(), null, open, null, null) }
@@ -128,14 +128,15 @@ class Moments(private val s: AccessibilityService, private val scope: CoroutineS
 }
 
 /** Reads a notification into something the capsule can show. */
-fun noteItem(c: Context, n: android.service.notification.StatusBarNotification, kind: String, tint: Int? = null, level: Int = 0): NoteItem? = runCatching {
+fun noteItem(c: Context, n: android.service.notification.StatusBarNotification, kind: String, tint: Int? = null, level: Int = 0, live: Boolean = false): NoteItem? = runCatching {
     val o = n.notification; val x = o.extras; fun t(k: String) = x.getCharSequence(k)?.toString()?.trim().orEmpty()
     val app = c.packageManager.run { runCatching { getApplicationLabel(getApplicationInfo(n.packageName, 0)).toString() }.getOrDefault("") }
     val top = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0); val at = x.getInt(Notification.EXTRA_PROGRESS, 0)
     val pic = (o.getLargeIcon() ?: o.smallIcon)?.loadDrawable(c)?.let { d -> if (o.getLargeIcon() == null) d.setTint(if (o.color == 0) -1 else o.color or 0xFF000000.toInt()); val b = android.graphics.Bitmap.createBitmap(120, 120, android.graphics.Bitmap.Config.ARGB_8888); d.setBounds(0, 0, 120, 120); d.draw(android.graphics.Canvas(b)); b }
+    val face = if (level > 0 || live) runCatching { c.packageManager.getApplicationIcon(n.packageName).toBitmap(120, 120).asImageBitmap() }.getOrNull() else null
     val all = o.actions.orEmpty().filter { it.actionIntent != null && !it.title.isNullOrBlank() }
-    NoteItem(n.key, kind, n.packageName, t(Notification.EXTRA_TITLE).let { n -> n.split(": ").let { if (it.size == 2 && it[0] == it[1]) it[0] else n } }.ifEmpty { app }, t(Notification.EXTRA_TEXT).ifEmpty { t(Notification.EXTRA_SUB_TEXT) }, tint ?: if (o.color == 0) 0 else o.color or 0xFF000000.toInt(), pic?.let { it.asImageBitmap() },
+    NoteItem(n.key, kind, n.packageName, t(Notification.EXTRA_TITLE).let { n -> n.split(": ").let { if (it.size == 2 && it[0] == it[1]) it[0] else n } }.ifEmpty { app }, t(Notification.EXTRA_TEXT).ifEmpty { t(Notification.EXTRA_SUB_TEXT) }, tint ?: if (o.color == 0) 0 else o.color or 0xFF000000.toInt(), if (live && o.getLargeIcon() == null && face != null) face else pic?.asImageBitmap(),
         all.filter { it.remoteInputs == null }.map { it.title.toString() to it.actionIntent }, all.firstNotNullOfOrNull { a -> a.remoteInputs?.firstOrNull { it.allowFreeFormInput }?.let { a.actionIntent to it } }, o.contentIntent,
         if (top > 0 && !x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) (at.toFloat() / top).coerceIn(0f, 1f) else null, if (kind == "call" && x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) o.`when` else null,
-        level, app, if (level > 0) runCatching { c.packageManager.getApplicationIcon(n.packageName).toBitmap(120, 120).asImageBitmap() }.getOrNull() else null)
+        level, app, face, live, o.shortCriticalText?.toString()?.trim()?.takeIf { it.isNotEmpty() })
 }.onFailure { Link.log("cannot read a notification: ${it.javaClass.simpleName}") }.getOrNull()

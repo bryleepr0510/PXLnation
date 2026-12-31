@@ -50,6 +50,16 @@ import androidx.graphics.shapes.toPath
 import kotlinx.coroutines.delay
 import kotlin.concurrent.thread
 
+/** Something is switched on but can't work until Android allows it. */
+@Composable fun MissingCard(what: String, who: String, modifier: Modifier = Modifier, open: () -> Unit) { val c = MaterialTheme.colorScheme
+    SpringCard(List(4) { 36.dp }, c.tertiaryContainer, modifier.fillMaxWidth(), c.onTertiaryContainer, open) { pressed ->
+        Row(Modifier.heightIn(min = 72.dp).padding(16.dp, 14.dp, 20.dp, 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            Blob(MaterialShapes.Cookie6Sided, 44.dp, c.tertiary, c.onTertiary, pressed) { LineIcon(Icons.shield, 22.dp) }
+            Column(Modifier.weight(1f)) { Text("$who isn't finished", style = MaterialTheme.typography.titleMedium); Text("$what is still off. Tap to allow it", style = MaterialTheme.typography.bodyMedium) }
+            LineIcon(Icons.next, 20.dp)
+        } }
+}
+
 /** Shows whether the helper is running, and opens setup. */
 @Composable fun HelperCard(modifier: Modifier = Modifier, open: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -219,7 +229,7 @@ private class Now(val title: String, val text: String, val button: String, val a
             Column(Modifier.rise(2), Arrangement.spacedBy(3.dp)) {
                 Step(0, 3, null, true, "The helper is running", "Only Pixelation can use it, and only for a short, fixed list of actions.")
                 Step(1, 3, null, true, "After a restart", "Leave Wireless debugging on and it can come back by itself on your home Wi-Fi. Turn it off and you'll switch it on once after each restart.")
-                SegmentRow(2, 3, "Stop the helper", "HiLight pauses until you start it again", onClick = { thread { runCatching { Link.helper?.stop() } } }) { Blob(MaterialShapes.Cookie7Sided, 44.dp, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, it) { LineIcon(Icons.moon, 22.dp) } }
+                SegmentRow(2, 3, "Stop the helper", "HiLight pauses until you start it again", onClick = { Link.stopped = true; thread { runCatching { Link.helper?.stop() } } }) { Blob(MaterialShapes.Cookie7Sided, 44.dp, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, it) { LineIcon(Icons.moon, 22.dp) } }
             }
         } else {
             item {

@@ -60,10 +60,13 @@ half4 main(float2 p) {
     if (k.halo == 0) return this
     val shader = remember { RuntimeShader(HALO) }; val beat = remember { mutableFloatStateOf(0f) }
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }; val follow = music && k.haloBeats && moves
-    LaunchedEffect(follow) { if (!follow) { beat.floatValue = 0f; return@LaunchedEffect }; while (true) withFrameNanos { val to = max(Sound.level(0), Sound.level(1) * .7f); beat.floatValue += (to - beat.floatValue) * if (to > beat.floatValue) .4f else .1f } }
-    val time = remember { mutableFloatStateOf(0f) }; val saver = LocalContext.current.getSystemService(android.os.PowerManager::class.java)
-    // Specks drift slowly, so 30 pictures a second look smooth and cost a quarter of the full speed. They rest in Battery Saver.
-    if (k.glitter > 0 && moves) LaunchedEffect(Unit) { var last = 0L; while (true) { withFrameNanos { if (last != 0L) time.floatValue = (time.floatValue + ((it - last) / 1e9f).coerceAtMost(.1f)) % 600f; last = it }; delay(if (saver.isPowerSaveMode) 3000 else 26) } }
+    val time = remember { mutableFloatStateOf(0f) }; val saver = LocalContext.current.getSystemService(android.os.PowerManager::class.java); val glitter = k.glitter > 0 && moves
+    // Specks drift slowly, so 30 pictures a second look smooth. With the bass it is 60, and both move in the same frame. They rest in Battery Saver.
+    LaunchedEffect(follow, glitter) { if (!follow) beat.floatValue = 0f; if (!follow && !glitter) return@LaunchedEffect; var last = 0L
+        fun step(it: Long) { if (glitter && last != 0L) time.floatValue = (time.floatValue + ((it - last) / 1e9f).coerceAtMost(.1f)) % 600f; last = it
+            if (follow) { val to = max(Sound.level(0), Sound.level(1) * .7f); beat.floatValue += (to - beat.floatValue) * if (to > beat.floatValue) .64f else .19f } }
+        while (saver.isPowerSaveMode) { withFrameNanos(::step); delay(if (follow) 60 else 3000) }
+        paced(if (follow) 60 else 30, ::step) }
     val dp = LocalDensity.current.density
     return drawBehind {
         val b = if (follow) beat.floatValue else 0f; val r = cam.width() / 2 * k.haloFit / 100f; val at = Offset(cam.centerX() - left(), cam.centerY() - top())

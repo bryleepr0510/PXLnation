@@ -28,12 +28,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private fun examples() = listOf("Music" to Example, "Timer" to Show(listOf(TimerItem(Timing("ex", "Timer", android.os.SystemClock.elapsedRealtime() + 299_000, 0, false, emptyList(), null), 300_000), Example.items[0])),
+private fun clock() = TimerItem(Timing("ex", "Timer", android.os.SystemClock.elapsedRealtime() + 299_000, 0, false, emptyList(), null), 300_000)
+private fun examples() = listOf("Music" to Example, "Two at once" to Show(listOf(Example.items[0], clock())), "Timer" to Show(listOf(clock())),
     "Message" to Show(listOf(NoteItem("ex", "note", "", "Sam", "Are we still on for lunch?", 0, null, emptyList(), null, null, null, null))), "Charging" to Show(listOf(PowerItem(Power(72, 38)))))
 
 /** The same capsule as the real one, on a small stage. It uses every option as you change it. */
-@Composable private fun Stage(k: CapLook) {
-    val all = remember { examples() }; var which by rememberSaveable { mutableIntStateOf(0) }; var peek by remember { mutableStateOf(false) }; val buzz = LocalHapticFeedback.current; val show = all[which].second
+@Composable private fun Stage(k: CapLook, start: Int = 0) {
+    val all = remember { examples() }; var which by rememberSaveable { mutableIntStateOf(start) }; var peek by remember { mutableStateOf(false) }; val buzz = LocalHapticFeedback.current; val show = arrange(all[which].second.items, k)
     // Changing how the open card looks opens it, so you can see the change.
     LaunchedEffect(Unit) { snapshotFlow { listOf(k.openWide, k.openRound, k.effect, k.opens) }.collect { if (it != first.value) { if (first.value != null) peek = true; first.value = it } } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -41,8 +42,8 @@ private fun examples() = listOf("Music" to Example, "Timer" to Show(listOf(Timer
         val keep = Modifier.pointerInput(Unit) { awaitEachGesture { val from = awaitFirstDown(false).position; var slides = false; while (true) { val e = awaitPointerEvent(); if (e.changes.none { it.pressed }) break
             // A wobble during a tap is not a slide yet. This decides just before the page would.
             if (!slides) slides = (e.changes.first().position - from).getDistance() > viewConfiguration.touchSlop * .7f; if (slides) e.changes.forEach { if (it.positionChanged()) it.consume() } } } }
-        Surface(Modifier.rise(0).then(keep).fillMaxWidth().height(248.dp).semantics { contentDescription = "Preview of the capsule" }, RoundedCornerShape(48.dp), Color(0xFF17483F)) { Box {
-            CapTheme(k, show.song) { Island(show, k, true, peek, (22 + k.dy).coerceAtLeast(4).dp, 38.dp * (k.tall / 100f), Hands({ peek = !peek; buzz.performHapticFeedback(HapticFeedbackType.Confirm) }, { peek = false }, { peek = true }, {})) }
+        Surface(Modifier.rise(0).then(keep).fillMaxWidth().height(if (which == 1) 340.dp else 248.dp).semantics { contentDescription = "Preview of the capsule" }, RoundedCornerShape(48.dp), Color(0xFF17483F)) { Box {
+            CapTheme(k, show.song) { Island(show, k, true, peek, (22 + k.dy).coerceAtLeast(4).dp, 38.dp * (k.tall / 100f), Hands({ peek = !peek; buzz.performHapticFeedback(HapticFeedbackType.Confirm) }, { peek = false }, { peek = true }, {}, { peek = true })) }
             Box(Modifier.align(Alignment.TopCenter).padding(top = 34.dp).size(14.dp).background(Color(0xFF26302E), CircleShape))
             Text(if (peek) "Tap to close" else "Tap the capsule", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp).clearAndSetSemantics {}, Color(0xFFB9F6E3), style = MaterialTheme.typography.labelMedium)
         } }
@@ -53,19 +54,24 @@ private val first = mutableStateOf<List<Any>?>(null)
 
 @Composable fun CapsuleScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val x = LocalContext.current; val cap = Capsule.get(x); val k = CapLook.get(x); val cards = CapCards.get(x); val scope = rememberCoroutineScope()
+    // Looked up again each time you come back from Android's settings.
+    var deaf by remember { mutableStateOf(!cap.hears && !cap.hearAllowed()) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(cap.hears) { deaf = !cap.hears && !cap.hearAllowed(); onPauseOrDispose { } }
     Page("Capsule", back, Modifier.growsFrom(route)) {
         item { Stage(k) }
-        item { SwitchCard(cap.showing, if (cap.showing) "On" else "Off", if (!cap.live) "Needs a quick setup first" else if (!cap.on) "" else "It appears when something is happening", Modifier.rise(1).padding(top = 12.dp)) { if (!cap.live) { cap.on = true; open("capsetup/card") } else cap.on = it } }
+        item { SwitchCard(cap.showing, if (cap.showing) "On" else "Off", if (!cap.live) "Needs a quick setup first" else if (!cap.on) "" else if (deaf) "One step left. It can't show music or messages yet" else "It appears when something is happening", Modifier.rise(1).padding(top = 12.dp)) { if (!cap.live) { cap.on = true; open("capsetup/card") } else cap.on = it } }
+        if (cap.showing && deaf) item { Button({ open("capsetup/card") }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Allow notification access", style = MaterialTheme.typography.titleMedium) } }
         if (cap.showing) item { Button({ scope.launch { cap.example = false; delay(60); cap.example = true; delay(7000); cap.example = false } }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Show an example at the camera", style = MaterialTheme.typography.titleMedium) } }
         item { Heading("Make it yours", Modifier.rise(3)) }
         item { Column(Modifier.rise(4), Arrangement.spacedBy(3.dp)) {
-            Pick(0, 7, "Size and place", "Width, height, position, corners", Icons.pill) { open("cap/size") }
-            Pick(1, 7, "Colors and effects", "Background, accent, outline, moving effects", Icons.drop) { open("cap/look") }
-            Pick(2, 7, "Sides and music bars", "What sits left and right of the camera", Icons.note) { open("cap/sides") }
-            Pick(3, 7, "Motion", "Speed, bounce and how it opens", Icons.next) { open("cap/motion") }
-            Pick(4, 7, "Touch", "Tap, double tap, hold and swipes", Icons.swipe) { open("cap/touch") }
-            Pick(5, 7, "Behavior", "Closing, order and apps", Icons.gear) { open("cap/ways") }
-            Pick(6, 7, "On the lock screen", if (!k.lock) "Off" else when (k.lockSay) { "app" -> "On. Notifications show only the app"; "android" -> "On. Notifications follow Android"; else -> "On, without notifications" }, Icons.lock) { open("cap/lock") } } }
+            Pick(0, 8, "Size and place", "Width, height, position, corners", Icons.pill) { open("cap/size") }
+            Pick(1, 8, "Colors and effects", "Background, accent, outline, moving effects", Icons.drop) { open("cap/look") }
+            Pick(2, 8, "Sides and music bars", "What sits left and right of the camera", Icons.note) { open("cap/sides") }
+            Pick(3, 8, "Motion", "Speed, bounce and how it opens", Icons.next) { open("cap/motion") }
+            Pick(4, 8, "Touch", "Tap, double tap, hold and swipes", Icons.swipe) { open("cap/touch") }
+            Pick(5, 8, "Behavior", "Closing, order and apps", Icons.gear) { open("cap/ways") }
+            Pick(6, 8, "Several at once", "Second pill, live cards and soft blur", Icons.grid) { open("cap/many") }
+            Pick(7, 8, "On the lock screen", if (!k.lock) "Off" else when (k.lockSay) { "app" -> "On. Notifications show only the app"; "android" -> "On. Notifications follow Android"; else -> "On, without notifications" }, Icons.lock) { open("cap/lock") } } }
         item { Heading("What it shows") }
         item { val on = listOf(cap.music, cap.timers, cap.charging, k.notes, k.calls, k.progress, k.torch, k.volume, k.net).count { it }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Pick(0, 3, "Things to show", "$on of 9 on", Icons.grid) { open("cap/shows") }
@@ -82,10 +88,24 @@ private val first = mutableStateOf<List<Any>?>(null)
 
 @Composable fun CapPage(route: String, open: (String) -> Unit, back: () -> Unit) {
     val x = LocalContext.current; val k = CapLook.get(x); val cap = Capsule.get(x); val e = Extras.get(x); val which = route.substringAfter('/')
-    val title = when (which) { "size" -> "Size and place"; "look" -> "Colors and effects"; "sides" -> "Sides and bars"; "motion" -> "Motion"; "touch" -> "Touch"; "ways" -> "Behavior"; "lock" -> "On the lock screen"; "shows" -> "Things to show"; "moments" -> "Short pop-ups"; else -> "Your cards" }
+    val title = when (which) { "size" -> "Size and place"; "look" -> "Colors and effects"; "sides" -> "Sides and bars"; "motion" -> "Motion"; "touch" -> "Touch"; "ways" -> "Behavior"; "many" -> "Several at once"; "lock" -> "On the lock screen"; "shows" -> "Things to show"; "moments" -> "Short pop-ups"; else -> "Your cards" }
     Page(title, back, Modifier.growsFrom(route)) {
         if (which in listOf("size", "look", "sides", "motion")) item { Stage(k) }
+        if (which == "many") item { Stage(k, 1) }
         when (which) {
+            "many" -> {
+                item { Column { Heading("When a second pill splits off"); Choices(listOf("matter" to "Important", "always" to "Always", "never" to "Never"), k.split) { k.split = it }
+                    Note(when (k.split) { "matter" -> "For a call, a timer, or something live such as a delivery or directions. A download waits in the cards."; "always" -> "For anything that happens next to something else."; else -> "Everything stays in one capsule." }) } }
+                if (k.split != "never") item { Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Make room for it", if (Link.helper == null) "Needs the helper. Until then it's a small circle" else "Signal, Wi-Fi and battery step aside, and always come back", Icons.pill, k.clear) { k.clear = it } } }
+                item { Column { Heading("When you open it"); Choices(listOf("apart" to "A card for each", "one" to "One card"), k.cards) { k.cards = it } } }
+                item { Heading("Live updates") }
+                item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Show live updates", "Deliveries, rides and directions, from apps that share them", Icons.next, k.live) { k.live = it }; Toggle(1, 2, "Open when nearly done", "Its card opens by itself once, for 4 seconds", Icons.up, k.nudge) { k.nudge = it } } }
+                item { Column(Modifier.padding(top = 3.dp)) { Toggle(0, 1, "Hide Android's own chip", if (Link.helper == null) "Needs the helper" else "Turns off Live Updates for Clock and other apps your capsule shows. Android then treats them as normal notifications", Icons.pill, k.oneChip) { k.oneChip = it } } }
+                item { Column { Heading("Soft blur around them"); Choices(listOf("many" to "Several", "always" to "Always", "off" to "Off"), k.haze) { k.haze = it } } }
+                if (k.haze != "off") { item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("How far it reaches", k.hazeReach, 6..20, "${k.hazeReach}") { k.hazeReach = it }; Amount("Blur strength", k.hazeLevel, 50..200, "${k.hazeLevel}%") { k.hazeLevel = it }; Amount("Tint", k.hazeTint, 0..40, if (k.hazeTint == 0) "None" else "${k.hazeTint}%") { k.hazeTint = it } } } }
+                    item { Note("The preview shows the tint only. The blur shows around the real capsule, and rests in Battery Saver and on the lock screen.") } }
+                looks(k.many)
+            }
             "size" -> {
                 item { Heading("Closed") }
                 item { Stack { Amount("Width", k.wide, 70..160, "${k.wide}%") { k.wide = it }; Amount("Height", k.tall, 80..140, "${k.tall}%") { k.tall = it }; Amount("Corners", k.round, 0..100, "${k.round}%") { k.round = it }

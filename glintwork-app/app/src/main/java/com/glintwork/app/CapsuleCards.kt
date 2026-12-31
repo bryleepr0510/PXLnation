@@ -80,14 +80,16 @@ class CapCards private constructor(private val app: Context) {
     }
     AnimatedContent(card, transitionSpec = { (fadeIn(m.defaultEffectsSpec()) + scaleIn(m.fastSpatialSpec(), .92f)) togetherWith fadeOut(m.fastEffectsSpec()) using SizeTransform(false) { _, _ -> m.fastSpatialSpec() } }, label = "card") { d ->
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (d != null) CardBody(d, hands) else live.forEach { i -> key(i.id) { when (i) {
-                is SongItem -> SongRow(i.s, hands.touch); is TimerItem -> TimerRow(i.t, hands.touch); is PowerItem -> PowerRow(i.p); is NoteItem -> NoteRow(i, k, hands)
-                is TorchItem -> Level(i.icon, "Flashlight", i.level.toFloat() / i.top, hands) { v -> torch(x, v) }
-                is VolumeItem -> Level(i.icon, "Volume", i.level.toFloat() / i.top, hands) { v -> volume(x, v) }
-                is NetItem -> Line(i, "Down ${NetItem.speed(i.down)}  Up ${NetItem.speed(i.up)}"); is DotsItem -> Line(i, "An app is using it now"); is MomentItem -> Line(i, ""); is CardItem -> {} } } }
+            if (d != null) CardBody(d, hands) else live.forEach { i -> key(i.id) { Live(i, k, hands) } }
         }
     }
 }
+/** What one thing shows in its card. */
+@Composable fun Live(i: Item, k: CapLook, hands: Hands) { val x = LocalContext.current; when (i) {
+                is SongItem -> SongRow(i.s, hands.touch); is TimerItem -> TimerRow(i.t, hands.touch); is PowerItem -> PowerRow(i.p); is NoteItem -> NoteRow(i, k, hands)
+                is TorchItem -> Level(i.icon, "Flashlight", i.level.toFloat() / i.top, hands) { v -> torch(x, v) }
+                is VolumeItem -> Level(i.icon, "Volume", i.level.toFloat() / i.top, hands) { v -> volume(x, v) }
+                is NetItem -> Line(i, "Down ${NetItem.speed(i.down)}  Up ${NetItem.speed(i.up)}"); is DotsItem -> Line(i, "An app is using it now"); is MomentItem -> Line(i, ""); is CardItem -> {} } }
 @Composable private fun Line(i: Item, sub: String) { val c = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Blob(MaterialShapes.Cookie7Sided, 56.dp, c.primary, c.onPrimary) { LineIcon(i.icon, 28.dp) }
         Column { Text(i.name, color = c.onSurface, style = MaterialTheme.typography.titleMedium); if (sub.isNotEmpty()) Text(sub, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) } } }

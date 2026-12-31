@@ -25,13 +25,15 @@ object Link {
     /** Number of HiLight lights on this phone, or -1 until the helper has told us. */
     var lights by mutableIntStateOf(-1)
         private set
+    /** You stopped the helper yourself, so it stays away until you start it. */
+    @Volatile var stopped = false
     fun log(s: String) { Log.i("Pixelation", s) }
 
     fun connect(c: Context, b: IBinder) {
         val h = IHelper.Stub.asInterface(b)
         b.linkToDeath({ if (helper?.asBinder() === b) { helper = null; log("helper stopped") } }, 0)
         lights = h.lightCount()
-        helper = h
+        helper = h; stopped = false
         log("helper connected, lights=$lights")
         HiLight.get(c).send(); AppVolumes.get(c).send()
         kotlin.concurrent.thread { if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != 0) log("settings allowed=${runCatching { h.allowSettings() }.getOrDefault(false)}") }
@@ -48,7 +50,7 @@ object Sound {
 }
 
 /** Modules that only work while the helper runs. Everything else stays as it is without it. */
-fun needsHelper(c: Context) = HiLight.get(c).let { (it.on || it.alerts) && it.has != HiLight.Has.No } || AppVolumes.get(c).needed || Displays.get(c).tidy || Displays.get(c).rateApps.isNotEmpty() || More.get(c).wave
+fun needsHelper(c: Context) = HiLight.get(c).let { (it.on || it.alerts) && it.has != HiLight.Has.No } || AppVolumes.get(c).needed || Displays.get(c).tidy || Displays.get(c).rateApps.isNotEmpty() || More.get(c).wave || CapLook.get(c).oneChip
 
 /** What the user chose for HiLight. Remembered after a restart. */
 class HiLight private constructor(private val c: Context) {

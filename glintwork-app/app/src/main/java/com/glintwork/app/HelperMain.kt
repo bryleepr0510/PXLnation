@@ -73,7 +73,7 @@ object HelperMain {
                 else -> {
                     missing = 0
                     val pid = runCatching { appPid() }.getOrElse { log("pid failed: ${root(it)}"); 0 }
-                    if (pid != seen) tidy(false)
+                    if (pid != seen) { tidy(false); icons(false) }
                     if (pid != 0 && pid != seen) runCatching { deliver(helper) }
                         .onSuccess { seen = pid; log("connected to app pid $pid") }.onFailure { log("deliver failed: ${root(it)}") }
                 }
@@ -101,8 +101,18 @@ object HelperMain {
     }
 
     private var tidied = false
-    private fun tidy(on: Boolean) = synchronized(lockTidy) { if (on != tidied) { tidied = on; run("cmd", "statusbar", "send-disable-flag", if (on) "notification-icons" else "none") }; Unit }
     private val lockTidy = Any()
+    /** Android ties the request to this token, which dies together with the helper. So the icons can never stay hidden. */
+    private val barToken = Binder(); private var bare = false
+    private fun tidy(on: Boolean) = synchronized(lockTidy) { if (on != tidied) hide(on, bare); Unit }
+    private fun icons(on: Boolean) = synchronized(lockTidy) { if (on != bare) hide(tidied, on); Unit }
+    private fun hide(notes: Boolean, system: Boolean) { val id = Binder.clearCallingIdentity()
+        try { val m = Class.forName("android.app.StatusBarManager"); fun flag(n: String) = runCatching { m.getField(n).getInt(null) }.getOrDefault(0)
+            val bar = service("statusbar", "com.android.internal.statusbar.IStatusBarService")
+            // The chip Android shows for some calls would say the same thing twice.
+            val what = (if (notes) flag("DISABLE_NOTIFICATION_ICONS") else 0) or if (system) flag("DISABLE_SYSTEM_INFO") or flag("DISABLE_ONGOING_CALL_CHIP") else 0
+            bar.javaClass.methods.first { it.name == "disableForUser" }.invoke(bar, what, barToken, "com.android.shell", 0); tidied = notes; bare = system; log("icons hidden: notifications=$notes system=$system")
+        } catch (t: Throwable) { log("icons failed: ${root(t)}") } finally { Binder.restoreCallingIdentity(id) } }
     /** Runs one of Android's own tools. Each word is passed on its own, so nothing in it can turn into a second command. */
     private fun run(vararg words: String): Boolean {
         val id = Binder.clearCallingIdentity()
@@ -144,6 +154,14 @@ object HelperMain {
         /** Android swaps a very short list for its own default, so those are refused here. */
         override fun setTiles(list: String): Boolean { if (list.length > 8000 || !list.matches(Regex("[A-Za-z0-9_.,()/$-]+")) || list.split(',').size < 4) { log("refused tiles"); return false }; return run("cmd", "statusbar", "set-tiles", list) }
         override fun tidyStatusBar(on: Boolean) = tidy(on)
+        override fun hideIcons(on: Boolean) = icons(on)
+        override fun liveUpdates(app: String, on: Boolean): Boolean {
+            if (!app.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) || app == "android") { log("refused live updates for $app"); return false }
+            val id = Binder.clearCallingIdentity()
+            return try { val uid = Class.forName("android.content.pm.IPackageManager").getMethod("getPackageUid", String::class.java, Long::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(pm, app, 0L, 0) as Int; if (uid < 0) return false
+                val n = service("notification", "android.app.INotificationManager"); n.javaClass.methods.first { it.name == "setCanBePromoted" }.invoke(n, app, uid, on, true); val now = n.javaClass.methods.first { it.name == "appCanBePromoted" }.invoke(n, app, uid) as Boolean; log("live updates $app=$now"); now == on
+            } catch (t: Throwable) { log("live updates failed: ${root(t)}"); false } finally { Binder.restoreCallingIdentity(id) }
+        }
         override fun pauseApp(app: String, paused: Boolean): Boolean {
             if (!app.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) || app == PKG || app == "android" || app.startsWith("com.android.") || app == "com.google.android.gms") { log("refused to pause $app"); return false }
             return run("pm", if (paused) "suspend" else "unsuspend", "--user", "0", app)

@@ -46,6 +46,9 @@ class CapLook private constructor(c: Context) {
     // Behavior
     val ways = Group(p, "ways")
     var closes by ways.keep("closes", 8); var paused by ways.keep("paused", 10); var landscape by ways.keep("landscape", false); var lock by ways.keep("lock", false); var circles by ways.keep("circles", 0)
+    // Several things at once: when a second pill splits off, how the cards open, and the soft halo around them.
+    val many = Group(p, "many"); var split by many.keep("split", "matter"); var cards by many.keep("cards", "apart"); var clear by many.keep("clear", true); var nudge by many.keep("nudge", true)
+    var haze by many.keep("haze", "many"); var hazeReach by many.keep("haze.reach", 13); var hazeLevel by many.keep("haze.level", 100); var hazeTint by many.keep("haze.tint", 14)
     // While the phone is locked: what a notification may say, what stays hidden, and whether touches count.
     val shut = Group(p, "lock"); var lockSay by shut.keep("say", "app"); var lockHide by shut.keep("hide", ""); var lockTouch by shut.keep("touch", true); var lockDown by shut.keep("down", 0)
     var order by ways.keep("order", Kinds.joinToString(",") { it.id }); val apps = AppRule(p, "cap", "Where the capsule shows")
@@ -54,10 +57,14 @@ class CapLook private constructor(c: Context) {
     var leftIs by sides.keep("left", "auto"); var rightIs by sides.keep("right", "auto"); var bars by sides.keep("bars", 4); var barStyle by sides.keep("style", "bars"); var barColor by sides.keep("color", 0); var react by sides.keep("react", 100)
     var cover by sides.keep("cover", "cookie"); var spin by sides.keep("spin", false)
     /** Every look and behavior above, saved under one name. */
-    val whole = Group(p, "whole").adopt(size, paint, motion, touch, ways, sides, shut)
+    val whole = Group(p, "whole").adopt(size, paint, motion, touch, ways, sides, shut, many)
     // What it shows. Everything new starts off.
     var notes by Kept(p, "notes", false); var notesFor by Kept(p, "notes.for", 5); var notesOpen by Kept(p, "notes.open", false); val notesApps = AppRule(p, "notes", "Apps that pop up")
     var progress by Kept(p, "progress", false); var calls by Kept(p, "calls", false); var torch by Kept(p, "torch", false); var volume by Kept(p, "volume", false)
+    /** What an app itself marks as live, such as a delivery, a ride or directions. */
+    var live by Kept(p, "live", true)
+    /** Android's own chip says the same as our pill. This turns it off for the apps we show, and [chipsOff] remembers which, to put them back. */
+    var oneChip by Kept(p, "onechip", false); var chipsOff by Kept(p, "chips.off", "")
     var net by Kept(p, "net", false); var netOver by Kept(p, "net.over", 5)
     /** Short pop-ups that are on, one name per line. */
     var moments by Kept(p, "moments", ""); var momentColors: Picks by Kept(p, "moments.colors", ""); var momentTexts by Kept(p, "moments.texts", ""); var momentsFor by Kept(p, "moments.for", 3)
