@@ -88,11 +88,11 @@ import kotlinx.coroutines.launch
             go(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).putExtra(":settings:fragment_args_key", me).putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", me) }))
         } else go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, Capsule.hearer(x).flattenToString()))
     }
-    val steps = listOf(if (music) "Let it draw around the camera" else if (n == 2) "Let it draw on the screen's edge" else "Let it work over other apps", if (music) "Let it see music and timers" else "Let it see notifications arrive").let { if (lone) it.drop(1) else it.take(n) }
+    val steps = listOf(if (music) "Let it draw around the camera" else if (n == 2) "Let it draw on the screen's edge" else "Let it work over other apps", if (music) "Let it see music, timers and calls" else "Let it see notifications arrive").let { if (lone) it.drop(1) else it.take(n) }
     val (title, text) = when (at) {
         0 -> steps[0] to "On the next page, tap PXLnation, turn on the top switch, then tap Allow. Android's warning is the same for every app that asks for this. PXLnation can't read your screen."
-        1 -> steps.last() to "On the next page, turn on the switch, then tap Allow. Android only shows " + (if (music) "music and timers" else "this") + " to apps with notification access. PXLnation saves and sends nothing."
-        else -> if (!music) (if (n == 2 && !hears) "One thing is missing" to "Without notification access, the edge can't light up for notifications." else "Ready to use" to "It's switched on. Go back to choose what it does.") else "Your capsule is ready" to if (hears) "Play a song, start a timer or plug in your charger. It then grows out of the camera." else "Plug in your charger and it grows out of the camera. Music and timers stay off until you allow notification access."
+        1 -> steps.last() to "On the next page, turn on the switch, then tap Allow. Android only shows " + (if (music) "music, timers and calls" else "this") + " to apps with notification access. PXLnation saves and sends nothing."
+        else -> if (!music) (if (n == 2 && !hears) "One thing is missing" to "Without notification access, the edge can't light up for notifications." else "Ready to use" to "It's switched on. Go back to choose what it does.") else "Your capsule is ready" to if (hears) "Play a song, start a timer or plug in your charger, and it grows out of the camera. Choose below what else it may show." else "Plug in your charger and it grows out of the camera. Music, timers and calls stay off until you allow notification access."
     }
     Page(if (at == 2) "All set" else if (music) "Set up the capsule" else "Quick setup", back, Modifier.growsFrom(route), foot = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,6 +123,12 @@ import kotlinx.coroutines.launch
             }
         }
         if (at < 2) itemsIndexed(steps) { i, s -> Step(i, n, i + 1, i < at && !lone, s, "", lone || i == at, null, Modifier.padding(bottom = 3.dp)) }
-        else item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Step(0, 2, null, true, "After a restart", if (music) "The capsule comes back by itself." else "It comes back by itself."); BackgroundRow(1, 2) } }
+        else {
+            if (music && hears) item { val k = CapLook.get(x); Column(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(3.dp)) { Heading("What else it may show")
+                Toggle(0, 3, "Calls", "Who is calling, answer and hang up", Icons.call, k.calls) { k.calls = it }
+                Toggle(1, 3, "Notifications", "Read and reply from the capsule", Icons.bell, k.notes) { k.notes = it }
+                Toggle(2, 3, "Downloads and progress", "Anything with a progress bar", Icons.down, k.progress) { k.progress = it } } }
+            item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Step(0, 3, null, true, "After a restart", if (music) "The capsule comes back by itself." else "It comes back by itself."); BackgroundRow(1, 3); SpeakRow(2, 3) } }
+        }
     }
 }

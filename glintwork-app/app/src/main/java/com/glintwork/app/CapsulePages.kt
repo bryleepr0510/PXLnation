@@ -90,7 +90,7 @@ private val first = mutableStateOf<List<Any>?>(null)
         looks(k.whole)
         item { Heading("How to use it") }
         item { Text("Tap to open, and tap outside to close. Swipe up to send it away until something new starts. You can change the other touches yourself.", Modifier.padding(8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-        about("What's playing, which timers run, and notifications if you turn them on. It can't read your screen, and nothing is saved or sent.", "Expressive Cutout", "By Evan Koehler and contributors, GPLv3", open)
+        about("What's playing, which timers run, who is calling, and notifications if you turn them on. It can't read your screen, and nothing is saved or sent.", "Expressive Cutout", "By Evan Koehler and contributors, GPLv3", open)
     }
 }
 
