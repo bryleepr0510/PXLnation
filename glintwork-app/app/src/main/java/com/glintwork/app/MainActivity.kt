@@ -127,6 +127,8 @@ class MainActivity : ComponentActivity() {
                             r.startsWith("capcard/") -> CapCardPage(r, open, back)
                             r.startsWith("capsetup/") -> CapsuleSetup(r, back)
                             r.startsWith("setup/") -> SetupScreen(r, back)
+                            r.startsWith("more/") -> MoreScreen(r, open, back)
+                            r.startsWith("topset/") -> TopPickScreen(r, back)
                             r.startsWith("section/") -> SectionScreen(r, open, back)
                             r.startsWith("project/") -> ProjectScreen(r.removePrefix("project/"), back)
                             else -> HomeScreen(open)

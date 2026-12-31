@@ -38,19 +38,22 @@ import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.toPath
 
-@Composable fun HomeScreen(open: (String) -> Unit) { val across = if (LocalDensity.current.fontScale > 1.4f) 1 else 2; val cap = Capsule.get(LocalContext.current)
+@Composable fun HomeScreen(open: (String) -> Unit) { val across = if (LocalDensity.current.fontScale > 1.4f) 1 else 2; val cap = Capsule.get(LocalContext.current); val home = HomeTop.get(LocalContext.current)
     var missing by remember { mutableStateOf(cap.missing()) }; androidx.lifecycle.compose.LifecycleResumeEffect(cap.live, cap.hears, cap.on) { missing = cap.missing(); onPauseOrDispose { } }; Page("PXLnation", null, action = {
     FilledTonalIconButton({ open("settings/gear") }, IconButtonDefaults.shapes(), Modifier.size(56.dp, 48.dp).growsFrom("settings/gear")) { Icon(Icons.gear, "Settings") }
 }) {
     // Only while it needs you. Once it runs, it lives in Settings.
     if (Link.helper == null) item("helper") { HelperCard(Modifier.animateItem().rise(0).growsFrom("setup/card")) { open("setup/card") } }
     missing?.let { what -> item("missing") { MissingCard(what, if (cap.on) "Capsule" else "Edge lighting", Modifier.animateItem().padding(top = if (Link.helper == null) 8.dp else 0.dp).rise(0).growsFrom(if (cap.on) "capsetup/card" else "capsetup/glow")) { open(if (cap.on) "capsetup/card" else "capsetup/glow") } } }
+    val top = home.routes.mapNotNull { r -> Everything.firstOrNull { it.first.route == r } }; val hero = top.any { it.first.route == "capsule" }
+    if (hero) item("hero") { CapsuleHero(Modifier.animateItem().padding(top = 16.dp).rise(1), open) }
     // Two cards to a row, or one with very large text. The tight corners of four neighbors meet in the middle, like a clover.
-    itemsIndexed(Sections.chunked(across), { _, r -> r[0].id }) { row, pair ->
-        Row(Modifier.animateItem().padding(top = if (row == 0) 16.dp else 8.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
-            pair.forEachIndexed { col, s -> SectionCard(s, (row % 2 == 0) to (col == 0), Modifier.weight(1f).rise(row * 2 + col + 1), open) }
+    itemsIndexed(top.filter { it.first.route != "capsule" }.chunked(across), { _, r -> r[0].first.route!! }) { row, pair ->
+        Row(Modifier.animateItem().padding(top = if (row == 0 && !hero) 16.dp else 8.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+            pair.forEachIndexed { col, (m, s) -> TopCard(m, s, (row % 2 == 0) to (col == 0), Modifier.weight(1f).rise(row * 2 + col + 2), open) }
         }
     }
+    item("more") { MoreCard(Modifier.animateItem().padding(top = 8.dp).rise(7), open) }
 } }
 
 /** Each section's own color. Amber is left out, because it means "on". */
@@ -68,7 +71,7 @@ private val Hues = mapOf( // light card, text on it, dark card, text on it
     return Color(h[at]) to Color(h[at + 1])
 }
 
-@Composable private fun SectionCard(s: Section, place: Pair<Boolean, Boolean>, modifier: Modifier, open: (String) -> Unit) {
+@Composable fun SectionCard(s: Section, place: Pair<Boolean, Boolean>, modifier: Modifier, open: (String) -> Unit) {
     val ctx = LocalContext.current
     val on = when (s.id) { "lights" -> if (HiLight.get(ctx).glowing) "HiLight is on" else null; "capsule" -> if (Capsule.get(ctx).showing) "Capsule is on" else null; else -> null }
     val (card, ink) = hue(s); val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>()

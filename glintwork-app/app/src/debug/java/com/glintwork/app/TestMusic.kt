@@ -11,6 +11,7 @@ class TestMusic : BroadcastReceiver() {
     private val names = listOf("Paper Lanterns" to "The Harbor Lights", "A very long song title that will never fit on one line" to "Someone With A Long Name", "Tidewater" to "Mira Sol")
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == "tone") { tone?.release(); val n = 48000; tone = android.media.AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(1).build()).setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(n).setEncoding(2).setChannelMask(4).build()).setBufferSizeInBytes(n * 2).setTransferMode(0).build().apply { write(ShortArray(n) { (3000 * kotlin.math.sin(it * 2 * Math.PI * 220 / n)).toInt().toShort() }, 0, n); setLoopPoints(0, n, -1); play() }; return }
+        if (i.action == "glow") { Extras.get(c).run { flashColor = 0; flashes++ }; return }
         if (i.action == "stop") { tone?.release(); tone = null; s?.release(); s = null; return }
         if (s == null) s = MediaSession(c.applicationContext, "test").apply { setCallback(object : MediaSession.Callback() {
             override fun onPlay() { on = true; since = SystemClock.elapsedRealtime(); push() }
