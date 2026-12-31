@@ -128,7 +128,9 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         val from = (item as? NoteItem)?.app.orEmpty().takeIf { it != item?.name }.orEmpty(); val scale = k.wide / 100f
         // A clock gets another digit now and then.
         val counted by produceState(item?.let(::shape).orEmpty(), item) { value = item?.let(::shape).orEmpty(); if (item is TimerItem || (item as? NoteItem)?.since != null) while (true) { delay(1000); value = shape(item) } }
-        val fit = remember(item, counted, small, plain, row, lens, height, maxWidth, scale, k.left, k.right, k.leftIs, k.rightIs, k.bars) {
+        // Without the helper nothing can step aside, so a message stays between the icons on both sides and grows down instead.
+        val hub = remember { Capsule.get(ctx) }; val clear = if (!real || hub.makesRoom) maxWidth else with(density) { ((maxWidth / 2 + k.dx.dp).toPx() - hub.iconsEnd(ctx)).toDp() * 2 }.coerceIn(139.dp, 156.dp)
+        val fit = remember(clear, item, counted, small, plain, row, lens, height, maxWidth, scale, k.left, k.right, k.leftIs, k.rightIs, k.bars) {
             val most = minOf(MOST.dp * scale, maxWidth); val face = height * FACE
             if (item == null) Fit(minOf(120.dp * scale, most), 0.dp, plain, 0.dp) else {
                 val brief = item.kind in Show.passing || says != null
@@ -136,7 +138,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
                 val a = side(if (brief || k.leftIs == "auto") "icon" else k.leftIs); val b = side(if (brief || k.rightIs == "auto") (if (item is SongItem) "bars" else "text") else k.rightIs)
                 val snug = (lens / 2 + 12.dp + maxOf(a + 8.dp, b + 14.dp)) * 2
                 if (says == null || snug <= 176.dp) Fit(minOf(maxOf(snug, 139.dp) * scale, most), 0.dp, plain, b) else {
-                    val edge = 16.dp; val beside = if (row) BADGE + 12.dp else 0.dp; val room = most - edge * 2 - beside - 2.dp // A hair less than there is, so rounding never costs a word.
+                    val most = minOf(most, clear); val edge = 16.dp; val beside = if (row) BADGE + 12.dp else 0.dp; val room = most - edge * 2 - beside - 2.dp // A hair less than there is, so rounding never costs a word.
                     // One line if it can be, a little smaller if that helps. Longer words get more lines and then smaller letters, and only what is still too long ends in dots.
                     fun laid(t: androidx.compose.ui.text.TextStyle, lines: Int, wide: Dp = room) = with(small) { measure.measure(says, t, maxLines = lines, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = wide.roundToPx().coerceAtLeast(1)), density = small) }
                     val single = (listOf(15f, 14f) + if (' ' in says) emptyList() else listOf(13f, 12f)).map { plain.copy(fontSize = it.sp) }.firstOrNull { wideOf(says, it) <= room }
@@ -196,9 +198,9 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         // The second pill grows out of the capsule's end, and flows back into it when it's over or a card opens.
         val twin = if (open || !here) null else show.second; var other by remember { mutableStateOf(twin) }; if (twin != null) other = twin
         val apart = animateFloatAsState(if (twin != null) 1f else 0f, if (twin != null) m.defaultSpatialSpec() else calm, .0005f, "apart"); val gap = 6.dp; val end = 8.dp
-        val spare = maxWidth / 2 - k.dx.dp - pill / 2 - gap - end; val need = other?.let { height + if (it.kind == "music") 42.dp else (14 + 9 * it.short.length.coerceIn(3, 9)).dp } ?: height
+        val spare = maxWidth / 2 - k.dx.dp - pill / 2 - gap - end; val need = other?.let { height + if (it.kind == "music") 42.dp else ((14 + 9 * it.short.length.coerceIn(3, 9)) * density.fontScale.coerceIn(1f, 1.15f)).dp } ?: height
         // Too little room for a word means a small circle. It stays on the right, so it never covers the clock.
-        val asPill = show.roomy && spare >= height + 38.dp; val pairWide = animateDpAsState(if (asPill) minOf(need, spare) else height, m.defaultSpatialSpec(), label = "pair")
+        val asPill = show.roomy && spare >= (if (other?.kind == "music") height + 38.dp else need - 6.dp); val pairWide = animateDpAsState(if (asPill) minOf(need, spare) else height, m.defaultSpatialSpec(), label = "pair")
         fun pairW() = lerp(height, pairWide.value, apart.value.coerceIn(0f, 1.1f)).coerceAtLeast(1.dp)
         /** The capsule's left end, and the second pill's. */ fun mainX() = (maxWidth - wideNow()) / 2 + sideNow()
         fun pairX(): Dp { val p = apart.value; return mainX() + wideNow() - height * (1f - p) + gap * p }
@@ -238,7 +240,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
                 .clearAndSetSemantics { contentDescription = if (o.short == o.name) o.name else "${o.name}, ${o.short}"; role = Role.Button; onClick("Open") { now.single(o); true } }) {
                 CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
                     Row(Modifier.fillMaxHeight().wrapContentWidth(Alignment.Start, unbounded = true).width(if (asPill) minOf(need, spare) else height).padding(horizontal = if (asPill) 5.dp else 0.dp).graphicsLayer { alpha = ((apart.value - .45f) / .4f).coerceIn(0f, 1f) }, if (asPill) Arrangement.SpaceBetween else Arrangement.Center, Alignment.CenterVertically) {
-                        if (!asPill && o.part() != null) Box(contentAlignment = Alignment.Center) { Ring(o, height - 6.dp); Face(o, k, height - 16.dp) } else Face(o, k, height * FACE)
+                        if (!asPill && o.part() != null) Box(contentAlignment = Alignment.Center) { Ring(o, height - 6.dp); Inside(o, true) { Face(o, k, height - 16.dp) } } else if (!asPill) Inside(o, false) { Face(o, k, height * FACE) } else Face(o, k, height * FACE)
                         if (asPill) Box(Modifier.padding(end = 6.dp)) { Side(if (o.kind == "music") "bars" else "text", o, k, height * FACE, (spare - height - 8.dp).coerceAtLeast(20.dp)) } } } }
         }
         // Each thing that is happening gets a card of its own. They drop out from under the first one.
@@ -405,6 +407,15 @@ val CoverShapes = listOf("cookie" to "Cookie", "circle" to "Circle", "square" to
     if (k.spin && s.playing && android.animation.ValueAnimator.areAnimatorsEnabled()) LaunchedEffect(Unit) { var last = 0L; paced { if (last != 0L) turn.floatValue = (turn.floatValue + ((it - last) / 1e9f).coerceAtMost(.1f) * 30) % 360; last = it } }
     Box(Modifier.preferredFrameRate(REST).graphicsLayer { rotationZ = turn.floatValue }) {
         if (s.art != null) Image(s.art, null, Modifier.size(size).clip(shape.toShape()), contentScale = ContentScale.Crop) else Blob(shape, size, c.primaryContainer, c.onPrimaryContainer) { LineIcon(Icons.note, size * .55f) } }
+}
+
+/** What fits in the small circle: minutes, or seconds near the end, or percent. Pictures stay pictures. */
+fun tiny(i: Item): String? { if (i is SongItem || i is NoteItem && i.kind == "call" && i.picture != null) return null
+    Regex("^(\\d+):(\\d\\d)(?::(\\d\\d))?$").find(i.short)?.let { val (a, b, c) = it.destructured; return if (c.isNotEmpty()) "${a}h" else if (a.toInt() > 0) "${a}m" else "${b.toInt()}s" }
+    return i.short.takeIf { it.length <= 4 && it.any(Char::isDigit) } }
+@Composable private fun Inside(i: Item, ring: Boolean, face: @Composable () -> Unit) {
+    val text by produceState(tiny(i), i) { while (true) { value = tiny(i); if (value == null) break; delay(500) } }
+    text?.let { Text(it, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontFeatureSettings = "tnum", fontSize = (if (it.length <= 2) 15f else if (it.length == 3) (if (ring) 11.5f else 14f) else if (ring) 9.5f else 12f).let { n -> n / LocalDensity.current.fontScale }.sp)) } ?: face()
 }
 
 /** Redraws once a second, right when the number changes. */

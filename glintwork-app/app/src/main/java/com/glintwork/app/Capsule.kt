@@ -66,6 +66,11 @@ class Capsule private constructor(private val app: Context) {
     var chips by mutableStateOf(setOf<String>())
     /** Where the closed capsule is, left to right in pixels, so other drawings can stay clear of it. */
     var span by mutableStateOf(0..0)
+    /** How many notification icons Android may show beside the clock, and whether they can step aside for the capsule. */
+    var icons by mutableIntStateOf(0); var makesRoom by mutableStateOf(false)
+    /** Where those icons end, in pixels from the left. The corner's own room, the clock and then one icon after the other, measured on Android 17. */
+    fun iconsEnd(c: Context): Int { if (icons == 0) return 0; val r = c.resources; val m = r.displayMetrics.density; val id = r.getIdentifier("rounded_corner_content_padding", "dimen", "android")
+        return ((if (id != 0) r.getDimensionPixelSize(id) else 0) + (4 + (34.5f + 21.7f * icons.coerceAtMost(4)) * r.configuration.fontScale.coerceIn(1f, 1.5f) + 2) * m).toInt() }
     /** Android has started our Accessibility service, so the capsule can draw. */
     var live by mutableStateOf(false)
     /** Music and timers can be seen. */
@@ -129,9 +134,12 @@ class CapsuleListener : NotificationListenerService() {
             rebind(sessions.getActiveSessions(Capsule.hearer(this)))
             timings.clear(); activeNotifications.orEmpty().forEach { n -> if (n.isOngoing) extra(n); val t = read(n); t?.let { timings[it.id] = it }; chip(n, t != null) }; pickTimer()
         }.onFailure { Link.log("capsule cannot listen: $it") }
-        capsule.comeBack(this, 1)
+        count.run(); capsule.comeBack(this, 1)
     }
     override fun onListenerDisconnected() = forget()
+    /** Only how many there are. Android shows one icon for each group, and none for the quietest kind. */
+    private val count: Runnable = Runnable { capsule.icons = runCatching { val r = Ranking(); val all = currentRanking; activeNotifications.orEmpty().filter { all.getRanking(it.key, r) && r.importance >= NotificationManager.IMPORTANCE_LOW }.distinctBy { it.groupKey }.size }.getOrDefault(0) }
+    private fun recount() { main.removeCallbacks(count); main.postDelayed(count, 300) }
     override fun onDestroy() { forget(); super.onDestroy() }
     private fun forget() {
         runCatching { sessions.removeOnActiveSessionsChangedListener(changed) }
@@ -189,7 +197,7 @@ class CapsuleListener : NotificationListenerService() {
         snoozeNotification(n.key, Alerts.get(this).snoozeFor * 3_600_000L); Link.log("snoozed ${n.notification.channelId}"); return true
     }
     override fun onNotificationPosted(n: StatusBarNotification) {
-        if (hush(n)) return
+        recount(); if (hush(n)) return
         // Read even with calls turned off, only so that nothing covers Answer and Decline.
         if (n.notification.category == Notification.CATEGORY_CALL) { val type = n.notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
             if (type == 1 || type == 0 && n.notification.fullScreenIntent != null && !n.notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) { if (capsule.rings != n.key) capsule.ringBanner = peeks(n); capsule.rings = n.key } else if (capsule.rings == n.key) capsule.rings = null }
@@ -248,7 +256,7 @@ class CapsuleListener : NotificationListenerService() {
         capsule.banner = true; aside = n.key; main.removeCallbacks(back); main.postDelayed(back, bannerTime())
     }
     private val popped = mutableMapOf<String, Long>()
-    override fun onNotificationRemoved(n: StatusBarNotification) { if (capsule.alarm?.key == n.key) capsule.alarm = null; peeked -= n.key; if (waiting?.first == n.key) { main.removeCallbacks(waiting!!.second); waiting = null }; if (aside == n.key) { main.removeCallbacks(back); main.postDelayed(back, 400) }; lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
+    override fun onNotificationRemoved(n: StatusBarNotification) { recount(); if (capsule.alarm?.key == n.key) capsule.alarm = null; peeked -= n.key; if (waiting?.first == n.key) { main.removeCallbacks(waiting!!.second); waiting = null }; if (aside == n.key) { main.removeCallbacks(back); main.postDelayed(back, 400) }; lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
     /** Running before paused, countdowns before stopwatches, and the one that ends first. */
     private fun pickTimer() { capsule.timer = timings.values.minWithOrNull(compareBy({ it.zero == null }, { it.up }, { it.left() })) }
 

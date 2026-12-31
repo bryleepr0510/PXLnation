@@ -177,10 +177,12 @@ class CapsuleService : AccessibilityService() {
         doer.onCamera = { capsule.cam = it }; doer.start(); x.act = { scope.launch { doer.run(it) } }; x.auto = { scope.launch { doer.run(it, true) } }
         getSystemService(android.media.AudioManager::class.java).let { a -> a.registerAudioRecordingCallback(mics, null); capsule.mic = a.activeRecordingConfigurations.isNotEmpty() }
         scope.launch { snapshotFlow { listOf(disp.shorts && locked && lit, disp.shortLeft, disp.shortRight) }.collect { shorts.show(it[0] as Boolean) } }
-        scope.launch { snapshotFlow { Triple(disp.tidy && shown && (!disp.tidyOpen || open), Link.helper, 0) }.collect { (on, h) -> runCatching { h?.tidyStatusBar(on) } } }
+        // Icons the capsule would cut through step aside, and come back a moment after it's narrow again.
+        scope.launch { snapshotFlow { roomy }.collect { capsule.makesRoom = it } }
+        scope.launch { snapshotFlow { (disp.tidy && shown && (!disp.tidyOpen || open) || roomy && shown && lit && capsule.span.first in 1 until capsule.iconsEnd(this@CapsuleService)) to Link.helper }.collectLatest { (on, h) -> if (!on) delay(if (lit) 400 else 0); runCatching { h?.tidyStatusBar(on) } } }
         // The window makes room before the second pill comes out, and shrinks after it is gone.
         scope.launch { snapshotFlow { view().second != null }.collectLatest { if (!it) delay(rest); wideWin = it } }
-        scope.launch { snapshotFlow { (shown && lit && view().let { it.second != null && it.roomy }) to Link.helper }.collectLatest { (on, h) -> if (!on) delay(if (lit) 260 else 0); runCatching { h?.hideIcons(on) } } }
+        scope.launch { snapshotFlow { (shown && lit && (view().let { it.second != null && it.roomy } || roomy && capsule.span.let { it.last - it.first } > 158 * resources.displayMetrics.density)) to Link.helper }.collectLatest { (on, h) -> if (!on) delay(if (lit) 260 else 0); runCatching { h?.hideIcons(on) } } }
         // Android's own chip goes away for the apps we show, and comes back when this is turned off.
         scope.launch { snapshotFlow { Triple(k.oneChip && capsule.on, capsule.chips, Link.helper) }.collect { (on, now, h) -> if (h != null) chips(h, on, now) } }
         // If the helper dies, for example because Android needed the memory, bring it back. Not when you stopped it yourself, and only a few tries.
