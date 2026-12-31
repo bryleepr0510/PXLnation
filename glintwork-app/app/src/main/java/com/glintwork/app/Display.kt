@@ -40,7 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 
-/** Android settings that need the one-time permission. Remembers what each was before Pixelation first touched it. */
+/** Android settings that need the one-time permission. Remembers what each was before PXLnation first touched it. */
 class Sys private constructor(private val app: Context) {
     private val old = app.getSharedPreferences("before", Context.MODE_PRIVATE)
     val allowed get() = app.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == 0
@@ -106,7 +106,7 @@ class Shorts(private val s: AccessibilityService, private val doer: Doer) {
                         val app = remember { if (act.startsWith("app:")) runCatching { s.packageManager.getApplicationIcon(act.drop(4)).toBitmap(96, 96).asImageBitmap() }.getOrNull() else null }
                         if (app != null) Image(app, null, Modifier.size(34.dp)) else LineIcon(Acts.firstOrNull { it.id == act }?.icon ?: Icons.grid, 26.dp) } }
                 } } }
-            runCatching { wm.addView(v, LP(px(72), px(72), LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_WATCH_OUTSIDE_TOUCH or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or side; x = px(24); y = px(40); fitInsetsTypes = 0; title = "Pixelation shortcut" }) }.onSuccess { o.registry.currentState = Lifecycle.State.RESUMED; views += v to o }
+            runCatching { wm.addView(v, LP(px(72), px(72), LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_WATCH_OUTSIDE_TOUCH or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or side; x = px(24); y = px(40); fitInsetsTypes = 0; title = "PXLnation shortcut" }) }.onSuccess { o.registry.currentState = Lifecycle.State.RESUMED; views += v to o }
         }
     }
     private fun clear() { views.forEach { (v, o) -> runCatching { wm.removeViewImmediate(v) }; o.registry.currentState = Lifecycle.State.DESTROYED }; views.clear() }
@@ -116,6 +116,6 @@ class Shorts(private val s: AccessibilityService, private val doer: Doer) {
 class OffWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = ids.forEach { id -> m.updateAppWidget(id, RemoteViews(c.packageName, R.layout.widget_off).apply { setOnClickPendingIntent(R.id.off, PendingIntent.getBroadcast(c, 0, Intent(c, OffWidget::class.java).setAction("off"), PendingIntent.FLAG_IMMUTABLE)) }) }
     override fun onReceive(c: Context, i: Intent) { if (i.action != "off") return super.onReceive(c, i); val act = Extras.get(c).act
-        if (act != null) act("lock") else android.widget.Toast.makeText(c, "Open Pixelation and set up Screen-off widget first", android.widget.Toast.LENGTH_LONG).show() }
+        if (act != null) act("lock") else android.widget.Toast.makeText(c, "Open PXLnation and set up Screen-off widget first", android.widget.Toast.LENGTH_LONG).show() }
     companion object { fun pin(c: Context) = AppWidgetManager.getInstance(c).requestPinAppWidget(ComponentName(c, OffWidget::class.java), null, null) }
 }

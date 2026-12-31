@@ -32,7 +32,7 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
         if (!show || !side.on) { if (old != null) { runCatching { wm.removeViewImmediate(old) }; views -= side.id }; return@forEach }
         val screen = wm.maximumWindowMetrics.bounds.height(); val h = (side.tall * d).toInt()
         val lp = LP((all.touchWide.coerceIn(12, 48) * d).toInt(), h, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.TOP or if (side.id == "right") Gravity.RIGHT else Gravity.LEFT; y = (screen * side.place / 1000f - h / 2f).toInt().coerceIn(0, screen - h); title = "Pixelation ${side.id} edge"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            gravity = Gravity.TOP or if (side.id == "right") Gravity.RIGHT else Gravity.LEFT; y = (screen * side.place / 1000f - h / 2f).toInt().coerceIn(0, screen - h); title = "PXLnation ${side.id} edge"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
         if (old != null) { old.invalidate(); runCatching { wm.updateViewLayout(old, lp) } }
         else Strip(side).let { v -> runCatching { wm.addView(v, lp); views[side.id] = v }.onFailure { Link.log("no edge strip: $it") } }
@@ -95,27 +95,31 @@ class GlowLook(val g: Group, runs: Boolean) {
 val GlowMoves = listOf("run" to "Run", "breathe" to "Breathe", "pulse" to "Pulse", "comet" to "Comet", "ripple" to "Ripple")
 
 /** Draws one moment of the edge light. The real edge and the preview both use it. */
-class GlowPainter(private val look: GlowLook, private val d: Float) {
+class GlowPainter(private val look: GlowLook, private val d: Float, /** Only in a preview. */ private val glide: Glide? = null, private val fixed: Triple<String, String, String>? = null) {
+    private val kind get() = fixed?.first ?: look.kind; private val moves get() = fixed?.second ?: look.move; private val where get() = fixed?.third ?: look.where
+    private fun f(key: String, v: Int) = glide?.num(key, v.toFloat()) ?: v.toFloat()
+    /** Seconds since the preview began, so changing the speed doesn't make the sparkles jump. */ var clock = -1f
     /** Its own length in milliseconds and brightness, for the dark screen. Rounds only ever get longer, so nothing flashes faster. */
     var span = 0L; var dim = 1f
     val total get() = if (span > 0) span else look.total
     private val times get() = if (span > 0) (span / look.round1).toInt().coerceAtLeast(1) else look.times.coerceIn(1, 5)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val half = Path(); private val bit = Path(); private val piece = Path(); private val mirror = Matrix(); private val measure = PathMeasure(); private var key = ""; private var drawn = ""; private var long = 0f; private val spread by lazy { Spread() }; private val fill = Paint()
+    private fun second(color: Int) = (if (look.second != 0) look.second else color).let { glide?.color("second", it) ?: it }
     private fun shape(w: Float, h: Float, corner: Float, i: Float) {
-        val k = "$w $h $corner $i ${look.where}"; if (k == key) return; key = k
+        val k = "$w $h $corner $i ${where}"; if (k == key) return; key = k
         val r = (corner - i).coerceIn(0f, minOf(w, h) / 2 - i)
         // Half the outline, from the top middle down the right side to the bottom middle. The other half is its mirror.
-        half.reset(); val all = look.where == "all"
-        if (all || look.where == "top") { half.moveTo(w / 2, i); half.lineTo(w - i - r, i); half.arcTo(w - i - 2 * r, i, w - i, i + 2 * r, -90f, 90f, false) } else half.moveTo(w - i, if (look.where == "bottom") h - i - r else i + r)
-        if (all || look.where == "sides") half.lineTo(w - i, h - i - r)
-        if (all || look.where == "bottom") { half.arcTo(w - i - 2 * r, h - i - 2 * r, w - i, h - i, 0f, 90f, false); half.lineTo(w / 2, h - i) }
+        half.reset(); val all = where == "all"
+        if (all || where == "top") { half.moveTo(w / 2, i); half.lineTo(w - i - r, i); half.arcTo(w - i - 2 * r, i, w - i, i + 2 * r, -90f, 90f, false) } else half.moveTo(w - i, if (where == "bottom") h - i - r else i + r)
+        if (all || where == "sides") half.lineTo(w - i, h - i - r)
+        if (all || where == "bottom") { half.arcTo(w - i - 2 * r, h - i - 2 * r, w - i, h - i, 0f, 90f, false); half.lineTo(w / 2, h - i) }
         measure.setPath(half, false); long = measure.length; mirror.setScale(-1f, 1f, w / 2, 0f)
     }
     /** [t] runs from 0 to 1 over the whole show. */
     fun draw(c: Canvas, w: Float, h: Float, corner: Float, t: Float, color: Int, still: Boolean) {
         val u = if (still) .5f else (t * times).let { if (t >= 1f) 1f else it % 1f }; val move = if (still) "breathe" else look.move
-        var i = ((if (look.kind == "line") 2 else 0) + look.inset) * d; var wide = 1f; var a: Float; var from = 0f; var to = 1f; val len = look.long / 100f
+        var i = ((if (kind == "line") 2 else 0) + f("inset", look.inset)) * d; var wide = 1f; var a: Float; var from = 0f; var to = 1f; val len = f("long", look.long) / 100f
         when (move) {
             // The front runs ahead and lands softly. The tail lets go later and catches up.
             "run" -> { to = 1 - (1 - (u / .55f).coerceAtMost(1f)).pow(2); from = ((u - (.1f + .6f * len)) / (.9f - .6f * len)).coerceIn(0f, 1f).pow(2); a = if (u > .9f) (1 - u) / .1f else 1f }
@@ -124,13 +128,13 @@ class GlowPainter(private val look: GlowLook, private val d: Float) {
             "ripple" -> { val e = 1 - (1 - u).pow(3); i += 26 * d * e; wide = 1 + 1.5f * (1 - e); a = (1 - u) * (u / .12f).coerceAtMost(1f) }
             else -> a = if (still) 1f else sin(u * PI.toFloat() * 2 - PI.toFloat() / 2) * .5f + .5f
         }
-        val v = a.coerceIn(0f, 1f) * look.level / 100f * dim
-        if (look.kind != "line") { val r = corner.coerceAtMost(minOf(w, h) / 2)
+        val v = a.coerceIn(0f, 1f) * f("level", look.level) / 100f * dim
+        if (kind != "line") { val r = corner.coerceAtMost(minOf(w, h) / 2)
             // Breathing in also reaches further in, so the light swells instead of only getting brighter.
             val swell = if (still || move != "breathe" && move != "pulse") 1f else .5f + .5f * a.coerceIn(0f, 1f)
-            fill.shader = spread.of(look, w, h, r, i, if (still) 1f else t * total / 1000f, d, color, from, to, move == "comet", swell); fill.alpha = (255 * v).toInt()
+            fill.shader = spread.of(kind, where, f("deep", look.deep), f("wide", look.wide), f("much", look.much), f("grain", look.grain), second(color), w, h, r, i, if (still) 1f else if (clock >= 0f) clock else t * total / 1000f, d, color, from, to, move == "comet", swell); fill.alpha = (255 * v).toInt()
             // Only the part that can light up. The middle of the screen costs nothing.
-            val reach = i + 2 * look.deep * d * swell + .3f * r
+            val reach = i + 2 * f("deep", look.deep) * d * swell + .3f * r
             if (reach * 2 >= minOf(w, h)) c.drawRect(0f, 0f, w, h, fill) else { c.drawRect(0f, 0f, w, reach, fill); c.drawRect(0f, h - reach, w, h, fill); c.drawRect(0f, reach, reach, h - reach, fill); c.drawRect(w - reach, reach, w, h - reach, fill) }
             return }
         shape(w, h, corner, i)
@@ -142,8 +146,8 @@ class GlowPainter(private val look: GlowLook, private val d: Float) {
             bit.reset(); measure.getSegment((2 - to).coerceIn(0f, 1f) * long, (2 - from).coerceIn(0f, 1f) * long, bit, true); piece.addPath(bit, mirror)
         } else { bit.reset(); measure.getSegment(from * long, to * long, bit, true); piece.addPath(bit); piece.addPath(bit, mirror) } // One shape, so see-through layers don't add up where they meet.
         }
-        p.color = color; p.shader = if (look.second != 0) LinearGradient(0f, 0f, 0f, h, color, look.second, Shader.TileMode.CLAMP) else null
-        val core = look.wide * wide; val soft = look.soft / 50f
+        p.color = color; p.shader = if (look.second != 0) LinearGradient(0f, 0f, 0f, h, color, second(color), Shader.TileMode.CLAMP) else null
+        val core = f("wide", look.wide) * wide; val soft = f("soft", look.soft) / 50f
         // Three layers make a glow without a costly blur.
         fun layer(w: Float, k: Float) { p.strokeWidth = w * d; p.alpha = (255 * k * v).toInt(); c.drawPath(piece, p) }
         if (soft > 0) { layer(core + 14 * soft, .12f); layer(core + 5 * soft, .28f) }; layer(core, 1f)
@@ -157,7 +161,7 @@ class Glow(private val s: AccessibilityService) {
     fun light(look: GlowLook, own: Int) {
         stop()
         val v = Ring(s, look, look.color.takeIf { it != 0 } ?: own.takeIf { it != 0 } ?: 0xFFFFC23D.toInt())
-        val lp = LP(LP.MATCH_PARENT, LP.MATCH_PARENT, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply { title = "Pixelation edge light"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
+        val lp = LP(LP.MATCH_PARENT, LP.MATCH_PARENT, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply { title = "PXLnation edge light"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
         runCatching { v.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH; wm.addView(v, lp); now = v; v.go { if (now === v) stop() } }.onFailure { Link.log("no edge light: $it") }
     }
     fun stop() { now?.let { v -> now = null; v.end(); runCatching { wm.removeViewImmediate(v) } } }

@@ -1,7 +1,7 @@
 /*
  * Light access, drawing loop and start method adapted from Pixel Halo (core/LightsBackend.kt, core/Engine.kt, core/HelperMain.kt).
  * Copyright (c) 2026 shashankanil. MIT License, see assets/licenses/Pixel Halo.txt.
- * Changed for Pixelation on 2026-12-29: file messages replaced by a private connection that checks who is calling.
+ * Changed for PXLnation on 2026-12-29: file messages replaced by a private connection that checks who is calling.
  * Handing the connection over through a provider follows the approach of Shizuku and Key Mapper. No code was copied from them.
  */
 package com.glintwork.app
@@ -51,11 +51,11 @@ object HelperMain {
         if (mine == null) { log("already running"); System.exit(0); return }
 
         val me = app()
-        if (me == null || me.uid < Process.FIRST_APPLICATION_UID) { log("Pixelation is not installed"); System.exit(1); return }
+        if (me == null || me.uid < Process.FIRST_APPLICATION_UID) { log("PXLnation is not installed"); System.exit(1); return }
         val lights = Lights()
         Runtime.getRuntime().addShutdownHook(Thread { lights.close(); tidy(false) })
         val helper = Helper(me.uid, lights)
-        // We are not Pixelation ourselves, so our own call must be refused. If it isn't, don't run at all.
+        // We are not PXLnation ourselves, so our own call must be refused. If it isn't, don't run at all.
         val refused = runCatching { helper.transact(IBinder.FIRST_CALL_TRANSACTION, Parcel.obtain(), Parcel.obtain(), 0) }.exceptionOrNull() is SecurityException
         if (!refused) { log("caller check is broken, stopping"); System.exit(1); return }
         log("helper up uid=${Process.myUid()} allowed=${me.uid} lights=${lights.count}")
@@ -65,7 +65,7 @@ object HelperMain {
         while (true) {
             val now = runCatching { app() }.getOrNull()
             when {
-                now == null -> if (++missing > 3) { log("Pixelation removed, stopping"); System.exit(0) }
+                now == null -> if (++missing > 3) { log("PXLnation removed, stopping"); System.exit(0) }
                 // Same name but a different install: never trust it.
                 now.uid != me.uid -> { log("different install, stopping"); System.exit(0) }
                 // Android only allows an update signed by the same developer. Carry on with the new code.
@@ -82,7 +82,7 @@ object HelperMain {
         }
     }
 
-    /** Gives the connection to Pixelation and nobody else: the system finds the provider by our own package's name. */
+    /** Gives the connection to PXLnation and nobody else: the system finds the provider by our own package's name. */
     private fun deliver(b: IBinder) {
         val token = Binder()
         val name = "$PKG.helper"
@@ -125,7 +125,7 @@ object HelperMain {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code in IBinder.FIRST_CALL_TRANSACTION..IBinder.LAST_CALL_TRANSACTION && Binder.getCallingUid() != allowed) {
                 log("REJECTED call $code from uid ${Binder.getCallingUid()}")
-                throw SecurityException("Only Pixelation may use this helper")
+                throw SecurityException("Only PXLnation may use this helper")
             }
             return super.onTransact(code, data, reply, flags)
         }

@@ -69,7 +69,7 @@ class Gate(private val s: AccessibilityService) {
     fun screenOff() { g.open.clear(); g.waited.clear(); g.left.clear() }
     /** Covers the locked app at once, because starting a page takes a moment. */
     private fun hide() { if (g.cover != null) return; val v = View(s).apply { setBackgroundColor(if (g.tint != 0) g.tint else 0xFF10211D.toInt()); contentDescription = "Locked" }
-        runCatching { wm.addView(v, LP(LP.MATCH_PARENT, LP.MATCH_PARENT, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE).apply { fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; title = "Pixelation cover" }); g.cover = v; v.postDelayed({ if (g.cover === v) uncover() }, 3000) } }
+        runCatching { wm.addView(v, LP(LP.MATCH_PARENT, LP.MATCH_PARENT, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE).apply { fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; title = "PXLnation cover" }); g.cover = v; v.postDelayed({ if (g.cover === v) uncover() }, 3000) } }
     fun uncover() { g.cover?.let { runCatching { wm.removeViewImmediate(it) } }; g.cover = null }
 }
 
@@ -120,14 +120,14 @@ class GateActivity : ComponentActivity() {
     val ctx = LocalContextOf(); val g = Gates.get(ctx); val list = rememberApps(remember { g.lockApps }); val safe = remember { ctx.getSystemService(KeyguardManager::class.java).isDeviceSecure }
     Page("App lock", back, Modifier.growsFrom(route)) {
         item { Main(g.lock, if (safe) "Asks before opening the apps you pick" else "Set a screen lock in Android first. Until then nothing is locked.", "lock", open) { g.lock = it } }
-        item { Note("This is for convenience, not strong security. Someone who knows your screen lock can open everything, and a locked app can still show notifications and appear in Recents.") }
+        item { Note("This is for convenience, not strong security. Someone who knows your screen lock can open everything, and a locked app can still show notifications and appear in Recents.", whole = true) }
         item { Heading("Ask again") }
         item { Choice(listOf("now" to "When I leave the app", "off" to "After the screen was off"), if (g.strict) "now" else "off") { g.strict = it == "now" } }
         if (g.strict) item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp))) { Amount("Stay unlocked after leaving", g.again, 0..30, if (g.again == 0) "Not at all" else "${g.again} min") { g.again = it } } }
-        item { ColorPick("Lock page color", g.tint, "Pixelation's colors") { g.tint = it } }
+        item { ColorPick("Lock page color", g.tint, "PXLnation's colors") { g.tint = it } }
         item { Heading("Locked apps") }
         apps(list, g.lockApps) { g.lockApps = it }
-        about("Which app is in front, while this is on. Android checks your fingerprint, and Pixelation only hears yes or no.", "Essentials", ESS, open)
+        about("Which app is in front, while this is on. Android checks your fingerprint, and PXLnation only hears yes or no.", "Essentials", ESS, open)
     }
 }
 @Composable fun PauseScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
@@ -152,7 +152,7 @@ class GateActivity : ComponentActivity() {
     fun set(pkg: String, on: Boolean) { no = ""; kotlin.concurrent.thread { val done = runCatching { Link.helper?.pauseApp(pkg, on) == true }.getOrDefault(false); now = frozen(); if (!done || now.has(pkg) != on) no = list.firstOrNull { it.first == pkg }?.second.orEmpty() } }
     Page("App freezing", back, Modifier.growsFrom(route)) {
         gate(ok, false, "freeze", open)
-        item { Note("A frozen app can't open, run or send notifications. Its icon turns gray and its data stays. Don't freeze apps you count on for messages, alarms or your health.") }
+        item { Note("A frozen app can't open, run or send notifications. Its icon turns gray and its data stays. Don't freeze apps you count on for messages, alarms or your health.", whole = true) }
         if (no.isNotEmpty()) item { Note("Android wouldn't change $no.") }
         if (now.isNotEmpty()) item { FilledTonalButton({ now.lines().forEach { set(it, false) } }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), enabled = ok, shapes = ButtonDefaults.shapes()) { Text("Unfreeze all", style = MaterialTheme.typography.titleMedium) } }
         item { Heading("Freeze by itself") }
@@ -165,7 +165,7 @@ class GateActivity : ComponentActivity() {
             if (now.isNotEmpty() && now != g.freezeApps) item { OutlinedButton({ g.freezeApps = now }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Make the frozen apps my group") } } }
         item { Heading("Frozen apps") }
         apps(list, now, "Frozen") { n -> if (ok) { val a = now.lines().toSet(); val b = n.lines().toSet(); (b - a).firstOrNull { it.isNotEmpty() }?.let { set(it, true) }; (a - b).firstOrNull { it.isNotEmpty() }?.let { set(it, false) } } }
-        item { Note("Unfreeze apps before you uninstall Pixelation. They would otherwise stay frozen.") }
+        item { Note("Unfreeze apps before you uninstall PXLnation. They would otherwise stay frozen.", whole = true) }
         about("Which apps are installed.", "Essentials", ESS, open)
     }
 }

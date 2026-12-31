@@ -7,5 +7,5 @@ dependencyResolutionManagement { repositories {
         filter { includeGroupByRegex("com\\.github\\.MuntashirAkon.*") }
     }
 } }
-rootProject.name = "Pixelation"
+rootProject.name = "PXLnation"
 include(":app")

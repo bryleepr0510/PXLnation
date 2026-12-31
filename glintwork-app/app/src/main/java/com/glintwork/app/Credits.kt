@@ -84,7 +84,7 @@ private fun people(n: Int) = if (n == 1) "1 person" else "$n people"
             Surface(Modifier.rise(0).fillMaxWidth(), RoundedCornerShape(48.dp, 48.dp, 48.dp, 16.dp), c.primaryContainer, c.onPrimaryContainer) {
                 Row(Modifier.padding(20.dp, 24.dp).semantics(true) {}, Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
                     Blob(MaterialShapes.Sunny, 120.dp, c.onPrimaryContainer, c.primaryContainer) { Text(all.total, style = MaterialTheme.typography.headlineMedium) }
-                    Text("names behind the open-source work Pixelation builds on", style = MaterialTheme.typography.titleLarge)
+                    Text("names behind the open-source work PXLnation builds on", style = MaterialTheme.typography.titleLarge)
                 }
             }
         }
@@ -109,7 +109,7 @@ private fun people(n: Int) = if (n == 1) "1 person" else "$n people"
             item("lh") { Heading("Libraries inside this app") }
             val libs = listOf(Triple("Jetpack Compose and AndroidX", "The Android Open Source Project\nApache 2.0", "Apache 2.0"), Triple("Kotlin", "JetBrains and contributors\nApache 2.0", "Apache 2.0"),
                 Triple("Conscrypt", "Google and the Android Open Source Project\nApache 2.0", "Conscrypt"), Triple("ZXing", "The ZXing authors\nApache 2.0", "Apache 2.0"), Triple("Bouncy Castle", "The Legion of the Bouncy Castle Inc.\nBouncy Castle License", "Bouncy Castle"),
-                Triple("Google Sans Flex", "Google LLC\nOFL 1.1", "Google Sans Flex"), Triple("Pixelation", "This app\nGPLv3", "Pixelation"))
+                Triple("Google Sans Flex", "Google LLC\nOFL 1.1", "Google Sans Flex"), Triple("PXLnation", "This app\nGPLv3", "PXLnation"))
             itemsIndexed(libs) { i, l -> SegmentRow(i, libs.size, l.first, l.second, Modifier.padding(bottom = 3.dp), { reading = l.third }) { Letter(l.first, i, it) } }
         }
     }

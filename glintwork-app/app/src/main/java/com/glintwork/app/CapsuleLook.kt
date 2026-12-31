@@ -42,7 +42,7 @@ class CapLook private constructor(c: Context) {
     // Touch
     val touch = Group(p, "touch")
     var tap by touch.keep("tap", "cap:open"); var twice by touch.keep("twice", "none"); var hold by touch.keep("hold", "none")
-    var left by touch.keep("left", "none"); var right by touch.keep("right", "none"); var down by touch.keep("down", "shade"); var buzz by touch.keep("buzz", 2)
+    var left by touch.keep("left", "none"); var right by touch.keep("right", "none"); var down by touch.keep("down", "shade"); var buzz by touch.keep("buzz", 2); var always by touch.keep("always", true)
     // Behavior
     val ways = Group(p, "ways")
     var closes by ways.keep("closes", 8); var paused by ways.keep("paused", 10); var landscape by ways.keep("landscape", false); var lock by ways.keep("lock", false); var circles by ways.keep("circles", 0)
@@ -97,10 +97,11 @@ private class CapMotion(val speed: Float, val bounce: Int) : MotionScheme {
     val c = LocalContext.current; val app = LookChoice.get(c)
     PixelationTheme(app, dark = !bright(k.backColor(c, song))) {
         val s = MaterialTheme.colorScheme; val own = k.accent
-        val colors = if (own == 0) s else s.copy(primary = Color(own), onPrimary = if (bright(own)) Color(0xFF10211D) else Color.White)
+        val tint by androidx.compose.animation.animateColorAsState(if (own == 0) s.primary else Color(own), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "accent")
+        val colors = s.copy(primary = tint, onPrimary = if (own == 0) s.onPrimary else if (bright(own)) Color(0xFF10211D) else Color.White)
         val motion = if (k.speed == 100 && k.bounce < 0) MaterialTheme.motionScheme else remember(k.speed, k.bounce) { CapMotion(k.speed / 100f, k.bounce) }
-        val d = LocalDensity.current
-        MaterialExpressiveTheme(colorScheme = colors, motionScheme = motion) { CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * k.text / 100f), content = content) }
+        val d = LocalDensity.current; val text by androidx.compose.animation.core.animateFloatAsState(k.text / 100f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "text")
+        MaterialExpressiveTheme(colorScheme = colors, motionScheme = motion) { CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * text), content = content) }
     }
 }
 
@@ -122,9 +123,10 @@ private fun DrawScope.effect(kind: String, color: Color, t: Float) { when (kind)
 } }
 
 /** The outline, or how far the song, timer or download has come. */
-fun DrawScope.capLine(k: CapLook, round: Float, part: Float?, accent: Color) {
-    if (k.line == 0) return
-    val o = k.line.dp.toPx(); val color = if (k.lineColor != 0) Color(k.lineColor) else if (part != null) accent else Color.White.copy(alpha = .10f + .08f * (k.line - 1))
+fun DrawScope.capLine(wide: Float, ink: Color, round: Float, part: Float?, accent: Color) {
+    if (wide < .02f) return
+    // Between automatic and a color of your own, both are there for a moment.
+    val o = wide.dp.toPx(); val auto = if (part != null) accent else Color.White.copy(alpha = (.10f + .08f * (wide - 1)).coerceIn(.02f, 1f)); val color = if (ink.alpha <= 0f) auto else androidx.compose.ui.graphics.lerp(auto, ink.copy(alpha = 1f), ink.alpha)
     val r = CornerRadius((round - o / 2).coerceAtLeast(0f)); val box = androidx.compose.ui.geometry.RoundRect(o / 2, o / 2, size.width - o / 2, size.height - o / 2, r)
     if (part == null) { drawRoundRect(color, Offset(o / 2, o / 2), Size(size.width - o, size.height - o), r, Stroke(o)); return }
     val all = Path().apply { addRoundRect(box) }; val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(all, true) }; val done = Path(); m.getSegment(0f, m.length * part.coerceIn(0f, 1f), done)

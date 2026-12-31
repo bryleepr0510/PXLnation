@@ -39,7 +39,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.toPath
 
 @Composable fun HomeScreen(open: (String) -> Unit) { val across = if (LocalDensity.current.fontScale > 1.4f) 1 else 2; val cap = Capsule.get(LocalContext.current)
-    var missing by remember { mutableStateOf(cap.missing()) }; androidx.lifecycle.compose.LifecycleResumeEffect(cap.live, cap.hears, cap.on) { missing = cap.missing(); onPauseOrDispose { } }; Page("Pixelation", null, action = {
+    var missing by remember { mutableStateOf(cap.missing()) }; androidx.lifecycle.compose.LifecycleResumeEffect(cap.live, cap.hears, cap.on) { missing = cap.missing(); onPauseOrDispose { } }; Page("PXLnation", null, action = {
     FilledTonalIconButton({ open("settings/gear") }, IconButtonDefaults.shapes(), Modifier.size(56.dp, 48.dp).growsFrom("settings/gear")) { Icon(Icons.gear, "Settings") }
 }) {
     // Only while it needs you. Once it runs, it lives in Settings.
@@ -91,9 +91,9 @@ private val Hues = mapOf( // light card, text on it, dark card, text on it
         item { Text(s.about, Modifier.rise(0).padding(horizontal = 8.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
         item { Heading("Modules", Modifier.rise(1)) }
         itemsIndexed(s.modules) { i, m ->
-            SegmentRow(i, s.modules.size, m.name, if (m.route != null) "Ready, ${m.access.label.lowercase()}" else "Planned, ${m.access.label.lowercase()}",
+            SegmentRow(i, s.modules.size, m.name, m.what,
                 Modifier.padding(bottom = 3.dp).rise(i + 2).growsFrom("${m.route ?: "none/${m.name}"}/row"), m.route?.let { r -> { open("$r/row") } }) {
-                val (card, ink) = hue(s); Blob(s.shape, 48.dp, card, ink, it) { LineIcon(s.icon, 22.dp) }
+                val (card, ink) = hue(s); Blob(s.shape, 48.dp, card, ink, it) { LineIcon(m.icon ?: s.icon, 22.dp) }
             }
         }
         val from = s.modules.mapNotNull { it.from }.distinct()
@@ -113,20 +113,22 @@ private val motionAbout = listOf("Quick and steady, with almost no bounce.", "Th
     // Each row shows what is chosen now, so most visits end here.
     Page("Settings", back, Modifier.growsFrom(route)) {
         item { Heading("Appearance", Modifier.rise(0)) }
-        item { SegmentRow(0, 1, "Look", "${Motions[look.motion]} motion, ${if (look.wallpaper) "wallpaper" else "Pixelation"} colors", Modifier.rise(1).growsFrom("look/row"), { open("look/row") }) {
+        item { SegmentRow(0, 1, "Look", "${Motions[look.motion]} motion, ${if (look.wallpaper) "wallpaper" else "PXLnation"} colors", Modifier.rise(1).growsFrom("look/row"), { open("look/row") }) {
             Blob(MaterialShapes.Cookie9Sided, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.drop, 22.dp) } } }
         item { Heading("Access", Modifier.rise(2)) }
-        item { SegmentRow(0, 2, "Helper", if (Link.helper != null) "Running" else "Not running. Some modules need it", Modifier.rise(3).padding(bottom = 3.dp).growsFrom("setup/row"), { open("setup/row") }) {
+        item { SegmentRow(0, 3, "Helper", if (Link.helper != null) "Running" else "Not running. Some modules need it", Modifier.rise(3).padding(bottom = 3.dp).growsFrom("setup/row"), { open("setup/row") }) {
             Blob(MaterialShapes.Cookie7Sided, 48.dp, c.tertiaryContainer, c.onTertiaryContainer, it) { LineIcon(if (Link.helper != null) Icons.check else Icons.wifi, 22.dp) } } }
-        item { SegmentRow(1, 2, "Android permissions", "Opens Android's page for Pixelation", Modifier.rise(4), { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } }) {
+        item { BackgroundRow(1, 3, Modifier.rise(4).padding(bottom = 3.dp)) }
+        item { SegmentRow(2, 3, "Android permissions", "Opens Android's page for PXLnation", Modifier.rise(4), { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } }) {
             Blob(MaterialShapes.Cookie6Sided, 48.dp, c.tertiaryContainer, c.onTertiaryContainer, it) { LineIcon(Icons.shield, 22.dp) } } }
-        item { Heading("About", Modifier.rise(5)) }
-        item { SegmentRow(0, 3, "Backup", "Save or restore how you set things up", Modifier.rise(6).padding(bottom = 3.dp).growsFrom("backup/row"), { open("backup/row") }) {
+        item { Heading("Your setup", Modifier.rise(5)) }
+        item { SegmentRow(0, 2, "Backup", "Save or restore how you set things up", Modifier.rise(6).padding(bottom = 3.dp).growsFrom("backup/row"), { open("backup/row") }) {
             Blob(MaterialShapes.Cookie9Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.down, 22.dp) } } }
-        item { SegmentRow(1, 3, "Credits and licenses", "$names names behind this app", Modifier.rise(6).padding(bottom = 3.dp).growsFrom("credits/row"), { open("credits/row") }) {
-            Blob(MaterialShapes.Sunny, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.heart, 22.dp) } } }
-        item { SegmentRow(2, 3, "Updates", Updates.get(ctx).let { u -> u.found?.let { "Version ${it.name} is ready" } ?: "Version ${u.name}" }, Modifier.rise(7).growsFrom("updates/row"), { open("updates/row") }) {
+        item { SegmentRow(1, 2, "Updates", Updates.get(ctx).let { u -> u.found?.let { "Version ${it.name} is ready" } ?: "Version ${u.name}" }, Modifier.rise(7).growsFrom("updates/row"), { open("updates/row") }) {
             Blob(MaterialShapes.Clover4Leaf, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.grid, 22.dp) } } }
+        item { Heading("About", Modifier.rise(8)) }
+        item { SegmentRow(0, 1, "Credits", "$names names behind this app", Modifier.rise(8).growsFrom("credits/row"), { open("credits/row") }) {
+            Blob(MaterialShapes.Sunny, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.heart, 22.dp) } } }
     }
 }
 
@@ -152,7 +154,7 @@ private val Motions = listOf("Calm", "Expressive", "Bouncy")
         item { Heading("Colors", Modifier.rise(4)) }
         item {
             Column(Modifier.rise(5).selectableGroup(), Arrangement.spacedBy(3.dp)) {
-                listOf(Triple("Pixelation", "Pine and mint", false), Triple("Wallpaper", "Match the rest of your phone", true)).forEachIndexed { i, (t, s, wall) ->
+                listOf(Triple("PXLnation", "Pine and mint", false), Triple("Wallpaper", "Match the rest of your phone", true)).forEachIndexed { i, (t, s, wall) ->
                     val on = look.wallpaper == wall
                     val pop = animateFloatAsState(if (on) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "check")
                     SegmentRow(i, 2, t, s, Modifier.semantics { selected = on; role = Role.RadioButton }, { look.wallpaper = wall; buzz.performHapticFeedback(HapticFeedbackType.Confirm) }, trailing = {

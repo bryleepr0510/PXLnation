@@ -126,7 +126,7 @@ fun feel(c: Context, kind: String) { val vib = c.getSystemService(VibratorManage
 class Awake(private val s: AccessibilityService) {
     private val wm = s.getSystemService(WindowManager::class.java); private var v: View? = null
     fun set(on: Boolean) {
-        if (on && v == null) runCatching { val n = View(s); wm.addView(n, LP(1, 1, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_KEEP_SCREEN_ON, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.LEFT; title = "Pixelation keep screen on" }); v = n }
+        if (on && v == null) runCatching { val n = View(s); wm.addView(n, LP(1, 1, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_KEEP_SCREEN_ON, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.LEFT; title = "PXLnation keep screen on" }); v = n }
         else if (!on) { v?.let { runCatching { wm.removeViewImmediate(it) } }; v = null }
     }
 }
@@ -147,7 +147,7 @@ class Pocket(private val s: AccessibilityService, private val scope: CoroutineSc
         if (s.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL) return
         if (Alerts.get(s).pocketLock && !s.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return
         val n = Cover(s) { let = true; clear() }
-        runCatching { wm.addView(n, LP(LP.MATCH_PARENT, LP.MATCH_PARENT, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE).apply { title = "Pixelation pocket"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }); v = n; Link.log("pocket covered") }
+        runCatching { wm.addView(n, LP(LP.MATCH_PARENT, LP.MATCH_PARENT, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE).apply { title = "PXLnation pocket"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }); v = n; Link.log("pocket covered") }
         wait = scope.launch { if (Alerts.get(s).pocketSleep == 0) return@launch; delay(Alerts.get(s).pocketSleep * 1000L); if (v != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN); wait = null }
     }
     private fun clear() { wait?.cancel(); wait = null; v?.let { runCatching { wm.removeViewImmediate(it) } }; v = null }

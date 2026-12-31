@@ -51,7 +51,8 @@ val TouchLights = listOf("none" to "None", "sparkle" to "Sparkles", "soft" to "S
 fun Modifier.touchLight(k: CapLook, color: Color, corner: () -> Float): Modifier = if (k.light == "none") this else composed {
     val shader = remember { RuntimeShader(TOUCH) }; val lens = remember { RuntimeShader(BEND) }; val on = remember { Animatable(0f) }; var down by remember { mutableStateOf(false) }
     var at by remember { mutableStateOf(Offset.Zero) }; val time = remember { mutableFloatStateOf(0f) }; val kind = TouchLights.indexOfFirst { it.first == k.light } - 1
-    LaunchedEffect(down) { on.animateTo(if (down) 1f else 0f, tween(if (down) 120 else 450)) }
+    val press = androidx.compose.material3.MaterialTheme.motionScheme.fastEffectsSpec<Float>(); val let = androidx.compose.material3.MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    LaunchedEffect(down) { on.animateTo(if (down) 1f else 0f, if (down) press else let) }
     val busy by remember { derivedStateOf { on.value > 0f || down } }
     if (busy) LaunchedEffect(Unit) { val from = withFrameNanos { it }; while (true) withFrameNanos { time.floatValue = (it - from) / 1e9f } }
     pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(PointerEventPass.Initial); e.changes.firstOrNull()?.let { if (it.pressed) at = it.position }; down = e.changes.any { it.pressed } } } }
@@ -86,8 +87,8 @@ half4 main(float2 p) {
 }"""
 val Surfaces = listOf("plain" to "Fade", "sparkle" to "Sparkles", "soft" to "Mist", "prism" to "Rainbow", "waves" to "Waves", "line" to "Line")
 class Spread { private val s = RuntimeShader(SPREAD)
-    fun of(k: GlowLook, w: Float, h: Float, corner: Float, inset: Float, t: Float, d: Float, color: Int, from: Float, to: Float, comet: Boolean, swell: Float) = s.apply {
+    fun of(kind: String, where: String, deep: Float, wide: Float, much: Float, grain: Float, second: Int, w: Float, h: Float, corner: Float, inset: Float, t: Float, d: Float, color: Int, from: Float, to: Float, comet: Boolean, swell: Float) = s.apply {
         setFloatUniform("swell", swell)
-        setFloatUniform("size", w, h); setFloatUniform("t", t); setFloatUniform("corner", corner); setFloatUniform("inset", inset); setFloatUniform("deep", (k.deep * d).coerceAtLeast(1f)); setFloatUniform("core", k.wide * d); setFloatUniform("d", d); setFloatUniform("much", k.much / 100f); setFloatUniform("grain", d * k.grain / 10f)
-        setFloatUniform("kind", (Surfaces.indexOfFirst { it.first == k.kind } - 1).toFloat()); setFloatUniform("from", from); setFloatUniform("to", to); setFloatUniform("comet", if (comet) 1f else 0f); setFloatUniform("where", listOf("all", "sides", "top", "bottom").indexOf(k.where).toFloat())
-        setColorUniform("tint", color); setColorUniform("second", if (k.second != 0) k.second else color) } }
+        setFloatUniform("size", w, h); setFloatUniform("t", t); setFloatUniform("corner", corner); setFloatUniform("inset", inset); setFloatUniform("deep", (deep * d).coerceAtLeast(1f)); setFloatUniform("core", (wide * d).coerceAtLeast(0f)); setFloatUniform("d", d); setFloatUniform("much", (much / 100f).coerceIn(0f, 1f)); setFloatUniform("grain", (d * grain / 10f).coerceAtLeast(.1f))
+        setFloatUniform("kind", (Surfaces.indexOfFirst { it.first == kind } - 1).toFloat()); setFloatUniform("from", from); setFloatUniform("to", to); setFloatUniform("comet", if (comet) 1f else 0f); setFloatUniform("where", listOf("all", "sides", "top", "bottom").indexOf(where).toFloat())
+        setColorUniform("tint", color); setColorUniform("second", second) } }

@@ -87,7 +87,7 @@ class Updates private constructor(private val c: Context) {
                 while (true) { val n = s.read(b); if (n < 0) break; got += n; check(got <= r.size) { "too long" }; hash.update(b, 0, n); o.write(b, 0, n)
                     (got.toFloat() / r.size).let { if (it - progress >= .01f || it == 1f) progress = it } } } } ?: error("gone")
             if (got != r.size || hash.digest().joinToString("") { "%02x".format(it) } != r.sha) { fail("The download was damaged, so it was not used. Try again.", "wrong checksum, $got of ${r.size}"); return false }
-            val why = wrong(f, r); if (why != null) { fail("This file isn't a real Pixelation update, so it was not used.", "refused: $why"); return false }
+            val why = wrong(f, r); if (why != null) { fail("This file isn't a real PXLnation update, so it was not used.", "refused: $why"); return false }
             stage = Stage.Installing; install(f, r); return true
         } catch (e: Exception) { fail("The download didn't finish. Try again.", "get failed: $e"); return false }
         finally { dir.deleteRecursively() }
@@ -115,19 +115,19 @@ class Updates private constructor(private val c: Context) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> { val ask = i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
                 Link.log("update: Android asks first"); stage = Stage.Found
                 // On screen Android's question can open right away. Otherwise a notification leads to it.
-                if (onScreen) runCatching { c.startActivity(ask) } else tell("Finish the update", "Android wants your OK to install Pixelation ${found?.name.orEmpty()}.", PendingIntent.getActivity(c, 62, ask, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
+                if (onScreen) runCatching { c.startActivity(ask) } else tell("Finish the update", "Android wants your OK to install PXLnation ${found?.name.orEmpty()}.", PendingIntent.getActivity(c, 62, ask, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
             PackageInstaller.STATUS_FAILURE_ABORTED -> { Link.log("update: said no"); stage = Stage.Found }
             else -> fail(if (s == PackageInstaller.STATUS_FAILURE_STORAGE) "There isn't enough free space for the update." else "Android didn't accept the update. Your version still works.", "refused by Android: $s ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
         } }
     /** Called by the new version right after it replaced the old one. */
     fun arrived() { val n = p.getString("installing", null) ?: return; p.edit().remove("installing").apply(); if (n != name) return; Link.log("update: now $name")
-        tell("Pixelation is up to date", "Version $name is installed. Your settings are as you left them.", page()) }
+        tell("PXLnation is up to date", "Version $name is installed. Your settings are as you left them.", page()) }
 
     /** The daily look. Returns true when it should come back once the phone is resting. */
     fun daily(resting: Boolean): Boolean {
         if (mode == "off" || !look()) return false; val r = found ?: return false
         if (mode == "auto" && allowed) { if (!resting && c.getSystemService(PowerManager::class.java).isInteractive) return true; get(); return false }
-        if (told != r.code) { told = r.code; tell("Pixelation ${r.name} is ready", "Tap to see what's new and update.", page()) }
+        if (told != r.code) { told = r.code; tell("PXLnation ${r.name} is ready", "Tap to see what's new and update.", page()) }
         return false }
     fun plan() { val j = c.getSystemService(JobScheduler::class.java)
         if (mode == "off") { j.cancel(DAILY); j.cancel(RESTING); return }
@@ -145,7 +145,7 @@ class Updates private constructor(private val c: Context) {
             check(BuildConfig.DEBUG && at.toString().startsWith("$SITE/") || at.protocol == "https" && (at.host == "api.github.com" || at.host == "github.com" || at.host.endsWith(".githubusercontent.com"))) { "unknown server ${at.host}" }
             val h = at.openConnection() as HttpURLConnection
             try {
-                h.instanceFollowRedirects = false; h.connectTimeout = 15_000; h.readTimeout = 30_000; h.setRequestProperty("User-Agent", "Pixelation"); if (at.host == "api.github.com") h.setRequestProperty("Accept", "application/vnd.github+json")
+                h.instanceFollowRedirects = false; h.connectTimeout = 15_000; h.readTimeout = 30_000; h.setRequestProperty("User-Agent", "PXLnation"); if (at.host == "api.github.com") h.setRequestProperty("Accept", "application/vnd.github+json")
                 when (val code = h.responseCode) { 200 -> return h.inputStream.use { use(it, h.contentLengthLong) }; 404 -> return null
                     301, 302, 303, 307, 308 -> at = URL(at, h.getHeaderField("Location")); else -> error("answer $code") }
             } finally { h.disconnect() }

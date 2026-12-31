@@ -39,7 +39,7 @@ private val EdgeStage = Color(0xFF17483F); private val EdgeMint = Color(0xFF8AD6
 /** On and off for modules that need Accessibility. Off and not set up yet leads to the guide. */
 @Composable fun Main(on: Boolean, why: String, guide: String, open: (String) -> Unit, hears: Boolean = true, change: (Boolean) -> Unit) {
     val cap = Capsule.get(LocalContext.current); val ready = cap.live && (hears || cap.hears)
-    SwitchCard(on && ready, if (on && ready) "On" else "Off", if (!ready) "Needs a quick setup first" else if (on) why else "", Modifier.rise(1).padding(top = 12.dp)) { if (!ready) { change(true); open("capsetup/$guide") } else change(it) }
+    SwitchCard(on && ready, if (on && ready) "On" else "Off", if (!ready) "Needs a quick setup first" else if (on) why else "", Modifier.rise(1)) { if (!ready) { change(true); open("capsetup/$guide") } else change(it) }
 }
 fun LazyListScope.about(can: String, project: String, by: String, open: (String) -> Unit) {
     item { Heading("About this module") }
@@ -54,10 +54,12 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
 @Composable fun Pick(i: Int, n: Int, title: String, sub: String, icon: ImageVector, go: () -> Unit) { val c = MaterialTheme.colorScheme
     SegmentRow(i, n, title, sub, onClick = go) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(icon, 22.dp) } } }
 @Composable fun Amount(title: String, value: Int, range: IntRange, say: String, set: (Int) -> Unit) {
-    // Saved when the finger lifts, shown while it moves.
+    // A soft tick at both ends and at the value the app came with, so you can feel where it was.
+    val buzz = androidx.compose.ui.platform.LocalHapticFeedback.current; var last by remember { mutableStateOf<Int?>(null) }
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(6.dp), MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(20.dp, 12.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(title, style = MaterialTheme.typography.titleMedium); Text(say, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-        Slider(value.toFloat(), { set(it.toInt()) }, Modifier.semantics { contentDescription = title }, valueRange = range.first.toFloat()..range.last.toFloat())
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(title, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleMedium); Text(say, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        Slider(value.toFloat(), { val v = it.toInt(); if (v != last) { val moved = v != value; last = v; Kept.home = false; set(v)
+            if (moved && (v == range.first || v == range.last || Kept.home)) buzz.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick) } }, Modifier.semantics { contentDescription = title; stateDescription = say }, valueRange = range.first.toFloat()..range.last.toFloat(), onValueChangeFinished = { last = null })
     } }
 }
 
@@ -65,7 +67,7 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
     val ctx = LocalContext.current; val x = Extras.get(ctx); val m = MaterialTheme.motionScheme
     Page("Edge swipes", back, Modifier.growsFrom(route)) {
         item { // A small phone with the strips where they really are.
-            Surface(Modifier.rise(0).fillMaxWidth().height(280.dp).semantics { contentDescription = "Preview of where the strips are" }, RoundedCornerShape(48.dp), EdgeStage) {
+            Surface(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(280.dp).semantics { contentDescription = "Preview of where the strips are" }, RoundedCornerShape(48.dp), EdgeStage) {
                 Box(contentAlignment = Alignment.Center) { BoxWithConstraints(Modifier.size(116.dp, 248.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF0C2A25)).border(2.dp, EdgeMint.copy(.5f), RoundedCornerShape(24.dp))) {
                     listOf(x.left, x.right).forEach { s ->
                         val h by animateDpAsState(maxHeight * (s.tall / 860f), m.fastSpatialSpec(), label = "h"); val w by animateDpAsState(if (s.on) 9.dp else 0.dp, m.fastSpatialSpec(), label = "w")
@@ -89,7 +91,7 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
                     Amount("Length", s.tall, 80..200, "${(s.tall - 80) * 100 / 120}%") { s.tall = it }
                 }
             } }
-            if (s.on) item { Column { Heading("$name: slide along it"); Choices(listOf("volume" to "Volume", "bright" to "Brightness", "acts" to "Two actions", "none" to "Nothing"), s.to) { s.to = it }; if (s.to == "bright" && Link.helper == null) Note("Brightness needs the helper. Start it from Settings in Pixelation.") } }
+            if (s.on) item { Column { Heading("$name: slide along it"); Choices(listOf("volume" to "Volume", "bright" to "Brightness", "acts" to "Two actions", "none" to "Nothing"), s.to) { s.to = it }; if (s.to == "bright" && Link.helper == null) Note("Brightness needs the helper. Start it from Settings in PXLnation.") } }
         }
         item { Heading("How it looks") }
         item { Toggle(0, 1, "Show the strips", if (x.seen) "A thin line on the edge" else "Hidden until you touch them", Icons.light, x.seen) { x.seen = it } }
@@ -166,7 +168,7 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
 /** The edge light while the screen is off. */
 @Composable fun DarkScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val c = LocalContext.current; val x = Extras.get(c); val live = Capsule.get(c).live
-    Page("Dark screen", back, Modifier.growsFrom(route)) {
+    Page("Dark screen options", back, Modifier.growsFrom(route)) {
         item { SwitchCard(x.glowDark, if (x.glowDark) "On" else "Off", if (x.glow) "" else "Edge lighting is off, so nothing lights up", Modifier.rise(1)) { x.glowDark = it } }
         if (live) item { Column(Modifier.rise(2).padding(top = 12.dp)) { Button({ DarkLight.preview(c) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Try it with the screen off", style = MaterialTheme.typography.titleMedium) }; Note("This locks your phone. The light follows a moment later.") } }
         item { Heading("The light", Modifier.rise(3)) }
@@ -186,12 +188,14 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
 }
 /** The top of a small phone, lit by the same code as the real edge. */
 @Composable private fun GlowPreview(k: GlowLook) {
-    val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }; val t = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(k.move, k.speed, k.times) { if (moves) while (true) { val from = withFrameNanos { it }; val long = k.total * 1_000_000f; do { val n = withFrameNanos { it }; t.floatValue = ((n - from) / long).coerceAtMost(1f) } while (t.floatValue < 1f); kotlinx.coroutines.delay(500) } }
-    val d = androidx.compose.ui.platform.LocalDensity.current.density; val painter = remember(d) { GlowPainter(k, d * .5f) }
-    Surface(Modifier.rise(0).fillMaxWidth().height(280.dp).semantics { contentDescription = "Preview of the edge light" }, RoundedCornerShape(48.dp), EdgeStage) { Box(contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.size(156.dp, 248.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF07120F))) {
-            drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, (if (k.round > 0) k.round.dp * .5f else 28.dp).toPx(), t.floatValue, if (k.color != 0) k.color else 0xFFFFC23D.toInt(), !moves) } }
+    val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }; val t = remember { mutableFloatStateOf(0f) }; val clock = remember { mutableFloatStateOf(0f) }; val glide = remember { Glide() }
+    // Each new movement starts from its beginning. A new speed carries on from where the light is.
+    LaunchedEffect(k.move) { if (moves) { var rest = 0f; t.floatValue = 0f; while (true) withFrameNanos { val dt = glide.tick(it); clock.floatValue = (clock.floatValue + dt) % 600f; if (rest > 0f) { rest -= dt; if (rest <= 0f) t.floatValue = 0f } else { t.floatValue = (t.floatValue + dt * 1000f / k.total).coerceAtMost(1f); if (t.floatValue >= 1f) rest = .5f } } } }
+    val d = androidx.compose.ui.platform.LocalDensity.current.density
+    Surface(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(280.dp).semantics { contentDescription = "Preview of the edge light" }, RoundedCornerShape(48.dp), EdgeStage) { Box(contentAlignment = Alignment.Center) {
+        Blend(Triple(k.kind, k.move, k.where), Modifier.size(156.dp, 248.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF07120F))) { now -> val painter = remember(d) { GlowPainter(k, d * .5f, glide, now) }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { val at = t.floatValue; painter.clock = clock.floatValue
+                drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, glide.num("round", (if (k.round > 0) k.round.dp * .5f else 28.dp).toPx()).coerceAtLeast(0f), at, glide.color("color", if (k.color != 0) k.color else 0xFFFFC23D.toInt()), !moves) } } }
     } }
 }
 
@@ -207,7 +211,7 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
         item { Heading("Feel") }
         item { Column(Modifier.clip(RoundedCornerShape(24.dp))) { Amount("How long to hold", x.holdFor, 300..1000, "${x.holdFor / 1000f} s") { x.holdFor = it / 50 * 50 } } }
         item { VibePick("Vibration", x.keyBuzz) { x.keyBuzz = it } }
-        item { Text("A short press still changes the volume. With a double press set, it waits a moment for the second one. Holding no longer slides it all the way. The buttons work as usual during calls, alarms and in the camera, and when the screen is off.", Modifier.padding(8.dp, 16.dp, 8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        item { Note("A short press still changes the volume. With a double press set, it waits a moment for the second one. Holding no longer slides it all the way. The buttons work as usual during calls, alarms and in the camera, and when the screen is off.") }
         about("Button presses, and keys on a connected keyboard, while this is on. It only looks at the volume buttons, and saves nothing.", "Essentials", "By Sameera Sandakelum and contributors, MIT", open)
     }
 }

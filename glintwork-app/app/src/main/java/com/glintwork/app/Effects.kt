@@ -1,7 +1,7 @@
 /*
  * From Pixel Halo, core/Effects.kt and core/Look.kt.
  * Copyright (c) 2026 shashankanil. MIT License, see assets/licenses/Pixel Halo.txt.
- * Changed for Pixelation on 2026-12-29: kept four effects and removed the rest.
+ * Changed for PXLnation on 2026-12-29: kept four effects and removed the rest.
  * Changed on 2026-12-30: a color for each light, speed, comet length and direction. Added Chase, Wave and Rainbow.
  */
 package com.glintwork.app

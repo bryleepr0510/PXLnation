@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,9 +33,15 @@ private fun clock() = TimerItem(Timing("ex", "Timer", android.os.SystemClock.ela
 private fun examples() = listOf("Music" to Example, "Two at once" to Show(listOf(Example.items[0], clock())), "Timer" to Show(listOf(clock())),
     "Message" to Show(listOf(NoteItem("ex", "note", "", "Sam", "Are we still on for lunch?", 0, null, emptyList(), null, null, null, null))), "Charging" to Show(listOf(PowerItem(Power(72, 38)))))
 
+/** What the stage shows. Kept here, so it stays the same when you move between the capsule's pages. */
+private object OnStage { var which by mutableIntStateOf(0); var peek by mutableStateOf(false); var seen = 0L }
+
 /** The same capsule as the real one, on a small stage. It uses every option as you change it. */
 @Composable private fun Stage(k: CapLook, start: Int = 0) {
-    val all = remember { examples() }; var which by rememberSaveable { mutableIntStateOf(start) }; var peek by remember { mutableStateOf(false) }; val buzz = LocalHapticFeedback.current; val show = arrange(all[which].second.items, k)
+    val all = remember { examples() }; var which by OnStage::which; var peek by OnStage::peek; val m = MaterialTheme.motionScheme; val quiet = remember { mutableStateOf(false) }
+    // Fresh when you come from elsewhere, unchanged when you come from another page of the capsule.
+    val stays = remember { android.os.SystemClock.uptimeMillis().let { val s = it - OnStage.seen < 1500; if (!s) { which = start; peek = false } else if (start != 0) which = start; s } }; DisposableEffect(Unit) { onDispose { OnStage.seen = android.os.SystemClock.uptimeMillis() } }; LaunchedEffect(Unit) { while (true) { OnStage.seen = android.os.SystemClock.uptimeMillis(); kotlinx.coroutines.delay(1000) } }
+    val buzz = LocalHapticFeedback.current; val show = arrange(all[which].second.items, k)
     // Changing how the open card looks opens it, so you can see the change.
     LaunchedEffect(Unit) { snapshotFlow { listOf(k.openWide, k.openRound, k.effect, k.opens) }.collect { if (it != first.value) { if (first.value != null) peek = true; first.value = it } } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -42,8 +49,9 @@ private fun examples() = listOf("Music" to Example, "Two at once" to Show(listOf
         val keep = Modifier.pointerInput(Unit) { awaitEachGesture { val from = awaitFirstDown(false).position; var slides = false; while (true) { val e = awaitPointerEvent(); if (e.changes.none { it.pressed }) break
             // A wobble during a tap is not a slide yet. This decides just before the page would.
             if (!slides) slides = (e.changes.first().position - from).getDistance() > viewConfiguration.touchSlop * .7f; if (slides) e.changes.forEach { if (it.positionChanged()) it.consume() } } } }
-        Surface(Modifier.rise(0).then(keep).fillMaxWidth().height(if (which == 1) 340.dp else 248.dp).semantics { contentDescription = "Preview of the capsule" }, RoundedCornerShape(48.dp), Color(0xFF17483F)) { Box {
-            CapTheme(k, show.song) { Island(show, k, true, peek, (22 + k.dy).coerceAtLeast(4).dp, 38.dp * (k.tall / 100f), Hands({ peek = !peek; buzz.performHapticFeedback(HapticFeedbackType.Confirm) }, { peek = false }, { peek = true }, {}, { peek = true })) }
+        val high by animateDpAsState(if (which == 1) 340.dp else 248.dp, m.defaultSpatialSpec(), label = "stage"); val tall by animateDpAsState(38.dp * (k.tall / 100f), m.defaultSpatialSpec(), label = "tall"); val top by animateDpAsState((22 + k.dy).coerceAtLeast(4).dp, m.defaultSpatialSpec(), label = "top")
+        Surface(Modifier.staysPut("capsule stage").then(if (stays) Modifier else Modifier.rise(0)).then(keep).fillMaxWidth().height(high).semantics { contentDescription = "Preview of the capsule" }, RoundedCornerShape(48.dp), Color(0xFF17483F)) { Box {
+            CapTheme(k, show.song) { CompositionLocalProvider(LocalOpening provides if (stays) quiet else LocalOpening.current) { Island(show, k, true, peek, top, tall, Hands({ peek = !peek; buzz.performHapticFeedback(HapticFeedbackType.Confirm) }, { peek = false }, { peek = true }, {}, { peek = true }), out0 = stays) } }
             Box(Modifier.align(Alignment.TopCenter).padding(top = 34.dp).size(14.dp).background(Color(0xFF26302E), CircleShape))
             Text(if (peek) "Tap to close" else "Tap the capsule", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp).clearAndSetSemantics {}, Color(0xFFB9F6E3), style = MaterialTheme.typography.labelMedium)
         } }
@@ -61,12 +69,12 @@ private val first = mutableStateOf<List<Any>?>(null)
         item { Stage(k) }
         item { SwitchCard(cap.showing, if (cap.showing) "On" else "Off", if (!cap.live) "Needs a quick setup first" else if (!cap.on) "" else if (deaf) "One step left. It can't show music or messages yet" else "It appears when something is happening", Modifier.rise(1).padding(top = 12.dp)) { if (!cap.live) { cap.on = true; open("capsetup/card") } else cap.on = it } }
         if (cap.showing && deaf) item { Button({ open("capsetup/card") }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Allow notification access", style = MaterialTheme.typography.titleMedium) } }
-        if (cap.showing) item { Button({ scope.launch { cap.example = false; delay(60); cap.example = true; delay(7000); cap.example = false } }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Show an example at the camera", style = MaterialTheme.typography.titleMedium) } }
+        if (cap.showing) item { Button({ scope.launch { cap.example = false; delay(60); cap.example = true; delay(7000); cap.example = false } }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Show an example", style = MaterialTheme.typography.titleMedium) } }
         item { Heading("Make it yours", Modifier.rise(3)) }
         item { Column(Modifier.rise(4), Arrangement.spacedBy(3.dp)) {
             Pick(0, 8, "Size and place", "Width, height, position, corners", Icons.pill) { open("cap/size") }
             Pick(1, 8, "Colors and effects", "Background, accent, outline, moving effects", Icons.drop) { open("cap/look") }
-            Pick(2, 8, "Sides and music bars", "What sits left and right of the camera", Icons.note) { open("cap/sides") }
+            Pick(2, 8, "Sides and bars", "What sits left and right of the camera", Icons.note) { open("cap/sides") }
             Pick(3, 8, "Motion", "Speed, bounce and how it opens", Icons.next) { open("cap/motion") }
             Pick(4, 8, "Touch", "Tap, double tap, hold and swipes", Icons.swipe) { open("cap/touch") }
             Pick(5, 8, "Behavior", "Closing, order and apps", Icons.gear) { open("cap/ways") }
@@ -158,6 +166,7 @@ private val first = mutableStateOf<List<Any>?>(null)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { l.forEachIndexed { i, (id, n, icon) -> Pick(i, l.size, n, if (k.act(id) == "cap:open") "Open the capsule" else actName(x, k.act(id)), icon) { open("act/cap.$id") } } } }
                 item { Note("Swipe up always sends the capsule away." + if (k.twice != "none") " A single tap now waits a moment, to see if a second one follows." else "") }
                 if (listOf("tap", "twice", "hold", "left", "right", "down").none { k.act(it) == "cap:open" }) item { Note("Nothing opens the capsule now. Set one touch to Open the capsule.") }
+                item { Column(Modifier.padding(top = 16.dp)) { Toggle(0, 1, "Also while it's hidden", "Hold and Double tap work at the camera even when nothing is showing", Icons.camera, k.always) { k.always = it } } }
                 item { VibePick("Vibration", k.buzz) { k.buzz = it } }
                 looks(k.touch)
             }
@@ -187,7 +196,7 @@ private val first = mutableStateOf<List<Any>?>(null)
                     item { Toggle(0, 1, "Touch it while locked", "Music, volume, flashlight and timers. Anything else asks you to unlock", Icons.swipe, k.lockTouch) { k.lockTouch = it } }
                     item { Column(Modifier.padding(top = 3.dp)) { Stack { Amount("Lower on the lock screen", k.lockDown, 0..200, if (k.lockDown == 0) "Same place" else "${k.lockDown}") { k.lockDown = it } } } }
                 }
-                item { Note("Calls, downloads, replies, your cards and secret notifications never show while the phone is locked. Android's own call screen always stays clear.") }
+                item { Note("Calls, downloads, replies, your cards and secret notifications never show while the phone is locked. Android's own call screen always stays clear.", whole = true) }
                 looks(k.shut)
             }
             "shows" -> {

@@ -1,7 +1,7 @@
 /*
  * SelfAdb is adapted from Pixel Halo, adb/AdbClient.kt, and the start and pairing steps from adb/HelperLauncher.kt and adb/PairingService.kt.
  * Copyright (c) 2026 shashankanil. MIT License, see assets/licenses/Pixel Halo.txt.
- * Changed for Pixelation on 2026-12-29: key kept out of backups, new restart recovery, and a guide that follows each step.
+ * Changed for PXLnation on 2026-12-29: key kept out of backups, new restart recovery, and a guide that follows each step.
  */
 package com.glintwork.app
 
@@ -56,7 +56,7 @@ private class SelfAdb(c: Context) : AbsAdbConnectionManager() {
             cert = cf.inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
         } else {
             val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-            val name = X500Name("CN=Pixelation"); val now = System.currentTimeMillis(); val day = 86_400_000L
+            val name = X500Name("CN=PXLnation"); val now = System.currentTimeMillis(); val day = 86_400_000L
             cert = JcaX509CertificateConverter().getCertificate(JcaX509v3CertificateBuilder(name, BigInteger.valueOf(now),
                 Date(now - day), Date(now + 10_000 * day), name, pair.public).build(JcaContentSignerBuilder("SHA256withRSA").build(pair.private)))
             key = pair.private; kf.writeBytes(key.encoded); cf.writeBytes(cert.encoded)
@@ -64,7 +64,7 @@ private class SelfAdb(c: Context) : AbsAdbConnectionManager() {
     }
     override fun getPrivateKey() = key
     override fun getCertificate() = cert
-    override fun getDeviceName() = "Pixelation"
+    override fun getDeviceName() = "PXLnation"
 }
 
 const val LOCAL = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -104,7 +104,7 @@ object Wireless {
         return m.areNotificationsEnabled() && m.getNotificationChannel("setup")?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    const val FORGOTTEN = "Your phone no longer knows Pixelation, so it needs pairing again."
+    const val FORGOTTEN = "Your phone no longer knows PXLnation, so it needs pairing again."
     const val OFF = "Wireless debugging is off."
 
     @Volatile private var adb: SelfAdb? = null
@@ -134,7 +134,7 @@ object Wireless {
     /** Returns null when the helper is running, or what went wrong in plain words. */
     @Synchronized fun startHelper(c: Context, searchMs: Long): String? {
         if (Link.helper != null) return null
-        if (Build.VERSION.SDK_INT >= 37 && c.checkSelfPermission(LOCAL) != PackageManager.PERMISSION_GRANTED) return "Pixelation needs the Nearby devices permission."
+        if (Build.VERSION.SDK_INT >= 37 && c.checkSelfPermission(LOCAL) != PackageManager.PERMISSION_GRANTED) return "PXLnation needs the Nearby devices permission."
         val adb = adb(c)
         return try {
             val p = port(c, AdbMdns.SERVICE_TYPE_TLS_CONNECT, searchMs) ?: return OFF
@@ -258,7 +258,7 @@ class PairService : Service() {
                 Wireless.problem = trouble.orEmpty()
                 Wireless.step = if (trouble == null) Wireless.Step.Idle else Wireless.Step.Failed
                 if (bad != null) { checking = false; next(bad) } else {
-                    notes.notify(2, Wireless.note(this, if (trouble == null) "All set. Your phone is paired" else "Paired, but not running yet", (trouble?.plus(" ") ?: "") + "Tap here to go back to Pixelation.").build())
+                    notes.notify(2, Wireless.note(this, if (trouble == null) "All set. Your phone is paired" else "Paired, but not running yet", (trouble?.plus(" ") ?: "") + "Tap here to go back to PXLnation.").build())
                     finish()
                 }
             }
@@ -283,7 +283,7 @@ class RecoverService : Service() {
             }
             Link.log("recovery=${trouble ?: "ok"}")
             stopForeground(STOP_FOREGROUND_REMOVE)
-            if (trouble != null) getSystemService(NotificationManager::class.java).notify(2, Wireless.note(this, "HiLight is still off", "Tap here to fix it in Pixelation. $trouble").build())
+            if (trouble != null) getSystemService(NotificationManager::class.java).notify(2, Wireless.note(this, "HiLight is still off", "Tap here to fix it in PXLnation. $trouble").build())
             stopSelf()
         }
         return START_NOT_STICKY

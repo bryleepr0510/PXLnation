@@ -81,7 +81,7 @@ class Capsule private constructor(private val app: Context) {
     var moment by mutableStateOf<MomentItem?>(null); var level by mutableStateOf<VolumeItem?>(null); var net by mutableStateOf<NetItem?>(null)
     val showing get() = on && live
 
-    /** Set while the guide has sent someone to Settings, so Pixelation can come back by itself. */
+    /** Set while the guide has sent someone to Settings, so PXLnation can come back by itself. */
     private var waiting = 0L
     private var expected = 0
     fun expect(step: Int) { waiting = SystemClock.elapsedRealtime(); expected = step }

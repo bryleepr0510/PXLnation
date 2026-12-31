@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
 val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalPage = compositionLocalOf<AnimatedVisibilityScope?> { null }
 /** True while a screen is opening for the first time, so its rows spring in once and not again while scrolling. */
-private val LocalOpening = compositionLocalOf { mutableStateOf(false) as State<Boolean> }
+val LocalOpening = compositionLocalOf { mutableStateOf(false) as State<Boolean> }
 
 /** A card and the page it opens share a key, so one grows into the other. */
 @Composable fun Modifier.growsFrom(key: String): Modifier {
@@ -46,6 +46,13 @@ private val LocalOpening = compositionLocalOf { mutableStateOf(false) as State<B
     val page = LocalPage.current ?: return this
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.geometry.Rect>()
     return with(shared) { this@growsFrom.sharedBounds(rememberSharedContentState(key), page, boundsTransform = { _, _ -> spec }, clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(28.dp))) }
+}
+
+/** Something two pages both show stays where it is while one turns into the other. */
+@Composable fun Modifier.staysPut(key: String): Modifier {
+    val shared = LocalShared.current ?: return this; val page = LocalPage.current ?: return this
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.geometry.Rect>()
+    return with(shared) { this@staysPut.sharedElement(rememberSharedContentState(key), page, boundsTransform = { _, _ -> spec }) }
 }
 
 /** Springs into place when the screen opens. */
@@ -110,6 +117,9 @@ fun segment(i: Int, n: Int): List<Dp> { val t = if (i == 0) 24.dp else 6.dp; val
 @Composable fun Heading(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.padding(start = 8.dp, top = 20.dp, bottom = 12.dp).semantics { heading() }, MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
 
+/** The name of the page we are on, so a screen reader can say what its switch is for. */
+val LocalTitle = compositionLocalOf { "" }
+
 /** A page whose large title shrinks as you scroll. */
 @Composable fun Page(title: String, back: (() -> Unit)?, modifier: Modifier = Modifier, foot: (@Composable () -> Unit)? = null, action: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit) {
     var opened by rememberSaveable { mutableStateOf(false) }
@@ -119,14 +129,18 @@ fun segment(i: Int, n: Int): List<Dp> { val t = if (i == 0) 24.dp else 6.dp; val
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bar = 64.dp
-    val full = if (back != null) 144.dp else 112.dp
+    // Every page has the same title size. A long one takes a second line, and the space above the page grows with it.
+    val style = if (back != null) MaterialTheme.typography.displayMedium.copy(fontSize = 36.sp, lineHeight = 42.sp) else MaterialTheme.typography.displayMedium
+    val dens = LocalDensity.current; val room = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width - with(dens) { (if (action != null) 112.dp else 48.dp).roundToPx() }
+    val measure = androidx.compose.ui.text.rememberTextMeasurer(); val titleTall = remember(title, style, room, dens.fontScale) { with(dens) { measure.measure(title, style, maxLines = 2, constraints = androidx.compose.ui.unit.Constraints(maxWidth = room.coerceAtLeast(1))).size.height.toDp() } }
+    val full = (if (back != null) 64.dp else 40.dp) + titleTall + 16.dp; val small = minOf(if (back != null) .62f else .55f, (bar - 8.dp) / titleTall)
     val range = with(LocalDensity.current) { (full - bar).toPx() }
     // 0 = large title, 1 = small title. Read only while drawing, so scrolling stays smooth.
     val f = { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / range).coerceIn(0f, 1f) }
     val bg = MaterialTheme.colorScheme.background
     Surface(modifier.fillMaxSize(), color = bg, contentColor = MaterialTheme.colorScheme.onBackground) { Box { // Surface stretches its direct children, so the header needs its own Box.
-        CompositionLocalProvider(LocalOpening provides opening) {
-            LazyColumn(Modifier.fillMaxSize().imePadding(), list, PaddingValues(16.dp, top + full, 16.dp, bottom + if (foot != null) 112.dp else 32.dp), content = content)
+        CompositionLocalProvider(LocalOpening provides opening, LocalTitle provides title) {
+            LazyColumn(Modifier.fillMaxSize().imePadding(), list, PaddingValues(16.dp, top + full + 4.dp, 16.dp, bottom + if (foot != null) 112.dp else 32.dp), content = content)
         }
         if (foot != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(bg).padding(16.dp, 12.dp, 16.dp, bottom + 12.dp)) { foot() }
         Box(Modifier.fillMaxWidth().height(top + full).drawBehind { drawRect(bg, size = Size(size.width, size.height - range * f())) }) {
@@ -134,14 +148,14 @@ fun segment(i: Int, n: Int): List<Dp> { val t = if (i == 0) 24.dp else 6.dp; val
                 Icon(Icons.back, "Back")
             }
             if (action != null) Box(Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = top + 8.dp)) { action() }
-            Text(title, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = if (action != null) 88.dp else 24.dp).fillMaxWidth().height(80.dp).wrapContentHeight().semantics { heading() }.graphicsLayer {
+            Text(title, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = if (action != null) 88.dp else 24.dp, bottom = 8.dp).fillMaxWidth().semantics { heading() }.graphicsLayer {
                 val p = f()
                 transformOrigin = TransformOrigin(0f, .5f)
-                val s = lerp(1f, .55f, p); scaleX = s; scaleY = s
+                val s = lerp(1f, small, p); scaleX = s; scaleY = s
                 // From the large spot to the middle of the small bar.
-                translationY = -p * (full - 40.dp - bar / 2).toPx()
+                translationY = -p * (full - 8.dp - titleTall / 2 - bar / 2).toPx()
                 if (back != null) translationX = p * 60.dp.toPx()
-            }, autoSize = TextAutoSize.StepBased(22.sp, 48.sp, 1.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.displayMedium)
+            }, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
         }
     } }
 }

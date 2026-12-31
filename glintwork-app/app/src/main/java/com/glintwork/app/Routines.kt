@@ -107,7 +107,7 @@ private fun say(c: Context, r: Rule) = Triggers.first { it.first == r.trigger }.
     val ctx = LocalContext.current; val rules = Rules.get(ctx); val live = Capsule.get(ctx).live; val c = MaterialTheme.colorScheme
     Page("Automations", back, Modifier.growsFrom(route)) {
         item { Button({ if (!live) open("capsetup/routines") else "r${System.currentTimeMillis()}".let { rules.save(Rule(it, true, "plug", "", emptyList())); open("rule/$it") } }, modifier = Modifier.rise(0).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(if (live) "New rule" else "Quick setup first", style = MaterialTheme.typography.titleMedium) } }
-        if (rules.all.isEmpty()) item { Note("When something happens, Pixelation does something for you. For example: when headphones connect, play music.") } else item { Heading("Your rules") }
+        if (rules.all.isEmpty()) item { Note("When something happens, PXLnation does something for you. For example: when headphones connect, play music.") } else item { Heading("Your rules") }
         itemsIndexed(rules.all, key = { _, r -> r.id }) { i, r -> SegmentRow(i, rules.all.size, r.name.ifEmpty { say(ctx, r) }, (if (r.name.isEmpty()) "" else say(ctx, r) + ". ") + if (r.acts.isEmpty()) "Does nothing yet" else r.acts.joinToString(", ") { doName(ctx, it) } + if (r.on) "" else " (off)", Modifier.padding(bottom = 3.dp).growsFrom("rule/${r.id}"), { open("rule/${r.id}") }) { Blob(MaterialShapes.Cookie6Sided, 48.dp, if (r.on) Amber else c.secondaryContainer, if (r.on) OnAmber else c.onSecondaryContainer, it) { LineIcon(Icons.loop, 22.dp) } } }
         about("What your rules need: charging, battery, headphones, and which app is in front only if a rule uses apps. It all stays on this phone.", "Essentials", ESS, open)
     }
@@ -177,6 +177,6 @@ val Quicks = listOf(
                 Pick(1, 2, "Add tile $n", "To Quick Settings", Icons.down) { ctx.getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(ctx, type), x.tileName(n).ifBlank { "My tile $n" }, Icon.createWithResource(ctx, R.drawable.tile_star), ctx.mainExecutor) {} }
                 if (x.act("g.tile$n") != "none") OutlinedTextField(x.tileName(n), { x.tileName(n, it.take(20)) }, Modifier.padding(top = 8.dp).fillMaxWidth(), label = { Text("Name") }, placeholder = { Text(actName(ctx, x.act("g.tile$n"))) }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) } } }
         item { Note(said.ifEmpty { "Swipe down twice from the top of the screen to find your tiles." }) }
-        about("Nothing. Tiles only switch Pixelation's own modules.", "Essentials", ESS, open)
+        about("Nothing. Tiles only switch PXLnation's own modules.", "Essentials", ESS, open)
     }
 }

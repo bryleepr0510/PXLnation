@@ -97,7 +97,7 @@ fun paintWidget(c: Context, kind: String, w: Int, h: Int): Pair<Bitmap, String> 
         "countdown" -> { val n = runCatching { ChronoUnit.DAYS.between(today, LocalDate.parse(look.day)) }.getOrDefault(0); val x = a.w / 2; val y = a.h / 2
             a.shape(MaterialShapes.Sunny.normalized(), x, y, 100 * u, k.strong); a.mid("${abs(n)}", x, y - 6 * u, a.pen(if (abs(n) > 999) 24 * u else 34 * u, k.onStrong, 800, Paint.Align.CENTER))
             val t = if (n == 0L) "today" else if (abs(n) == 1L) (if (n > 0) "day to go" else "day ago") else if (n > 0) "days to go" else "days ago"; a.mid(t, x, y + 15 * u, a.pen(8 * u, k.onStrong, 700, Paint.Align.CENTER)); "${look.event}: ${abs(n)} $t" }
-        else -> { a.card(); val pad = 12 * u; val pen = android.text.TextPaint(a.pen(12 * u, k.text, 600)); val t = look.note.ifEmpty { "Write a note in Pixelation" }
+        else -> { a.card(); val pad = 12 * u; val pen = android.text.TextPaint(a.pen(12 * u, k.text, 600)); val t = look.note.ifEmpty { "Write a note in PXLnation" }
             val l = android.text.StaticLayout.Builder.obtain(t, 0, t.length, pen, (a.w - 2 * pad).toInt().coerceAtLeast(1)).setMaxLines(((a.h - 2 * pad) / (pen.fontMetrics.run { descent - ascent })).toInt().coerceAtLeast(1)).setEllipsize(android.text.TextUtils.TruncateAt.END).build()
             a.g.translate(pad, max(pad, (a.h - l.height) / 2)); l.draw(a.g); "Note: $t" }
     }
@@ -129,7 +129,7 @@ fun redrawWidgets(c: Context, only: String? = null) { val m = AppWidgetManager.g
         item { Heading("Countdown") }
         item { OutlinedTextField(look.event, { look.event = it.take(60); redrawWidgets(c, "countdown") }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(24.dp)) }
         item { FilledTonalButton({ DatePickerDialog(c, { _, y, mo, d -> look.day = "${LocalDate.of(y, mo + 1, d)}"; redrawWidgets(c, "countdown") }, date.year, date.monthValue - 1, date.dayOfMonth).show() }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).format(date), style = MaterialTheme.typography.titleMedium) } }
-        item { Note("Hold a widget on the home screen to resize it. They refresh about every half hour, and the battery one right away while Pixelation's Accessibility service is on.") }
+        item { Note("Hold a widget on the home screen to resize it. They refresh about every half hour, and the battery one right away while PXLnation's Accessibility service is on.") }
         about("Battery level and today's date. Your note stays on this phone.", "Tonal", "By Riwaj and contributors, MIT", open)
     }
 }
@@ -166,8 +166,8 @@ private val Styles = listOf("TONAL_SPOT" to "Calm", "VIBRANT" to "Vivid", "EXPRE
     Page("System colors", back, Modifier.growsFrom(route)) {
         gate(ok, true, "colors", open)
         item { Heading("Color") }
-        item { FlowRow(Modifier.fillMaxWidth().rise(0), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { Seeds.forEach { (hex, name) -> val on = look.seed == hex
-            SpringCard(List(4) { if (on) 18.dp else 36.dp }, androidx.compose.ui.graphics.Color(hex.toLong(16) or 0xFF000000), Modifier.size(72.dp).semantics(mergeDescendants = true) { contentDescription = name; role = Role.RadioButton; selected = on }, androidx.compose.ui.graphics.Color.White, if (!ok) null else ({ use(hex, look.style) })) { Box(Modifier.size(72.dp), Alignment.Center) { if (on) LineIcon(Icons.check, 28.dp) } } } } }
+        item { Column(Modifier.fillMaxWidth().rise(0), Arrangement.spacedBy(8.dp)) { Seeds.chunked(5).forEach { line -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { line.forEach { (hex, name) -> val on = look.seed == hex
+            SpringCard(List(4) { if (on) 18.dp else 36.dp }, androidx.compose.ui.graphics.Color(hex.toLong(16) or 0xFF000000), Modifier.weight(1f).height(64.dp).semantics(mergeDescendants = true) { contentDescription = name; role = Role.RadioButton; selected = on }, androidx.compose.ui.graphics.Color.White, if (!ok) null else ({ use(hex, look.style) })) { Box(Modifier.fillMaxSize(), Alignment.Center) { if (on) LineIcon(Icons.check, 28.dp) } } } } } } }
         if (ok) item { var mix by remember(look.seed) { mutableIntStateOf(if (look.seed.isEmpty()) 0 else look.seed.toLong(16).toInt() or (255 shl 24)) }; var due by remember { mutableIntStateOf(0) }
             // Every change recolors the whole phone, so it waits until you stop.
             LaunchedEffect(due) { if (due > 0) { kotlinx.coroutines.delay(600); use("%06X".format(mix and 0xFFFFFF), look.style) } }
@@ -185,7 +185,7 @@ private val Styles = listOf("TONAL_SPOT" to "Calm", "VIBRANT" to "Vivid", "EXPRE
 @Composable fun IconPackScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val c = LocalContext.current; val app = "app.lawnchair.lawnicons"; val here = remember { c.packageManager.getLaunchIntentForPackage(app) }
     Page("Themed icons", back, Modifier.growsFrom(route)) {
-        item { Note("Lawnicons draws thousands of icons in one matching style. It is its own free app, so Pixelation sends you there instead of copying it.") }
+        item { Note("Lawnicons draws thousands of icons in one matching style. It is its own free app, so PXLnation sends you there instead of copying it.") }
         item { Button({ c.startActivity((here ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/LawnchairLauncher/lawnicons/releases"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, modifier = Modifier.padding(top = 16.dp).rise(0).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(if (here != null) "Open Lawnicons" else "See Lawnicons on GitHub", style = MaterialTheme.typography.titleMedium) } }
         item { Note("It works in home screen apps that accept icon packs, such as Lawnchair. The Pixel home screen doesn't. There, use Android's own: hold an empty spot, then Wallpaper & style, Home screen, Icons.") }
         about("Only whether Lawnicons is installed.", "Lawnicons", "By the Lawnchair team and contributors, Apache 2.0", open)
@@ -197,7 +197,12 @@ private val Styles = listOf("TONAL_SPOT" to "Calm", "VIBRANT" to "Vivid", "EXPRE
 private val Scenes = listOf("blooms" to "Blooms", "drift" to "Drift", "rings" to "Rings", "rain" to "Rain", "snow" to "Snow", "pixels" to "Pixels")
 private val Tints = mapOf("pine" to intArrayOf(0xFF10211D.toInt(), 0xFF17483F.toInt(), 0xFF8FD9C4.toInt(), 0xFFFFC23D.toInt()), "dusk" to intArrayOf(0xFF17152B.toInt(), 0xFF3B3470.toInt(), 0xFFB9B2FF.toInt(), 0xFFFF9E80.toInt()), "berry" to intArrayOf(0xFF2A0F1C.toInt(), 0xFF7A1F4A.toInt(), 0xFFFFB1CC.toInt(), 0xFFFFD8A8.toInt()), "sand" to intArrayOf(0xFFF3E9DA.toInt(), 0xFFE2C9A1.toInt(), 0xFFC98B4B.toInt(), 0xFF17483F.toInt()))
 /** Draws one moment. [t] moves shapes along; [push] is how far they are pushed out right now. */
-class Scene(private val kind: String, private val c: IntArray, private val big: Float = 1f, private val many: Int = 5) {
+class Scene(private val kind: String, private val c: IntArray, private var big: Float = 1f, private var many: Int = 5) {
+    private var grown = many.toFloat()
+    /** Only in the preview: takes over values that are still on their way. */
+    fun glide(g: Glide, to: IntArray, size: Float, count: Int) { to.forEachIndexed { i, v -> c[i] = g.color("c$i", v) }; big = g.num("big", size).coerceAtLeast(.1f); grown = g.num("many", count.toFloat()).coerceIn(0f, 6f); many = kotlin.math.ceil(grown - .001f).toInt() }
+    /** The last shape grows in, or shrinks away. */
+    private fun room(i: Int) = (grown - i).coerceIn(0f, 1f)
     private val pen = Paint(1); private val m = Matrix(); private val path = Path()
     private val shapes = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Sunny, MaterialShapes.Clover4Leaf, MaterialShapes.Cookie12Sided, MaterialShapes.Flower).map { it.normalized() }; private val morphs = shapes.indices.map { Morph(shapes[it], shapes[(it + 1) % shapes.size]) }
     private val spots = arrayOf(floatArrayOf(.18f, .2f, .75f), floatArrayOf(.9f, .36f, .6f), floatArrayOf(.3f, .62f, .55f), floatArrayOf(.82f, .82f, .9f), floatArrayOf(.1f, .95f, .5f))
@@ -208,7 +213,7 @@ class Scene(private val kind: String, private val c: IntArray, private val big: 
     /** Three layers of falling or floating things, far to near. */
     private fun fall(g: Canvas, w: Float, h: Float, t: Float, push: Float) { val u = w / 100
         repeat(3) { l -> val near = (l + 1) / 3f; val dx = tx * depth * near * w * .16f; val dy = ty * depth * near * w * .16f; pen.color = c[1 + l]; pen.alpha = (90 + 160 * near).toInt().coerceAtMost(255)
-            repeat(many * 12) { i -> val id = i + l * 100; val a = rnd(id, 1); val sp = (.6f + .4f * rnd(id, 2)) * near
+            repeat((grown * 12).toInt()) { i -> val id = i + l * 100; val a = rnd(id, 1); val sp = (.6f + .4f * rnd(id, 2)) * near
                 val x0 = a * w * 1.3f - w * .15f + dx; val r = u * big * (.5f + near)
                 when (kind) { "rain" -> { val y = ((rnd(id, 3) + t * sp * .55f) % 1.1f) * h * 1.1f - h * .05f + dy; val x = x0 - ty * 0 + push * u * 3; pen.strokeWidth = r * .45f; pen.strokeCap = Paint.Cap.ROUND; g.drawLine(x, y, x - r * .5f, y - r * 7 * near, pen) }
                     "snow" -> { val y = ((rnd(id, 3) + t * sp * .07f) % 1.1f) * h * 1.1f - h * .05f + dy; g.drawCircle(x0 + sin(t * .7f + id) * u * 3 + push * u * 5 * (a - .5f), y, r * 1.1f, pen) }
@@ -217,9 +222,9 @@ class Scene(private val kind: String, private val c: IntArray, private val big: 
     fun draw(g: Canvas, w: Float, h: Float, t: Float, push: Float) { g.drawColor(c[0]); val wave = { i: Int -> (sin(t * .5f + i * 1.3f) + 1) / 2 }
         when (kind) {
             "rain", "snow", "pixels" -> fall(g, w, h, t, push)
-            "rings" -> for (i in many + 1 downTo 0) bloom(g, 0, w / 2, h * .55f, w * (.28f + i * .3f) * (1 + push * .08f * (i + 1) / 3), t * (if (i % 2 == 0) 5 else -5) + i * 9, wave(i), c[if (i == 0) 3 else 1 + i % 2].let { if (i == 0) it else (it and 0xFFFFFF) or ((200 - i * 24) shl 24) })
-            "drift" -> spots.take(many).forEachIndexed { i, s -> val y = (((s[1] + t * .008f * (i + 1)) % 1.4f) - .2f) * h; bloom(g, i, (s[0] + sin(t * .2f + i) * .08f) * w + tx * depth * w * .05f * (i % 3 + 1), y + ty * depth * w * .05f * (i % 3 + 1), w * s[2] * .7f * (1 + push * .2f), t * 6 + i * 40, wave(i), c[1 + i % 3]) }
-            else -> spots.take(many).forEachIndexed { i, s -> bloom(g, i, s[0] * w + tx * depth * w * .05f * (i % 3 + 1), s[1] * h + ty * depth * w * .05f * (i % 3 + 1), w * s[2] * (1 + push * .18f), t * (if (i % 2 == 0) 4 else -4) + push * 30, wave(i), c[1 + i % 3]) }
+            "rings" -> for (i in many + 1 downTo 0) bloom(g, 0, w / 2, h * .55f, w * (.28f + i * .3f) * room(i - 2) * (1 + push * .08f * (i + 1) / 3), t * (if (i % 2 == 0) 5 else -5) + i * 9, wave(i), c[if (i == 0) 3 else 1 + i % 2].let { if (i == 0) it else (it and 0xFFFFFF) or ((200 - i * 24) shl 24) })
+            "drift" -> spots.take(many).forEachIndexed { i, s -> val y = (((s[1] + t * .008f * (i + 1)) % 1.4f) - .2f) * h; bloom(g, i, (s[0] + sin(t * .2f + i) * .08f) * w + tx * depth * w * .05f * (i % 3 + 1), y + ty * depth * w * .05f * (i % 3 + 1), w * s[2] * room(i) * .7f * (1 + push * .2f), t * 6 + i * 40, wave(i), c[1 + i % 3]) }
+            else -> spots.take(many).forEachIndexed { i, s -> bloom(g, i, s[0] * w + tx * depth * w * .05f * (i % 3 + 1), s[1] * h + ty * depth * w * .05f * (i % 3 + 1), w * s[2] * room(i) * (1 + push * .18f), t * (if (i % 2 == 0) 4 else -4) + push * 30, wave(i), c[1 + i % 3]) }
         } }
 }
 /** Moves for a few seconds when the home screen appears or is touched, then rests so it barely uses the battery. */
@@ -253,10 +258,10 @@ class GlintWallpaper : WallpaperService() {
     }
 }
 @Composable fun ScenesScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
-    val c = LocalContext.current; val look = HomeLook.get(c); val key = look.scene + look.tint + look.paper.write(); val scene = remember(key) { Scene(look.scene, look.tints(), look.size / 100f, look.count) }; val more = rememberMore(); var t by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { if (android.animation.ValueAnimator.getDurationScale() > 0f) { var last = 0L; while (true) withFrameNanos { if (last != 0L) t += (it - last) / 1e9f * look.pace / 100f; last = it } } }
+    val c = LocalContext.current; val look = HomeLook.get(c); val glide = remember { Glide() }; val more = rememberMore(); var t by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) { if (android.animation.ValueAnimator.getDurationScale() > 0f) { while (true) withFrameNanos { t += glide.tick(it) * look.pace / 100f } } }
     Page("Live wallpapers", back, Modifier.growsFrom(route)) {
-        item { androidx.compose.foundation.Canvas(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(380.dp).clip(RoundedCornerShape(48.dp)).semantics { contentDescription = "Preview of the wallpaper" }) { drawContext.canvas.let { cv -> scene.draw(cv.nativeCanvas, size.width, size.height, t, 0f) } } }
+        item { Blend(look.scene, Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(380.dp).clip(RoundedCornerShape(48.dp)).semantics { contentDescription = "Preview of the wallpaper" }) { kind -> val scene = remember { Scene(kind, look.tints(), look.size / 100f, look.count) }; androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawContext.canvas.let { cv -> scene.glide(glide, look.tints(), look.size / 100f, look.count); scene.draw(cv.nativeCanvas, size.width, size.height, t, 0f) } } } }
         item { Heading("Scene") }; item { Choice(Scenes, look.scene) { look.scene = it } }
         item { Heading("Colors") }; item { Choice(listOf("pine" to "Pine", "dusk" to "Dusk", "berry" to "Berry", "sand" to "Sand"), look.tint) { look.tint = it; look.one = 0; look.two = 0; look.three = 0; look.four = 0 } }
         item { Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Speed", look.pace, 20..300, "${look.pace}%") { look.pace = it / 10 * 10 }; Amount("Shape size", look.size, 40..160, "${look.size}%") { look.size = it / 5 * 5 }; Amount("How many", look.count, 1..5, "${look.count}") { look.count = it }; Amount("Depth when you tilt", look.depth, 0..100, if (look.depth == 0) "Off" else "${look.depth}%") { look.depth = it } } }

@@ -74,7 +74,7 @@ class Panel(private val s: AccessibilityService, private val k: More, private va
                     } } } } }
 
     @Composable private fun AppPage() { val list = k.panelApps.lines().filter { it.isNotEmpty() }
-        if (list.isEmpty()) Text("Pick your apps in Pixelation, under Side panel.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
+        if (list.isEmpty()) Text("Pick your apps in PXLnation, under Side panel.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
         else Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { list.chunked(k.columns).forEach { row -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { row.forEach { AppCell(it, Modifier.weight(1f)) }; repeat(k.columns - row.size) { Spacer(Modifier.weight(1f)) } } } } }
     @Composable private fun AppCell(pkg: String, modifier: Modifier) { val icon by produceState<ImageBitmap?>(null, pkg) { value = withContext(Dispatchers.IO) { runCatching { s.packageManager.getApplicationIcon(pkg).toBitmap(128, 128).asImageBitmap() }.getOrNull() } }
         val name = remember(pkg) { runCatching { s.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() } }.getOrDefault("Not installed") }
@@ -101,13 +101,13 @@ class Panel(private val s: AccessibilityService, private val k: More, private va
 
 // Their pages
 
-private const val OWN = "Our own work, made for Pixelation"
+private const val OWN = "Our own work, made for PXLnation"
 /** Says what the module sees. Nobody else's code is in these, so there is nobody to credit. */
 fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { Column { Heading("About this module"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { val c = MaterialTheme.colorScheme
     SegmentRow(0, 2, "What it can see", sees) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.shield, 22.dp) } }
     SegmentRow(1, 2, OWN, "No code from another project") { Blob(MaterialShapes.Sunny, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.heart, 22.dp) } } } } }
 @Composable private fun Sliders(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp), content = content)
-@Composable private fun Stand(tall: Int, content: @Composable BoxScope.() -> Unit) = Surface(Modifier.rise(0).fillMaxWidth().height(tall.dp), RoundedCornerShape(48.dp), Color(0xFF0C2621)) { Box(Modifier.fillMaxSize(), Alignment.Center, content = content) }
+@Composable private fun Stand(tall: Int, content: @Composable BoxScope.() -> Unit) = Surface(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(tall.dp), RoundedCornerShape(48.dp), Color(0xFF0C2621)) { Box(Modifier.fillMaxSize(), Alignment.Center, content = content) }
 
 @Composable fun MovesScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = More.get(c); val x = Extras.get(c)
     Page("Gesture Studio", back, Modifier.growsFrom(route)) {
@@ -122,9 +122,9 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
 
 @Composable fun WaveScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = More.get(c)
     Page("Music edge", back, Modifier.growsFrom(route)) {
-        item { Stand(240) { key(k.place) { AndroidView({ Wave(it, k, true) }, Modifier.fillMaxSize().semantics { contentDescription = "Preview" }) } } }
-        item { Main(k.wave, if (Link.helper == null) "Needs the helper to hear the music" else "Follows the music along the edge", "wave", open, false) { k.wave = it } }
         gate(Link.helper != null, false, "wave", open)
+        item { Stand(240) { Blend(k.shape to k.place, Modifier.fillMaxSize()) { now -> AndroidView({ Wave(it, k, true, now) }, Modifier.fillMaxSize().semantics { contentDescription = "Preview" }) } } }
+        item { Main(k.wave, if (Link.helper == null) "Needs the helper to hear the music" else "Follows the music along the edge", "wave", open, false) { k.wave = it } }
         item { Column { Heading("Shape"); Choices(listOf("bars" to "Bars", "wave" to "Wave", "dots" to "Dots", "pixels" to "Pixels"), k.shape) { k.shape = it } } }
         item { Column { Heading("Where"); Choices(listOf("bottom" to "Bottom", "top" to "Top", "sides" to "Both sides", "all" to "All around"), k.place) { k.place = it } } }
         item { ColorPick("Bass color", k.waveColor, null) { k.waveColor = it } }
@@ -148,7 +148,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
 
 @Composable fun PalScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val k = More.get(LocalContext.current); var mood by remember { mutableStateOf("happy") }
     Page("Pixel pals", back, Modifier.growsFrom(route)) {
-        item { Stand(240) { key(mood) { AndroidView({ Pal(it, k, mood) }, Modifier.size(150.dp)) } } }
+        item { Stand(240) { Blend(k.who, Modifier.size(150.dp), true) { who -> Blend(mood) { AndroidView({ x -> Pal(x, k, it, who) }, Modifier.size(150.dp)) } } } }
         item { Main(k.pal, "Lives at the top of your screen", "pal", open) { k.pal = it } }
         item { Column { Heading("Moods"); Choices(listOf("idle" to "Resting", "dance" to "Music", "eat" to "Charging", "hungry" to "Low battery", "sleep" to "Night", "happy" to "Petted"), mood) { mood = it } } }
         item { Column { Heading("Who"); Choices(PalKinds, k.who) { k.who = it } } }

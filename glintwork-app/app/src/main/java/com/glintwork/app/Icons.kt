@@ -11,8 +11,15 @@ import androidx.compose.ui.unit.dp
 private fun line(path: String) = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
     .addPath(addPathNodes(path), stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round).build()
 
-/** Pixelation's own line icons. */
+/** PXLnation's own line icons. */
 object Icons {
+    val battery = line("M5 8h12a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2zM21.5 11v2M7 11v2M10.5 11v2")
+    val signal = line("M5 19v-3M10 19v-7M15 19v-10M20 19v-14")
+    val plane = line("M12 3a1.6 1.6 0 0 1 1.6 1.6V9.5l7 4v2l-7 -2v4.5l2 1.5v1.5l-3.600 -1l-3.600 1v-1.500l2 -1.500v-4.500l-7 2v-2l7 -4V4.600a1.600 1.600 0 0 1 1.600 -1.600z")
+    val blue = line("M7 8l10 8l-5 4v-16l5 4l-10 8")
+    val phones = line("M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2 -1h1v6h-1a2 2 0 0 1 -2 -2zM20 15a2 2 0 0 0 -2 -1h-1v6h1a2 2 0 0 0 2 -2z")
+    val spot = line("M10.500 13a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0 -3 0zM8.500 16.500a5 5 0 1 1 7 0M6 19a8.500 8.500 0 1 1 12 0")
+    val cast = line("M4 9v-2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-4M4 12.500a6.500 6.500 0 0 1 6.500 6.500M4 16a3 3 0 0 1 3 3")
     val home = line("M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z")
     val lock = line("M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-5a2 2 0 0 1 2 -2zM8 11V8a4 4 0 0 1 8 0v3")
     val light = line("M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4")

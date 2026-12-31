@@ -64,7 +64,7 @@ fun LazyListScope.hiLightMore(light: HiLight, hears: Boolean, open: (String) -> 
 @Composable fun LightPeopleScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val light = HiLight.get(LocalContext.current); var name by remember { mutableStateOf("") }; val ok = name.isNotBlank()
     Page("People", back, Modifier.growsFrom(route)) {
-        item { Note("Type a name exactly as it appears in that person's messages. Pixelation doesn't read your contacts.") }
+        item { Note("Type a name exactly as it appears in that person's messages. PXLnation doesn't read your contacts.") }
         item { OutlinedTextField(name, { name = it.replace(Regex("[\\t\\n]"), " ").take(60) }, Modifier.padding(top = 16.dp).fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(24.dp)) }
         item { Button({ light.more(people = light.people.put(name.trim(), 0)); name = "" }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), enabled = ok, shapes = ButtonDefaults.shapes()) { Text("Add", style = MaterialTheme.typography.titleMedium) } }
         itemsIndexed(light.people.names(), key = { _, n -> n }) { _, n -> Column { Heading(n); Colors(light.people.color(n) ?: 0) { light.more(people = light.people.put(n, it)) }

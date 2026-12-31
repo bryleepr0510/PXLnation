@@ -25,7 +25,7 @@ object Looks {
         if (id == "light") HiLight.get(c).send(); if (id == "mix") AppVolumes.get(c).send(); Link.log("look $id changed") }
 }
 
-/** Pixelation's own choices in one file. Android's settings, the pairing and today's counts never go in. */
+/** PXLnation's own choices in one file. Android's settings, the pairing and today's counts never go in. */
 object Backup {
     private val files = listOf("alerts", "capsule", "display", "extras", "gates", "hilight", "homelook", "look", "rules", "tools", "volumes", "gestures", "panel", "pals", "fx", "wave", "volpanel", "profiles", "barextras", "sounds", "tiles")
     private const val KIND = "pixelation-backup"
@@ -56,15 +56,15 @@ object Backup {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> if (u != null) said = runCatching { c.contentResolver.openOutputStream(u, "wt")!!.use { it.write(Backup.write(c, all).toByteArray()) } }.fold({ "Saved." }, { "Could not save there. Try another place." }) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from = it }
     Page("Backup", back, Modifier.growsFrom(route)) {
-        item { Note("Saves how you set up Pixelation in one file, for a new phone or before you try something. It doesn't include Android's own settings or the helper's pairing.") }
+        item { Note("Saves how you set up PXLnation in one file, for a new phone or before you try something. It doesn't include Android's own settings or the helper's pairing.") }
         item { Column(Modifier.padding(top = 12.dp).rise(0)) { Toggle(0, 1, "Include private choices", "The apps you lock, and the people HiLight glows for", Icons.lock, all) { all = it } } }
-        item { Button({ save.launch("pixelation-${java.time.LocalDate.now()}.json") }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Save a backup", style = MaterialTheme.typography.titleMedium) } }
+        item { Button({ save.launch("pxlnation-${java.time.LocalDate.now()}.json") }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Save a backup", style = MaterialTheme.typography.titleMedium) } }
         item { FilledTonalButton({ pick.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Restore a backup", style = MaterialTheme.typography.titleMedium) } }
         if (said.isNotEmpty()) item { Note(said) }
     }
     from?.let { u -> AlertDialog({ from = null }, { TextButton({ from = null
         // A real backup is a few kilobytes. Anything huge is some other file.
         val text = runCatching { c.contentResolver.openInputStream(u)!!.use { s -> String(s.readNBytes(4_000_000)) } }.getOrDefault("")
-        if (Backup.read(c, text)) Backup.restart(c) else said = "That file isn't a Pixelation backup. Nothing was changed." }, shapes = ButtonDefaults.shapes()) { Text("Restore") } },
-        dismissButton = { TextButton({ from = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") } }, title = { Text("Restore this backup?") }, text = { Text("It replaces the choices you have now, and Pixelation starts again.") }) }
+        if (Backup.read(c, text)) Backup.restart(c) else said = "That file isn't a PXLnation backup. Nothing was changed." }, shapes = ButtonDefaults.shapes()) { Text("Restore") } },
+        dismissButton = { TextButton({ from = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") } }, title = { Text("Restore this backup?") }, text = { Text("It replaces the choices you have now, and PXLnation starts again.") }) }
 }

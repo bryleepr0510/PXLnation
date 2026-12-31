@@ -31,7 +31,9 @@ class Kept<T : Any>(private val prefs: SharedPreferences, private val key: Strin
     fun reset() { state.value = first; prefs.edit().remove(key).apply() }
     /** Takes a value from a saved look, if it is the right kind. */
     fun offer(v: Any) { if (v::class == first::class) value = v as T }
+    companion object { /** Whether the last change brought something back to the value it came with. */ var home = false }
     var value: T get() = state.value; set(value) {
+        home = value == first && state.value != value
         state.value = value
         prefs.edit().apply { when (value) { is Boolean -> putBoolean(key, value); is Int -> putInt(key, value); else -> putString(key, value.toString()) } }.apply()
     }
@@ -84,7 +86,7 @@ class Extras private constructor(c: Context) {
 
 class Act(val id: String, val name: String, val icon: ImageVector)
 val Acts = listOf(Act("none", "Nothing", Icons.pill), Act("volume", "Show the volume panel", Icons.sound), Act("flash", "Flashlight on or off", Icons.light), Act("play", "Play or pause", Icons.play), Act("next", "Next song", Icons.following), Act("prev", "Previous song", Icons.previous),
-    Act("back", "Back", Icons.back), Act("home", "Home screen", Icons.home), Act("recents", "Recent apps", Icons.grid), Act("shade", "Notifications", Icons.down), Act("quick", "Quick Settings", Icons.down), Act("power", "Power menu", Icons.bolt), Act("lock", "Lock the phone", Icons.lock), Act("panel", "Side panel", Icons.grid), Act("studio", "Screenshot studio", Icons.drop), Act("volpanel", "Pixelation's volume panel", Icons.sound), Act("shot", "Take a screenshot", Icons.grid))
+    Act("back", "Back", Icons.back), Act("home", "Home screen", Icons.home), Act("recents", "Recent apps", Icons.grid), Act("shade", "Notifications", Icons.down), Act("quick", "Quick Settings", Icons.down), Act("power", "Power menu", Icons.bolt), Act("lock", "Lock the phone", Icons.lock), Act("panel", "Side panel", Icons.grid), Act("studio", "Screenshot studio", Icons.drop), Act("volpanel", "PXLnation's volume panel", Icons.sound), Act("shot", "Take a screenshot", Icons.grid))
 fun actName(c: Context, id: String): String = if (id.startsWith("look:")) Looks.acts(c).firstOrNull { it.id == id }?.name ?: "Deleted look" else if (id.startsWith("rule:")) Rules.get(c).all.firstOrNull { it.id == id.drop(5) }?.let { "Run " + it.name.ifEmpty { "a rule" } } ?: "Deleted rule" else if (id.startsWith("app:")) runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(id.drop(4), 0)) } }.getOrNull()?.let { "Open $it" } ?: "App not installed" else Acts.firstOrNull { it.id == id }?.name ?: "Nothing"
 
 class Doer(private val s: AccessibilityService) {

@@ -37,9 +37,9 @@ import kotlinx.coroutines.launch
 
 /** A big on and off card, the same on every module's page. */
 @Composable fun SwitchCard(on: Boolean, title: String, why: String, modifier: Modifier = Modifier, enabled: Boolean = true, change: (Boolean) -> Unit) {
-    val c = MaterialTheme.colorScheme; val buzz = LocalHapticFeedback.current
+    val c = MaterialTheme.colorScheme; val buzz = LocalHapticFeedback.current; val page = LocalTitle.current
     Surface(modifier.fillMaxWidth(), RoundedCornerShape(40.dp), c.surfaceContainer) {
-        Row(Modifier.toggleable(on, enabled = enabled, role = Role.Switch) { change(it); buzz.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff) }.heightIn(min = 80.dp).padding(24.dp, 12.dp, 16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.toggleable(on, enabled = enabled, role = Role.Switch) { change(it); buzz.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff) }.semantics { contentDescription = listOf(page, why).filter { it.isNotEmpty() }.joinToString(". ") }.heightIn(min = 80.dp).padding(24.dp, 12.dp, 16.dp, 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
                 if (why.isNotEmpty()) Text(why, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
     }
 }
 @Composable fun AmberSwitch(on: Boolean, enabled: Boolean = true, size: Float = 1f) =
-    Switch(on, null, Modifier.graphicsLayer { scaleX = size; scaleY = size }.padding(end = if (size > 1f) 6.dp else 0.dp), enabled = enabled, thumbContent = if (on) ({ LineIcon(Icons.check, SwitchDefaults.IconSize) }) else null,
+    Switch(on, null, Modifier.padding(horizontal = if (size > 1f) 6.dp else 0.dp).graphicsLayer { scaleX = size; scaleY = size }, enabled = enabled, thumbContent = if (on) ({ LineIcon(Icons.check, SwitchDefaults.IconSize) }) else null,
         colors = SwitchDefaults.colors(checkedTrackColor = Amber, checkedThumbColor = OnAmber, checkedIconColor = Amber))
 
 /** A row with a switch. */
@@ -83,15 +83,15 @@ import kotlinx.coroutines.launch
     fun go(i: Intent) { cap.expect(at); runCatching { x.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }.onFailure { Link.log("cannot open $i") } }
     fun act() {
         tried = at; stuck = -1
-        if (at == 0) { // Scrolls to Pixelation and lights it up.
+        if (at == 0) { // Scrolls to PXLnation and lights it up.
             val me = Capsule.draws(x).flattenToString()
             go(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).putExtra(":settings:fragment_args_key", me).putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", me) }))
         } else go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, Capsule.hearer(x).flattenToString()))
     }
     val steps = listOf(if (music) "Let it draw around the camera" else if (n == 2) "Let it draw on the screen's edge" else "Let it work over other apps", if (music) "Let it see music and timers" else "Let it see notifications arrive").let { if (lone) it.drop(1) else it.take(n) }
     val (title, text) = when (at) {
-        0 -> steps[0] to "On the next page, tap Pixelation, turn on the top switch, then tap Allow. Android's warning is the same for every app that asks for this. Pixelation can't read your screen."
-        1 -> steps.last() to "On the next page, turn on the switch, then tap Allow. Android only shows " + (if (music) "music and timers" else "this") + " to apps with notification access. Pixelation saves and sends nothing."
+        0 -> steps[0] to "On the next page, tap PXLnation, turn on the top switch, then tap Allow. Android's warning is the same for every app that asks for this. PXLnation can't read your screen."
+        1 -> steps.last() to "On the next page, turn on the switch, then tap Allow. Android only shows " + (if (music) "music and timers" else "this") + " to apps with notification access. PXLnation saves and sends nothing."
         else -> if (!music) (if (n == 2 && !hears) "One thing is missing" to "Without notification access, the edge can't light up for notifications." else "Ready to use" to "It's switched on. Go back to choose what it does.") else "Your capsule is ready" to if (hears) "Play a song, start a timer or plug in your charger. It then grows out of the camera." else "Plug in your charger and it grows out of the camera. Music and timers stay off until you allow notification access."
     }
     Page(if (at == 2) "All set" else if (music) "Set up the capsule" else "Quick setup", back, Modifier.growsFrom(route), foot = {
@@ -118,11 +118,11 @@ import kotlinx.coroutines.launch
                 Column(Modifier.padding(20.dp, 16.dp)) {
                     Text("Switch gray, or \"Restricted setting\"?", style = MaterialTheme.typography.titleMedium)
                     Text("Android blocks this for apps from outside the Play Store. On the next page, tap the three dots at the top right, then Allow restricted settings. Then come back and try again.", Modifier.padding(top = 4.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                    FilledTonalButton({ go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", x.packageName, null))) }, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.buttonColors()) { Text("Open Pixelation's app info") }
+                    FilledTonalButton({ go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", x.packageName, null))) }, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.buttonColors()) { Text("Open PXLnation's app info") }
                 }
             }
         }
         if (at < 2) itemsIndexed(steps) { i, s -> Step(i, n, i + 1, i < at && !lone, s, "", lone || i == at, null, Modifier.padding(bottom = 3.dp)) }
-        else item { Step(0, 1, null, true, "After a restart", if (music) "The capsule comes back by itself." else "It comes back by itself.") }
+        else item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Step(0, 2, null, true, "After a restart", if (music) "The capsule comes back by itself." else "It comes back by itself."); BackgroundRow(1, 2) } }
     }
 }

@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Only asks. Android shows its own window, and the person decides. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Call vibrations. Asked for only when you turn them on. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -25,7 +27,7 @@
         <!-- So you can choose an app to open. -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
-    <application android:label="Pixelation" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true" android:supportsRtl="true">
+    <application android:label="PXLnation" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -43,7 +45,7 @@
         <receiver android:name=".UpdateResult" android:exported="false" />
         <service android:name=".UpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".OffWidget" android:exported="false" android:label="@string/widget_off"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_off" /></receiver>
-        <activity android:name=".ShotActivity" android:exported="true" android:label="Pixelation screenshot studio" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask"><intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="image/*" /></intent-filter></activity>
+        <activity android:name=".ShotActivity" android:exported="true" android:label="PXLnation screenshot studio" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask"><intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="image/*" /></intent-filter></activity>
         <activity android:name=".UnlockActivity" android:exported="false" android:showWhenLocked="true" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/Clear" />
         <activity android:name=".DarkLight" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" android:theme="@style/Dark" />
         <activity android:name=".GateActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTask" />
@@ -61,7 +63,7 @@
         <receiver android:name=".PaperMonth" android:exported="false" android:label="@string/paper_month"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paper_month" /></receiver>
         <receiver android:name=".PaperCount" android:exported="false" android:label="@string/paper_countdown"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paper_countdown" /></receiver>
         <receiver android:name=".PaperNote" android:exported="false" android:label="@string/paper_note"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/paper_note" /></receiver>
-        <service android:name=".GlintWallpaper" android:exported="true" android:permission="android.permission.BIND_WALLPAPER" android:label="Pixelation shapes"><intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter><meta-data android:name="android.service.wallpaper" android:resource="@xml/glint_wallpaper" /></service>
+        <service android:name=".GlintWallpaper" android:exported="true" android:permission="android.permission.BIND_WALLPAPER" android:label="PXLnation shapes"><intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter><meta-data android:name="android.service.wallpaper" android:resource="@xml/glint_wallpaper" /></service>
         <!-- Android itself sends this one. -->
         <receiver android:name=".CallReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter></receiver>
         <service android:name=".PairService" android:exported="false" android:foregroundServiceType="specialUse">

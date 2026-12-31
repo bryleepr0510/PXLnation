@@ -57,7 +57,10 @@ half4 main(float2 p) {
 
 /** [cam] is the camera hole in the window, [left] and [top] say where this box sits in it. Both are only read while drawing. */
 @Composable fun Modifier.cameraLight(k: CapLook, color: Color, cam: RectF, left: () -> Float, top: () -> Float, music: Boolean, real: Boolean): Modifier {
-    if (k.halo == 0) return this
+    val m = androidx.compose.material3.MaterialTheme.motionScheme
+    @Composable fun ease(v: Int, name: String) = androidx.compose.animation.core.animateFloatAsState(v.toFloat(), m.defaultEffectsSpec(), label = name)
+    val big = ease(k.halo, "halo"); val level = ease(k.haloLevel, "level"); val fit = ease(k.haloFit, "fit"); val specks = ease(k.glitter, "glitter"); val grain = ease(k.glitterSize, "grain"); val ink = androidx.compose.animation.animateColorAsState(color, m.defaultEffectsSpec(), label = "ink")
+    val gone by remember { derivedStateOf { big.value < .05f } }; if (k.halo == 0 && gone) return this
     val shader = remember { RuntimeShader(HALO) }; val beat = remember { mutableFloatStateOf(0f) }
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }; val follow = music && k.haloBeats && moves
     val time = remember { mutableFloatStateOf(0f) }; val saver = LocalContext.current.getSystemService(android.os.PowerManager::class.java); val glitter = k.glitter > 0 && moves
@@ -69,11 +72,11 @@ half4 main(float2 p) {
         paced(if (follow) 60 else 30, ::step) }
     val dp = LocalDensity.current.density
     return drawBehind {
-        val b = if (follow) beat.floatValue else 0f; val r = cam.width() / 2 * k.haloFit / 100f; val at = Offset(cam.centerX() - left(), cam.centerY() - top())
-        val wide = r + size.height.coerceAtMost(r * 3) * (.5f + k.halo / 28f) * (1 + b * .25f)
+        val b = if (follow) beat.floatValue else 0f; val r = cam.width() / 2 * fit.value / 100f; val at = Offset(cam.centerX() - left(), cam.centerY() - top())
+        val wide = r + size.height.coerceAtMost(r * 3) * (.5f + big.value / 28f) * (1 + b * .25f)
         shader.setFloatUniform("at", at.x, at.y); shader.setFloatUniform("r", r)
         shader.setFloatUniform("far", wide.coerceAtMost(max(at.x, size.width - at.x)).coerceAtLeast(r + 1), at.y.coerceIn(r + 1, wide.coerceAtLeast(r + 1)), (size.height - at.y).coerceIn(r + 1, wide.coerceAtLeast(r + 1)))
-        shader.setFloatUniform("power", k.haloLevel / 100f * (if (follow) .7f + .6f * b else 1f)); shader.setFloatUniform("time", time.floatValue); shader.setFloatUniform("glit", k.glitter / 100f); shader.setFloatUniform("grit", k.glitterSize / 100f); shader.setFloatUniform("dp", dp); shader.setColorUniform("tint", color.toArgb())
+        shader.setFloatUniform("power", level.value / 100f * (big.value / 3f).coerceIn(0f, 1f) * (if (follow) .7f + .6f * b else 1f)); shader.setFloatUniform("time", time.floatValue); shader.setFloatUniform("glit", specks.value / 100f); shader.setFloatUniform("grit", grain.value / 100f); shader.setFloatUniform("dp", dp); shader.setColorUniform("tint", ink.value.toArgb())
         // A new brush each time, because Compose keeps the old picture when it sees the same one.
         drawRect(ShaderBrush(shader))
         if (!real) drawCircle(Color.Black, r, at)

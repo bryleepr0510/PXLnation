@@ -40,7 +40,7 @@ class SoftBlur(private val ctx: Context) {
     fun open() = rings.forEachIndexed { i, d -> d.setCancelable(false); d.setContentView(View(ctx)); d.window!!.run {
         setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY); setBackgroundDrawable(shapes[i]); setWindowAnimations(0); decorView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-        attributes = attributes.apply { gravity = Gravity.TOP or Gravity.LEFT; width = 1; height = 1; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; setFitInsetsTypes(0); title = "Pixelation soft blur" } }; d.show() }
+        attributes = attributes.apply { gravity = Gravity.TOP or Gravity.LEFT; width = 1; height = 1; layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; setFitInsetsTypes(0); title = "PXLnation soft blur" } }; d.show() }
     /** Puts the halo around [box] on the screen. */
     fun place(box: Rect, corner: Float, far: Float) = rings.forEachIndexed { i, d -> val out = far * reach[i]; val b = box.inflate(out); shapes[i].cornerRadius = corner + out
         d.window!!.run { attributes = attributes.apply { x = b.left.roundToInt(); y = b.top.roundToInt(); width = b.width.roundToInt(); height = b.height.roundToInt() } } }

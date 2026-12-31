@@ -46,7 +46,7 @@ val MoveKinds = listOf(Triple("back2", "Tap the back twice", Icons.pill), Triple
 
 /** Puts a view above everything. It never takes the keyboard unless [focus] is set. */
 fun float(s: Context, v: View, w: Int, h: Int, at: Int, x: Int, y: Int, touch: Boolean, name: String, focus: Boolean = false): LP = LP(w, h, LP.TYPE_ACCESSIBILITY_OVERLAY,
-    LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED or (if (touch) 0 else LP.FLAG_NOT_TOUCHABLE) or (if (focus) 0 else LP.FLAG_NOT_FOCUSABLE), PixelFormat.TRANSLUCENT).apply { title = "Pixelation $name"; gravity = at; this.x = x; this.y = y; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
+    LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED or (if (touch) 0 else LP.FLAG_NOT_TOUCHABLE) or (if (focus) 0 else LP.FLAG_NOT_FOCUSABLE), PixelFormat.TRANSLUCENT).apply { title = "PXLnation $name"; gravity = at; this.x = x; this.y = y; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
     .also { s.getSystemService(WindowManager::class.java).addView(v, it) }
 private fun drop(s: Context, v: View?) { v?.let { runCatching { s.getSystemService(WindowManager::class.java).removeViewImmediate(it) } } }
 private fun still() = !ValueAnimator.areAnimatorsEnabled()
@@ -104,24 +104,26 @@ private class Moves(s: Context, private val k: More, private val run: (String) -
 }
 
 /** Follows the real sound along one or more edges. */
-class Wave(c: Context, private val k: More, private val fake: Boolean = false) : View(c) {
+class Wave(c: Context, private val k: More, private val fake: Boolean = false, private val fixed: Pair<String, String>? = null) : View(c) {
+    private val glide = if (fake) Glide() else null; private fun f(key: String, v: Int) = glide?.num(key, v.toFloat()) ?: v.toFloat(); private fun hue(key: String, c: Int) = glide?.color(key, c) ?: c
     private val d = resources.displayMetrics.density; private val p = Paint(1); private val path = Path(); private var at = FloatArray(0); private var last = 0L; private val start = SystemClock.uptimeMillis()
     init { requestedFrameRate = 60f }
-    override fun onDraw(g: Canvas) { val now = SystemClock.uptimeMillis(); val dt = if (last == 0L) .016f else min((now - last) / 1000f, .05f); last = now; val t = (now - start) / 1000f
-        val n = k.many.coerceIn(4, 80); if (at.size != n) at = FloatArray(n)
+    override fun onDraw(g: Canvas) { val now = SystemClock.uptimeMillis(); val dt = if (last == 0L) .016f else min((now - last) / 1000f, .05f); last = now; val t = (now - start) / 1000f; glide?.tick(now * 1_000_000)
+        // More or fewer bars take over the shape the old ones had.
+        val n = k.many.coerceIn(4, 80); if (at.size != n) { val old = at; at = FloatArray(n) { i -> if (old.isEmpty()) 0f else { val x = i * (old.size - 1f) / (n - 1); val a = x.toInt(); old[a] + (old[min(a + 1, old.size - 1)] - old[a]) * (x - a) } } }
         repeat(n) { i -> val f = i * 3f / (n - 1); val b = f.toInt().coerceAtMost(2); fun lv(j: Int) = if (fake) (.45f + .4f * sin(t * (2.2f + j) + j * 2)) else Sound.level(j)
             // Bass sits on the left and highs on the right. Neighbours differ a little, so it doesn't move as one block.
-            val v = (lv(b) + (lv(b + 1) - lv(b)) * (f - b)) * (.72f + .28f * sin(i * 2.4f + t * 5f)) * k.react / 100f; val goal = v.coerceIn(0f, 1f); at[i] += (goal - at[i]) * (1 - exp(-dt * if (goal > at[i]) 26f else 9f)) }
-        val spots = when (k.place) { "top" -> listOf(0); "sides" -> listOf(2, 3); "all" -> listOf(0, 1, 2, 3); else -> listOf(1) }
+            val v = (lv(b) + (lv(b + 1) - lv(b)) * (f - b)) * (.72f + .28f * sin(i * 2.4f + t * 5f)) * f("react", k.react) / 100f; val goal = v.coerceIn(0f, 1f); at[i] += (goal - at[i]) * (1 - exp(-dt * if (goal > at[i]) 26f else 9f)) }
+        val spots = when (fixed?.second ?: k.place) { "top" -> listOf(0); "sides" -> listOf(2, 3); "all" -> listOf(0, 1, 2, 3); else -> listOf(1) }
         spots.forEach { e -> g.save(); val long = if (e < 2) width.toFloat() else height.toFloat()
             val h = height.toFloat()
             when (e) { 0 -> g.scale(1f, -1f, 0f, h / 2); 2 -> { g.rotate(90f); g.translate(0f, -h) }; 3 -> { g.translate(width.toFloat(), h); g.rotate(-90f); g.translate(0f, -h) } }
             edge(g, long, height.toFloat(), t); g.restore() }
         if (!still()) postInvalidateOnAnimation() }
     /** Draws along the bottom of a strip that is [w] long. */
-    private fun edge(g: Canvas, w: Float, h: Float, t: Float) { val n = at.size; val top = k.tall * d; val step = w / n; val two = if (k.second == 0) k.waveColor else k.second
-        p.shader = LinearGradient(0f, 0f, w, 0f, k.waveColor, two, Shader.TileMode.CLAMP); p.alpha = k.clear * 255 / 100; p.style = Paint.Style.FILL
-        when (k.shape) {
+    private fun edge(g: Canvas, w: Float, h: Float, t: Float) { val n = at.size; val top = f("tall", k.tall).coerceAtLeast(1f) * d; val step = w / n; val one = hue("one", k.waveColor); val two = hue("two", if (k.second == 0) k.waveColor else k.second)
+        p.shader = LinearGradient(0f, 0f, w, 0f, one, two, Shader.TileMode.CLAMP); p.alpha = (f("clear", k.clear) * 2.55f).toInt().coerceIn(0, 255); p.style = Paint.Style.FILL
+        when (fixed?.first ?: k.shape) {
             "wave" -> { path.rewind(); path.moveTo(0f, h); path.lineTo(0f, h - at[0] * top); for (i in 0 until n - 1) { val x0 = i * w / (n - 1); val x1 = (i + 1) * w / (n - 1); val m = (x0 + x1) / 2; path.cubicTo(m, h - at[i] * top, m, h - at[i + 1] * top, x1, h - at[i + 1] * top) }; path.lineTo(w, h); path.close(); g.drawPath(path, p) }
             "dots" -> repeat(n) { i -> val r = step * .22f; val y = h - r - 3 * d - at[i] * top; g.drawCircle((i + .5f) * step, y, r + at[i] * step * .18f, p) }
             "pixels" -> { val s = step * .84f; repeat(n) { i -> repeat((at[i] * top / step + .5f).toInt()) { j -> g.drawRect(i * step + step * .08f, h - (j + 1) * step, i * step + step * .08f + s, h - (j + 1) * step + s, p) } } }
@@ -168,7 +170,8 @@ private val Sprites = mapOf(
     "chick" to listOf("............", ".....#......", "....####....", "..########..", ".##########.", ".##o####o##.", ".####++####.", "#####++#####", "############", ".##########.", "..########..", "....+..+...."))
 val PalKinds = listOf("cat" to "Cat", "tux" to "Tuxedo cat", "robot" to "Robot", "bean" to "Bean", "frog" to "Frog", "chick" to "Chick")
 /** A small friend. It rests most of the time and only draws while it moves. */
-class Pal(c: Context, private val k: More, private val mood: String? = null) : View(c) {
+class Pal(c: Context, private val k: More, private val mood: String? = null, private val fixed: String? = null) : View(c) {
+    private val glide = if (mood != null) Glide() else null; private val who get() = fixed ?: k.who; private val hue get() = glide?.color("own", k.palColor) ?: k.palColor
     private val cap = Capsule.get(c); private val p = Paint(); private var hop = 0f; private var tilt = 0f; private var shut = false; private var happy = 0L; private val born = SystemClock.uptimeMillis()
     private val edge = android.graphics.Path()
     private val still get() = !ValueAnimator.areAnimatorsEnabled()
@@ -177,17 +180,17 @@ class Pal(c: Context, private val k: More, private val mood: String? = null) : V
         return if (SystemClock.uptimeMillis() < happy) "happy" else if (cap.song?.playing == true) "dance" else if (b.isCharging) "eat" else if (b.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) <= 15) "hungry" else if (h >= 23 || h < 7) "sleep" else "idle" }
     private var is1 = "idle"; private var asked = 0L
     override fun onTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) { happy = SystemClock.uptimeMillis() + 2500; asked = 0; Buzz.play(context, 1); invalidate() }; return true }
-    override fun onDraw(g: Canvas) { val ms = SystemClock.uptimeMillis(); if (ms - asked > 900) { is1 = now(); asked = ms }; val t = (ms - born) / 1000f; val quick = .6f + k.lively / 60f
+    override fun onDraw(g: Canvas) { val ms = SystemClock.uptimeMillis(); glide?.tick(ms * 1_000_000); if (ms - asked > 900) { is1 = now(); asked = ms }; val t = (ms - born) / 1000f; val quick = .6f + k.lively / 60f
         val beat = if (Sound.live) Sound.level(0) else (sin(t * 7) + 1) / 2; val gap = (9 - k.lively / 14f); val turn = t % gap
         when (is1) { "dance" -> { hop = beat * .9f; tilt = sin(t * 5.5f * quick) * 11 }; "happy" -> { hop = abs(sin(t * 9)); tilt = sin(t * 9) * 8 }; "eat" -> { hop = abs(sin(t * 3)) * .25f; tilt = 0f }; "sleep" -> { hop = (sin(t * 1.2f) + 1) * .08f; tilt = 0f }; "hungry" -> { hop = 0f; tilt = if (turn < 1.2f) sin(turn * 16) * 4 else 0f }; else -> { hop = if (turn < .8f) abs(sin(turn * PI.toFloat() / .4f)) * .6f else 0f; tilt = 0f } }
         if (still) { hop = 0f; tilt = 0f }
         shut = is1 == "sleep" || is1 == "happy" || (turn % 3.1f) in 2.9f..3.05f
-        val rows = Sprites[k.who] ?: Sprites.getValue("cat"); val u = width / 14f; val squash = 1 - (if (hop < .1f && is1 == "dance") .06f else 0f)
+        val rows = Sprites[who] ?: Sprites.getValue("cat"); val u = width / 14f; val squash = 1 - (if (hop < .1f && is1 == "dance") .06f else 0f)
         g.save(); g.translate(u, u * 2 - hop * u * 1.8f); g.rotate(tilt, 6 * u, 12 * u); g.scale(1f, squash, 6 * u, 12 * u)
-        val body = if (is1 == "hungry") blend(k.palColor, 0xFF8A8F8C.toInt()) else k.palColor
+        val body = if (is1 == "hungry") blend(hue, 0xFF8A8F8C.toInt()) else hue
         // Black fur would vanish on a dark screen, so a soft see-through gray edge lifts it off. On light screens it hardly shows.
         // One shape for the whole cat, because separate see-through pieces would get darker where they overlap.
-        if (k.who == "tux") for ((far, see) in listOf(.5f to 0x38, .24f to 0x70)) { val o = u * far; edge.rewind(); rows.forEachIndexed { y, r -> r.forEachIndexed { x, ch -> if (ch != '.') edge.addRect(x * u - o, y * u - o, (x + 1) * u + o, (y + 1) * u + o, android.graphics.Path.Direction.CW) } }; p.color = 0xD5DAD8 or (see shl 24); g.drawPath(edge, p) }
+        if (who == "tux") for ((far, see) in listOf(.5f to 0x38, .24f to 0x70)) { val o = u * far; edge.rewind(); rows.forEachIndexed { y, r -> r.forEachIndexed { x, ch -> if (ch != '.') edge.addRect(x * u - o, y * u - o, (x + 1) * u + o, (y + 1) * u + o, android.graphics.Path.Direction.CW) } }; p.color = 0xD5DAD8 or (see shl 24); g.drawPath(edge, p) }
         val fur = if (is1 == "hungry") 0xFF4A4E50.toInt() else 0xFF17191B.toInt()
         rows.forEachIndexed { y, r -> r.forEachIndexed { x, ch -> if (ch != '.') { val eye = (ch == 'o' || ch == 'e') && y in 2..5; p.color = when (ch) { 'o' -> 0xFF10211D.toInt(); '+' -> -1; 'k' -> fur; 'w' -> 0xFFFAF8F3.toInt(); 'n' -> 0xFFF2A0A8.toInt(); else -> body }
             if (eye && shut) { p.color = if (ch == 'e') fur else body; g.drawRect(x * u, y * u, (x + 1.03f) * u, (y + 1.03f) * u, p); p.color = if (ch == 'e') body else 0xFF10211D.toInt(); if (y != 2) g.drawRect(x * u, (y + .6f) * u, (x + 1.03f) * u, (y + 1f) * u, p) } else g.drawRect(x * u, y * u, (x + 1.03f) * u, (y + 1.03f) * u, p) } } }

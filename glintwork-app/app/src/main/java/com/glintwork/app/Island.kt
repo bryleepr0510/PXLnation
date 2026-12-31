@@ -98,10 +98,10 @@ fun widest(k: CapLook) = (if (k.notes || k.moments.isNotBlank()) 280 else 236) *
 class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Unit, val touch: () -> Unit, val pick: (Item) -> Unit = {}, val typing: (Boolean) -> Unit = {}, /** Opens only this one. */ val single: (Item) -> Unit = pick)
 
 /** The capsule: a circle around the camera that stretches into a pill, then into a card. */
-@Composable fun Island(show: Show, k: CapLook, shown: Boolean, open: Boolean, top: Dp, height: Dp, hands: Hands, cam: android.graphics.RectF? = null, /** Off in a preview. */ real: Boolean = false, soft: SoftBlur? = null) {
+@Composable fun Island(show: Show, k: CapLook, shown: Boolean, open: Boolean, top: Dp, height: Dp, hands: Hands, cam: android.graphics.RectF? = null, /** Off in a preview. */ real: Boolean = false, soft: SoftBlur? = null, /** Already out, so it doesn't grow out of the camera again. */ out0: Boolean = false) {
     val m = MaterialTheme.motionScheme; val ctx = LocalContext.current; val density = LocalDensity.current; val c = MaterialTheme.colorScheme
     // Starts as the camera hole, so it seems to grow out of it.
-    var born by remember { mutableStateOf(false) }
+    var born by remember { mutableStateOf(out0) }
     LaunchedEffect(Unit) { born = true }
     val here = born && shown; val now by rememberUpdatedState(hands); val item = show.first
     // One direction may lead the other while it opens.
@@ -109,12 +109,16 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
     LaunchedEffect(open, here) { val on = open && here; when { on && k.opens == "side" -> { wideOpen = true; delay(110); tallOpen = true }; on && k.opens == "down" -> { tallOpen = true; delay(110); wideOpen = true }; else -> { wideOpen = on; tallOpen = on } } }
     var body by remember { mutableStateOf(200.dp) }
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(open) { if (open) detectTapGestures { now.close() } }) {
-        val wide = minOf(maxWidth - 24.dp, 400.dp * (k.openWide / 100f)); val pill = minOf((item?.pill ?: 120).dp * (k.wide / 100f), maxWidth)
+        val wide by animateDpAsState(minOf(maxWidth - 24.dp, 400.dp * (k.openWide / 100f)), m.defaultSpatialSpec(), label = "openWide"); val pill = minOf((item?.pill ?: 120).dp * (k.wide / 100f), maxWidth)
         val span = with(density) { val mid = (maxWidth / 2 + k.dx.dp).roundToPx(); val half = pill.roundToPx() / 2; if (here) (mid - half)..(mid + half) else 0..0 }
         val cap = remember { Capsule.get(ctx) }; LaunchedEffect(span) { cap.span = span }; DisposableEffect(Unit) { onDispose { cap.span = 0..0 } }
         // Without a camera in the middle, such as in the preview, an imagined one of the usual size takes its place.
         val eye = cam?.let { val mid = with(density) { maxWidth.toPx() / 2 }; android.graphics.RectF(it.left + mid, it.top, it.right + mid, it.bottom) } ?: with(density) { val x = maxWidth.toPx() / 2; val y = (top + height / 2).toPx(); val r = height.toPx() * .38f; android.graphics.RectF(x - r, y - r, x + r, y + r) }
-        val closedRound = height / 2 * (k.round / 100f); val openRound = k.openRound.dp
+        // A changed option glides too. The place left or right only does in the preview, because the real window moves at once.
+        val roundTo = animateFloatAsState(k.round / 100f, m.defaultEffectsSpec(), label = "round"); val openRoundTo = animateDpAsState(k.openRound.dp, m.defaultEffectsSpec(), label = "openRound"); val aside = animateDpAsState(k.dx.dp, if (real) snap() else m.defaultSpatialSpec(), label = "aside")
+        val lineWide = animateFloatAsState(k.line.toFloat(), m.defaultEffectsSpec(), label = "line"); val lineInk = animateColorAsState(if (k.lineColor != 0) Color(k.lineColor) else Color.Transparent, m.defaultEffectsSpec(), label = "ink")
+        fun closedRound() = height / 2 * roundTo.value
+        fun openRound() = openRoundTo.value
         // Three numbers move everything, and the content follows them. So the capsule is never an empty box, and it can turn around at any moment.
         // On the way in they spring. On the way out they only settle, or the capsule would bounce smaller than itself and uncover the camera.
         val calm = m.slowEffectsSpec<Float>(); val lively = m.defaultSpatialSpec<Float>()
@@ -133,8 +137,8 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         fun wideNow() = lerp(hole, lerp(pillNow.value, wide, broad.value), size()).coerceIn(0.dp, maxWidth)
         fun highNow() = lerp(hole, height + bodyNow.value * tall(), size().coerceAtMost(1f)).coerceAtLeast(0.dp)
         fun topNow() = lerp(holeTop, top, size().coerceAtMost(1f))
-        fun sideNow() = k.dx.dp * ((1f - broad.value) * size())
-        fun roundNow() = lerp(hole / 2, lerp(closedRound, openRound, tall().coerceIn(0f, 1f)), size().coerceIn(0f, 1f)).coerceAtLeast(4.dp)
+        fun sideNow() = aside.value * ((1f - broad.value) * size())
+        fun roundNow() = lerp(hole / 2, lerp(closedRound(), openRound(), tall().coerceIn(0f, 1f)), size().coerceIn(0f, 1f)).coerceAtLeast(4.dp)
         // The camera is black too, so the last bit of the shape can melt into it.
         fun seen() = if (grows) (there.value * 8f).coerceIn(0f, 1f) else if (k.arrives == "drop") 1f else there.value.coerceIn(0f, 1f)
         fun fallen() = if (k.arrives == "drop") (there.value - 1f).coerceAtMost(.15f) - .5f * pull.value * (1f - deep.value.coerceIn(0f, 1f)) else if (grows) 0f else -.5f * pull.value * (1f - deep.value.coerceIn(0f, 1f))
@@ -184,9 +188,9 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
                     // It has let go: both tips draw back into their pill.
                     else for ((x, way) in listOf(x1 to 1f, x2 to -1f)) { val tip = x + way * half2 * back2; val from = if (way > 0) a else b; moveTo(from, cy - up); lineTo(x, cy - up); quadraticTo(x + (tip - x) * .3f, cy, tip, cy); quadraticTo(x + (tip - x) * .3f, cy, x, cy + up); lineTo(from, cy + up); close() } }, back.value) }
             var pressed by remember { mutableStateOf(false) }; val squeeze = animateFloatAsState(if (pressed) .92f else 1f, m.fastSpatialSpec(), label = "squeeze")
-            Box(Modifier.offset { IntOffset(pairX().roundToPx(), top.roundToPx()) }.then(pace).graphicsLayer { scaleX = squeeze.value; scaleY = squeeze.value; shape = RoundedCornerShape(closedRound); clip = true }
+            Box(Modifier.offset { IntOffset(pairX().roundToPx(), top.roundToPx()) }.then(pace).graphicsLayer { scaleX = squeeze.value; scaleY = squeeze.value; shape = RoundedCornerShape(closedRound()); clip = true }
                 .layout { m, _ -> val it = m.measure(Constraints.fixed(pairW().roundToPx(), height.roundToPx())); layout(it.width, it.height) { it.place(0, 0) } }
-                .drawBehind { drawRect(back.value) }.drawWithContent { drawContent(); capLine(k, closedRound.toPx(), null, c.primary) }
+                .drawBehind { drawRect(back.value) }.drawWithContent { drawContent(); capLine(lineWide.value, lineInk.value, closedRound().toPx(), null, c.primary) }
                 .pointerInput(Unit) { detectTapGestures(onPress = { pressed = true; tryAwaitRelease(); pressed = false }) { other?.let { Buzz.play(ctx, k.buzz); now.single(it) } } }
                 .clearAndSetSemantics { contentDescription = if (o.short == o.name) o.name else "${o.name}, ${o.short}"; role = Role.Button; onClick("Open") { now.single(o); true } }) {
                 CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
@@ -197,19 +201,19 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         // Each thing that is happening gets a card of its own. They drop out from under the first one.
         if (cardIn && others.isNotEmpty()) Column(Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (topNow() + highNow()).roundToPx()) }.width(wide).onSizeChanged { tail = it.height }.pointerInput(Unit) { cardTouch(0.dp, ::push, ::let) { now.close() } }) {
             others.forEachIndexed { i, o -> key(o.id) {
-                Box(Modifier.padding(top = 8.dp).fillMaxWidth().graphicsLayer { translationY = -(1f - fall(i)) * 64.dp.toPx() - pull.value * 24.dp.toPx(); alpha = (fall(i) * 1.6f).coerceIn(0f, 1f); scaleX = .86f + .14f * fall(i); scaleY = scaleX; transformOrigin = TransformOrigin(.5f, 0f); shape = RoundedCornerShape(minOf(openRound, 32.dp)); clip = true }
-                    .drawBehind { drawRect(back.value) }.drawWithContent { drawContent(); capLine(k, minOf(openRound, 32.dp).toPx(), null, c.primary) }.pointerInput(Unit) { detectTapGestures {} }.padding(16.dp)) { Live(o, k, hands) } } }
+                Box(Modifier.padding(top = 8.dp).fillMaxWidth().graphicsLayer { translationY = -(1f - fall(i)) * 64.dp.toPx() - pull.value * 24.dp.toPx(); alpha = (fall(i) * 1.6f).coerceIn(0f, 1f); scaleX = .86f + .14f * fall(i); scaleY = scaleX; transformOrigin = TransformOrigin(.5f, 0f); shape = RoundedCornerShape(minOf(openRound(), 32.dp)); clip = true }
+                    .drawBehind { drawRect(back.value) }.drawWithContent { drawContent(); capLine(lineWide.value, lineInk.value, minOf(openRound(), 32.dp).toPx(), null, c.primary) }.pointerInput(Unit) { detectTapGestures {} }.padding(16.dp)) { Live(o, k, hands) } } }
         }
         // Opening, closing and pressing ask for the full screen speed. The bars inside ask for less.
         Box(Modifier.align(Alignment.TopCenter).offset { IntOffset(sideNow().roundToPx(), topNow().roundToPx()) }.then(pace).graphicsLayer { scaleX = press.value; scaleY = press.value; alpha = seen(); translationY = fallen() * (height + top).toPx(); shape = RoundedCornerShape(roundNow()); clip = true }
             .layout { m, _ -> val it = m.measure(Constraints.fixed(wideNow().roundToPx(), highNow().roundToPx())); layout(it.width, it.height) { it.place(0, 0) } }
             .drawBehind { drawRect(back.value) }
             .cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, eye, { with(density) { (maxWidth.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, show.song?.playing == true && Sound.live, cam != null)
-            .drawWithContent { drawContent(); capLine(k, roundNow().toPx(), part?.invoke(), c.primary) }
+            .drawWithContent { drawContent(); capLine(lineWide.value, lineInk.value, roundNow().toPx(), part?.invoke(), c.primary) }
             .touchLight(k, if (k.lightColor != 0) Color(k.lightColor) else Color.White) { with(density) { roundNow().toPx() } }
             .pointerInput(open) { if (open) cardTouch(height, ::push, ::let) { now.close() } else pillTouch(k, { down = it }, ::push, ::let) { key ->
                 if (key == "up") now.away() else now.act(k.act(key)); if (key != "down") Buzz.play(ctx, k.buzz) } }) {
-            if (open && k.effect != "none") CapEffect(k.effect, c.primary, Modifier.matchParentSize())
+            if (open) Blend(k.effect, Modifier.matchParentSize()) { CapEffect(it, c.primary, Modifier.fillMaxSize()) }
             if (lineIn) Box(Modifier.align(Alignment.TopCenter).graphicsLayer { val a = (1f - tall() / .4f).coerceIn(0f, 1f) * inside(); alpha = a; scaleX = .8f + .2f * a; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, .5f) }) {
                 // The sides ride along with the edges, so nothing is cut off on the way.
                 Row(Modifier.layout { m, _ -> val at = m.measure(Constraints.fixed(minOf(wideNow(), pillNow.value).coerceAtLeast(height).roundToPx(), height.roundToPx())); layout(at.width, at.height) { at.place(0, 0) } }.padding(horizontal = 6.dp).clearAndSetSemantics { contentDescription = say; onClick("Open") { now.act("cap:open"); true } }, Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -278,11 +282,11 @@ private suspend fun PointerInputScope.pillTouch(k: CapLook, down: (Boolean) -> U
     val c = MaterialTheme.colorScheme; val short = i.kind in Show.passing
     val l = if (short) "auto" else k.leftIs; val r = if (short) "auto" else k.rightIs
     Pop(i.kind + if (i is SongItem) i.id else "") { Box {
-        Side(if (l == "auto") "icon" else l, i, k, size, room)
+        Blend(l, grow = true) { Side(if (it == "auto") "icon" else it, i, k, size, room) }
         // A small dot joins whatever else is showing.
         if (show.dots && i !is DotsItem) Box(Modifier.align(Alignment.TopEnd).size(Displays.get(LocalContext.current).dotSize.dp).border(1.5.dp, Color.Black, CircleShape).padding(1.dp).background(Color(Displays.get(LocalContext.current).run { if (show.cam) camColor else micColor }), CircleShape))
     } }
-    Pop(if (i is SongItem) "song" else i.id) { Box(Modifier.padding(end = 6.dp)) { Side(if (r != "auto") r else if (i is SongItem) "bars" else "text", i, k, size, room) } }
+    Pop(if (i is SongItem) "song" else i.id) { Box(Modifier.padding(end = 6.dp)) { Blend(r, grow = true) { Side(if (it != "auto") it else if (i is SongItem) "bars" else "text", i, k, size, room) } } }
 }
 val SideKinds = listOf("auto" to "Automatic", "icon" to "Picture", "bars" to "Music bars", "text" to "Main text", "name" to "Name", "ring" to "Progress ring", "clock" to "Clock", "battery" to "Battery", "none" to "Nothing")
 @Composable private fun Side(what: String, i: Item, k: CapLook, size: Dp, room: Dp) { val c = MaterialTheme.colorScheme; val amber = i is PowerItem
@@ -290,7 +294,8 @@ val SideKinds = listOf("auto" to "Automatic", "icon" to "Picture", "bars" to "Mu
     @Composable fun Say(t: String) = Text(t, Modifier.widthIn(max = room), tint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
     when (what) {
         "none" -> Spacer(Modifier.size(size)); "icon" -> Face(i, k, size)
-        "bars" -> if (i is SongItem) Bars(i.s.playing, i.id != Example.first?.id && Sound.live, k, if (k.barColor != 0) Color(k.barColor) else c.primary, Modifier.size((5 * k.bars).dp.coerceAtMost(40.dp), 18.dp)) else Side("text", i, k, size, room)
+        "bars" -> if (i is SongItem) { val ink by animateColorAsState(if (k.barColor != 0) Color(k.barColor) else c.primary, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "bar"); val long by animateDpAsState((5 * k.bars).dp.coerceAtMost(40.dp), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "bars")
+            Blend(k.barStyle to k.bars) { (style, n) -> Bars(i.s.playing, i.id != Example.first?.id && Sound.live, k, ink, Modifier.size(long.coerceAtLeast(1.dp), 18.dp), style, n) } } else Side("text", i, k, size, room)
         "ring" -> Box(Modifier.size(size), Alignment.Center) { Ring(i, size); LineIcon(i.icon, size * .5f) }
         "name" -> Say(i.name)
         "clock" -> { var t by remember { mutableStateOf("") }; val x = LocalContext.current; LaunchedEffect(Unit) { while (true) { t = android.text.format.DateFormat.getTimeFormat(x).format(java.util.Date()); delay(60_000 - System.currentTimeMillis() % 60_000 + 20) } }; Say(t) }
@@ -315,8 +320,8 @@ val SideKinds = listOf("auto" to "Automatic", "icon" to "Picture", "bars" to "Mu
 }
 
 val CoverShapes = listOf("cookie" to "Cookie", "circle" to "Circle", "square" to "Square", "flower" to "Flower")
-@Composable private fun Cover(s: Song, size: Dp, k: CapLook) {
-    val c = MaterialTheme.colorScheme; val shape = when (k.cover) { "circle" -> MaterialShapes.Circle; "square" -> MaterialShapes.Square; "flower" -> MaterialShapes.Clover8Leaf; else -> MaterialShapes.Cookie9Sided }
+@Composable private fun Cover(s: Song, size: Dp, k: CapLook) = Blend(k.cover, grow = true) { cut ->
+    val c = MaterialTheme.colorScheme; val shape = when (cut) { "circle" -> MaterialShapes.Circle; "square" -> MaterialShapes.Square; "flower" -> MaterialShapes.Clover8Leaf; else -> MaterialShapes.Cookie9Sided }
     val turn = remember { mutableFloatStateOf(0f) }
     if (k.spin && s.playing && android.animation.ValueAnimator.areAnimatorsEnabled()) LaunchedEffect(Unit) { var last = 0L; paced { if (last != 0L) turn.floatValue = (turn.floatValue + ((it - last) / 1e9f).coerceAtMost(.1f) * 30) % 360; last = it } }
     Box(Modifier.preferredFrameRate(60f).graphicsLayer { rotationZ = turn.floatValue }) {
@@ -331,18 +336,18 @@ val CoverShapes = listOf("cookie" to "Cookie", "circle" to "Circle", "square" to
 }
 
 /** Bars that follow the real sound while the helper runs, and otherwise move with a gentle wave. They run for hours, so they ask for 60 Hz and not 120, and less while Battery Saver is on. */
-@Composable fun Bars(playing: Boolean, real: Boolean, k: CapLook, color: Color, modifier: Modifier) {
+@Composable fun Bars(playing: Boolean, real: Boolean, k: CapLook, color: Color, modifier: Modifier, style: String = k.barStyle, n: Int = k.bars) {
     val now = remember { mutableFloatStateOf(0f) }; val power = LocalContext.current.getSystemService(android.os.PowerManager::class.java)
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }
     val at = remember { FloatArray(4) }; val heard by rememberUpdatedState(real)
     if (playing && moves) LaunchedEffect(Unit) { var last = 0L; paced(if (power.isPowerSaveMode) 12 else 60) { if (last != 0L) now.floatValue += ((it - last) / 1e9f).coerceAtMost(.1f); last = it; if (heard) for (i in 0..3) { val to = Sound.level(i); at[i] += (to - at[i]) * if (to > at[i]) .8f else .36f } } }
     val live = animateFloatAsState(if (playing) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "bars")
     Canvas(modifier.preferredFrameRate(60f)) {
-        val n = k.bars; val gap = 2.5.dp.toPx(); val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f); val a = now.floatValue * 2 * PI
+        val gap = 2.5.dp.toPx(); val w = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f); val a = now.floatValue * 2 * PI
         // Bass on the left, highs on the right. More bars fill in between the four parts we hear.
         fun level(i: Int): Float { if (heard && moves) { val p = i * 3f / (n - 1).coerceAtLeast(1); val lo = p.toInt().coerceAtMost(3); val v = at[lo] + (at[(lo + 1).coerceAtMost(3)] - at[lo]) * (p - lo); return (.16f + .84f * v * k.react / 100f).coerceIn(.16f, 1f) }
             return (.55 + .28 * sin(a * (.9 + i * .23) + i * 1.7) + .17 * sin(a * 1.9 + i * 2.6)).toFloat().coerceIn(.2f, 1f) }
-        when (k.barStyle) {
+        when (style) {
             "line" -> { val p = Path(); var last = size.height / 2; val mid = size.height / 2; repeat(n + 2) { j -> val x = size.width * j / (n + 1); val y = if (j == 0 || j == n + 1) mid else mid + (if (j % 2 == 0) 1 else -1) * mid * .9f * level(j - 1) * live.value; if (j == 0) p.moveTo(x, y) else { val px = size.width * (j - 1) / (n + 1); val mx = (px + x) / 2; p.cubicTo(mx, last, mx, y, x, y) }; last = y }; drawPath(p, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)) }
             "dots" -> repeat(n) { i -> val r = w / 2 * (.45f + .75f * level(i) * live.value); drawCircle(color, r, Offset(i * (w + gap) + w / 2, size.height / 2)) }
             "floor" -> repeat(n) { i -> val h = (w + (size.height * level(i) - w) * live.value).coerceAtLeast(w); drawRoundRect(color, Offset(i * (w + gap), size.height - h), Size(w, h), CornerRadius(w / 3)) }

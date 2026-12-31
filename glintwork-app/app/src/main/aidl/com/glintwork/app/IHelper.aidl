@@ -8,7 +8,7 @@ interface IHelper {
     oneway void stop();
     // Turns single apps down. Levels are 0 to 100.
     oneway void setAppVolumes(in String[] apps, in int[] levels);
-    // Lets Pixelation itself change protected settings. Android keeps this after a restart.
+    // Lets PXLnation itself change protected settings. Android keeps this after a restart.
     boolean allowSettings();
     // Changes one of a short, fixed list of display settings. A null value puts Android's own default back.
     boolean setDisplay(String key, String value);

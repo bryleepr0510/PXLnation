@@ -63,7 +63,7 @@ import kotlin.concurrent.thread
 /** Shows whether the helper is running, and opens setup. */
 @Composable fun HelperCard(modifier: Modifier = Modifier, open: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val light = HiLight.get(LocalContext.current)
+    val light = HiLight.get(LocalContext.current); val m = MaterialTheme.motionScheme
     val on = Link.helper != null
     val paired = remember(on) { mutableStateOf(false) }
     val context = LocalContext.current
@@ -71,7 +71,7 @@ import kotlin.concurrent.thread
     SpringCard(List(4) { 36.dp }, c.secondaryContainer, modifier.fillMaxWidth(), c.onSecondaryContainer, open) { pressed ->
         Row(Modifier.heightIn(min = 72.dp).padding(16.dp, 14.dp, 20.dp, 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Blob(MaterialShapes.Cookie9Sided, 44.dp, c.primary, c.onPrimary, pressed) {
-                AnimatedContent(on, transitionSpec = { scaleIn(tween(200)) togetherWith fadeOut(tween(90)) }, label = "state") { LineIcon(if (it) Icons.check else Icons.wifi, 22.dp) }
+                AnimatedContent(on, transitionSpec = { scaleIn(m.fastSpatialSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "state") { LineIcon(if (it) Icons.check else Icons.wifi, 22.dp) }
             }
             Column(Modifier.weight(1f)) {
                 Text(if (on) "Helper is running" else if (paired.value) "Helper is not running" else "Set up the helper", style = MaterialTheme.typography.titleMedium)
@@ -165,7 +165,7 @@ private class Now(val title: String, val text: String, val button: String, val a
     var last by remember { mutableStateOf(stage) }
     LaunchedEffect(stage) { if (stage > last) buzz.performHapticFeedback(HapticFeedbackType.Confirm); last = stage }
 
-    // Settings gets its own window, so the Pixelation icon always leads back to this page.
+    // Settings gets its own window, so the PXLnation icon always leads back to this page.
     fun open(i: Intent) { runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }.onFailure { Link.log("cannot open $i") } }
     fun guide(action: String? = null) { c.startForegroundService(Intent(c, PairService::class.java).setAction(action)) }
     fun debugging() { opened++; open(Wireless.settings(c)) }
@@ -188,8 +188,8 @@ private class Now(val title: String, val text: String, val button: String, val a
         Stage.Allow -> {
             val what = when { lacks.size > 1 -> "two permissions"; LOCAL in lacks -> "nearby devices"; else -> "notifications" }
             val why = when { lacks.size > 1 -> "Android asks twice. Tap Allow both times. Nearby devices lets your phone connect to itself. Notifications are where you type the code."
-                LOCAL in lacks -> "It lets your phone connect to itself. Pixelation doesn't connect to your other devices."
-                else -> if (resume) "Pixelation uses them to help you after a restart." else "You type the pairing code into a notification, so setup can't work without them." }
+                LOCAL in lacks -> "It lets your phone connect to itself. PXLnation doesn't connect to your other devices."
+                else -> if (resume) "PXLnation uses them to help you after a restart." else "You type the pairing code into a notification, so setup can't work without them." }
             if (lacks.isEmpty()) Now("Turn on $what", why, "Open notification settings") { open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) }
             else if (refused) Now("Allow $what", "$why On the next page, tap Permissions, then ${if (LOCAL in lacks) "Nearby devices" else "Notifications"}, then Allow. Then come back here.", "Open app settings") { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.packageName, null))) }
             else Now("Allow $what", why, "Allow") { ask.launch(lacks.toTypedArray()) }
@@ -197,9 +197,9 @@ private class Now(val title: String, val text: String, val button: String, val a
         Stage.Wifi -> Now("Connect to Wi-Fi", "Wireless debugging only works on Wi-Fi. Mobile data isn't enough.", "Open Wi-Fi settings") { open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
         Stage.Developer -> Now("Turn on Developer options", (if (bounced) "Android closed the page, so Developer options must still be off. " else "") + "On the next page, tap Build number 7 times. It's at the bottom. Enter your PIN if Android asks. Then come back here.", "Open About phone") { developer() }
         Stage.Wireless -> Now("Turn on Wireless debugging", "On the next page, use the switch at the top. If Android asks about your Wi-Fi network, tick Always allow, then tap Allow." + if (resume) " Then come back here." else "", "Open Wireless debugging") { went = resume; if (!resume) guide(); debugging() }
-        Stage.Window -> Now("Ask Android for a code", "On the next page, tap Pair device with pairing code. Leave the code window open. Pixelation then pops up at the top, ready for the code.", "Open Wireless debugging") { guide(); open(Wireless.settings(c)) }
+        Stage.Window -> Now("Ask Android for a code", "On the next page, tap Pair device with pairing code. Leave the code window open. PXLnation then pops up at the top, ready for the code.", "Open Wireless debugging") { guide(); open(Wireless.settings(c)) }
         Stage.Code -> if (busy) Now("Checking the code", "This takes a few seconds.", "One moment") {} else
-            Now("Type the code", "Tap Enter code on the Pixelation notification at the top of the screen, then type the 6 digits. Gone? Swipe down from the top to find it.", "Go back to the code") { guide(); open(Wireless.settings(c)) }
+            Now("Type the code", "Tap Enter code on the PXLnation notification at the top of the screen, then type the 6 digits. Gone? Swipe down from the top to find it.", "Go back to the code") { guide(); open(Wireless.settings(c)) }
         Stage.Start -> Now(if (busy) "Starting the helper" else "Start the helper", "Your phone is already paired, so you don't need a code.", if (busy) "One moment" else "Start the helper") { start() }
         Stage.Done -> Now("", "", "Done", back)
     }
@@ -227,9 +227,10 @@ private class Now(val title: String, val text: String, val button: String, val a
         }
         if (running) item {
             Column(Modifier.rise(2), Arrangement.spacedBy(3.dp)) {
-                Step(0, 3, null, true, "The helper is running", "Only Pixelation can use it, and only for a short, fixed list of actions.")
-                Step(1, 3, null, true, "After a restart", "Leave Wireless debugging on and it can come back by itself on your home Wi-Fi. Turn it off and you'll switch it on once after each restart.")
-                SegmentRow(2, 3, "Stop the helper", "HiLight pauses until you start it again", onClick = { Link.stopped = true; thread { runCatching { Link.helper?.stop() } } }) { Blob(MaterialShapes.Cookie7Sided, 44.dp, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, it) { LineIcon(Icons.moon, 22.dp) } }
+                Step(0, 4, null, true, "The helper is running", "Only PXLnation can use it, and only for a short, fixed list of actions.")
+                Step(1, 4, null, true, "After a restart", "Leave Wireless debugging on and it can come back by itself on your home Wi-Fi. Turn it off and you'll switch it on once after each restart.")
+                BackgroundRow(2, 4)
+                SegmentRow(3, 4, "Stop the helper", "HiLight pauses until you start it again", onClick = { Link.stopped = true; thread { runCatching { Link.helper?.stop() } } }) { Blob(MaterialShapes.Cookie7Sided, 44.dp, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, it) { LineIcon(Icons.moon, 22.dp) } }
             }
         } else {
             item {
@@ -249,8 +250,8 @@ private class Now(val title: String, val text: String, val button: String, val a
                 Step(i, steps.size, i + 1, i < at && !unsure, s.short, if (unsure) "Page didn't open? Tap here to turn this on first." else "", i == at, if (unsure) ({ developer() }) else null, Modifier.padding(bottom = 3.dp))
             }
             item {
-                Text(if (light.has == HiLight.Has.Unsure) "This phone is newer than this version of Pixelation, so we can't tell yet whether it has HiLight. Setup will find out." else if (resume) "The helper stops when the phone restarts, so it needs starting again."
-                    else "Pairing happens on this phone. No computer or root needed. It gives Pixelation's helper the access Android keeps for developers, so only pair apps you trust.",
+                Text(if (light.has == HiLight.Has.Unsure) "This phone is newer than this version of PXLnation, so we can't tell yet whether it has HiLight. Setup will find out." else if (resume) "The helper stops when the phone restarts, so it needs starting again."
+                    else "Pairing happens on this phone. No computer or root needed. It gives PXLnation's helper the access Android keeps for developers, so only pair apps you trust.",
                     Modifier.padding(8.dp, 16.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
         }

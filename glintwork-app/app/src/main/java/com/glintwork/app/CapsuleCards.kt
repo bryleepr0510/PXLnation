@@ -145,7 +145,7 @@ fun qr(text: String): ImageBitmap? = runCatching { val g = QRCodeWriter().encode
             l.forEach { a -> val name = actName(x, a); Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { hands.act(a); hands.close() }.padding(vertical = 6.dp).semantics(true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (a.startsWith("app:")) AppFace(a.drop(4), 48.dp) else Blob(MaterialShapes.Cookie7Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer) { LineIcon(Acts.firstOrNull { it.id == a }?.icon ?: Icons.pill, 24.dp) }
                 Text(name.removePrefix("Open "), Modifier.padding(top = 4.dp), c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelMedium) } }
-            if (l.isEmpty()) Text("No shortcuts yet. Add some in Pixelation.", color = c.onSurfaceVariant) else repeat((4 - l.size % 4) % 4) { Spacer(Modifier.weight(1f)) } }
+            if (l.isEmpty()) Text("No shortcuts yet. Add some in PXLnation.", color = c.onSurfaceVariant) else repeat((4 - l.size % 4) % 4) { Spacer(Modifier.weight(1f)) } }
         "sliders" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { val a = x.getSystemService(AudioManager::class.java)
             Level(Icons.sound, "Volume", a.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / a.getStreamMaxVolume(AudioManager.STREAM_MUSIC), hands) { volume(x, it) }
             if (Link.helper != null) Level(Icons.light, "Brightness", Settings.System.getInt(x.contentResolver, "screen_brightness", 128) / 255f, hands) { v -> Bright.set((v * 254 + 1).toInt()) }

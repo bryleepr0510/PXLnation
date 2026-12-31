@@ -128,6 +128,7 @@ class CapsuleService : AccessibilityService() {
         }.also { registerReceiver(it, IntentFilter().apply { saver = getSystemService(android.os.PowerManager::class.java).isPowerSaveMode; listOf(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED, Intent.ACTION_BATTERY_CHANGED, "android.media.VOLUME_CHANGED_ACTION").forEach(::addAction) }) }
         announce()
         scope.launch { snapshotFlow { wanted() }.collect { if (it) show() else hide() } }
+        scope.launch { snapshotFlow { spareSpot() }.collect { spare.place(it) } }
         // Once nothing is left to show, a song you swiped away may come back the next time it starts.
         scope.launch { snapshotFlow { view().id.isEmpty() }.collect { if (it) hidden = null } }
         scope.launch { snapshotFlow { open }.collect { if (!it) { typing = false; picked = null; if (only != null) scope.launch { delay(260); if (!open) only = null } }; resize(it) } }
@@ -226,10 +227,18 @@ class CapsuleService : AccessibilityService() {
         val h = if (big) (if (k.cards == "apart" && only == null && view().items.size > 1) maxOf(s.top + px(560f), wm.maximumWindowMetrics.bounds.height() - px(24f)) else s.top + px(560f)) else s.top + s.height + px(AIR)
         return LP(w, h, LP.TYPE_ACCESSIBILITY_OVERLAY, (if (typing && big) 0 else LP.FLAG_NOT_FOCUSABLE) or (if (big && k.blur > 0) LP.FLAG_BLUR_BEHIND else 0) or (if (locked && !k.lockTouch) LP.FLAG_NOT_TOUCHABLE else 0) or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_WATCH_OUTSIDE_TOUCH or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            fitInsetsTypes = 0; windowAnimations = 0; setCanPlayMoveAnimation(false); title = "Pixelation capsule"; if (big && k.blur > 0) blurBehindRadius = px(k.blur / 3f); softInputMode = LP.SOFT_INPUT_ADJUST_NOTHING
+            fitInsetsTypes = 0; windowAnimations = 0; setCanPlayMoveAnimation(false); title = "PXLnation capsule"; if (big && k.blur > 0) blurBehindRadius = px(k.blur / 3f); softInputMode = LP.SOFT_INPUT_ADJUST_NOTHING
         }
     }
 
+    private val spare by lazy { CameraTouch(this, ::act) }
+    /** Hold and Double tap at the camera keep working while the capsule is away, unless a call rings or the lock screen shouldn't react. */
+    private fun spareSpot(): android.graphics.Rect? {
+        if (!capsule.on || !k.always || wanted() || ringing || !lit || sideways || locked && !(k.lock && k.lockTouch) || k.apps.mode != 0 && !k.apps.allows(front)) return null
+        if (listOf(k.hold, k.twice).all { it == "none" || it == "cap:open" }) return null
+        val s = spot(); val mid = eye()?.centerX() ?: 0f; val x = (wm.maximumWindowMetrics.bounds.width() / 2f + mid).toInt(); val half = px(36f)
+        return android.graphics.Rect(x - half, 0, x + half, s.top + s.height)
+    }
     private var soft: SoftBlur? = null
     private var ending: Job? = null; private var shrinking: Job? = null
     private fun show() {
@@ -292,7 +301,7 @@ class CapsuleService : AccessibilityService() {
         Link.helper?.let { chips(it, false, emptySet()) }
         capsule.live = false; capsule.power = null
         receiver?.let { runCatching { unregisterReceiver(it) } }; receiver = null
-        ears.stop(); gate.uncover(); x.act = null; shorts.show(false); capsule.cam = false; capsule.mic = false; runCatching { getSystemService(android.media.AudioManager::class.java).unregisterAudioRecordingCallback(mics) }; runCatching { Link.helper?.tidyStatusBar(false); Link.helper?.hideIcons(false) }
+        spare.place(null); ears.stop(); gate.uncover(); x.act = null; shorts.show(false); capsule.cam = false; capsule.mic = false; runCatching { getSystemService(android.media.AudioManager::class.java).unregisterAudioRecordingCallback(mics) }; runCatching { Link.helper?.tidyStatusBar(false); Link.helper?.hideIcons(false) }
         moments.listen(false); capsule.moment = null; capsule.net = null; capsule.level = null
         extra.stop(); extra2.stop(); awake.set(false); pocket.listen(false); doer.stop(); buttons.clear(); strips.draw(false); glow.stop()
         writes?.dispose(); writes = null

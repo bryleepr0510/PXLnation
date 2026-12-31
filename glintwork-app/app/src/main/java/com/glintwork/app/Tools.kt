@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
@@ -86,10 +88,15 @@ private object Recent {
     fun add(k: Kept<String>, v: Int) { k.value = (listOf(v) + list(k).filter { it != v }).take(6).joinToString(",") }
 }
 
-/** Two to four choices side by side. */
-@Composable fun <T> Choices(options: List<Pair<T, String>>, now: T, modifier: Modifier = Modifier, pick: (T) -> Unit) =
-    FlowRow(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (options.size == 4) 2 else 3) { options.forEach { (v, name) ->
-        ToggleButton(now == v, { pick(v) }, Modifier.weight(1f).heightIn(min = 56.dp).semantics { role = Role.RadioButton }, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(name, maxLines = 1, style = MaterialTheme.typography.labelLarge) } } }
+/** Choices side by side. As many in a row as fit without cutting a word, shared out evenly, so none is left alone on a line. */
+@Composable fun <T> Choices(options: List<Pair<T, String>>, now: T, modifier: Modifier = Modifier, enabled: Boolean = true, pick: (T) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    val style = MaterialTheme.typography.labelLarge; val measure = rememberTextMeasurer(); val dens = LocalDensity.current; val names = options.map { it.second }
+    val widest = remember(names, style, dens) { with(dens) { names.maxOf { measure.measure(it, style, maxLines = 1).size.width }.toDp() } + 26.dp }
+    val across = ((maxWidth + 8.dp) / (widest + 8.dp)).toInt().coerceIn(1, 3); val rows = (options.size + across - 1) / across; val short = options.size / rows; val extra = options.size % rows
+    var at = 0; val lines = List(rows) { r -> val n = short + if (r < extra) 1 else 0; options.subList(at, at + n).also { at += n } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { lines.forEach { line -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { line.forEach { (v, name) ->
+        ToggleButton(now == v, { pick(v) }, Modifier.weight(1f).heightIn(min = 56.dp).semantics { role = Role.RadioButton }, enabled = enabled, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(name, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, style = style) } } } } }
+}
 
 @Composable fun VibePick(title: String, now: Int, set: (Int) -> Unit) { val c = LocalContext.current
     Column { Heading(title); Choices(Buzz.names.mapIndexed { i, n -> i to n }, now) { set(it); Buzz.play(c, it) } } }
@@ -102,14 +109,16 @@ private object Recent {
     val shown = listOfNotNull(auto?.let { 0 to it }) + ready + more.map { it to "Recent color" } + if (now != 0 && ready.none { it.first == now } && now !in more) listOf(now to "Your color") else emptyList()
     Column {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) { Heading(title); Text(shown.firstOrNull { it.first == now }?.second.orEmpty(), Modifier.padding(8.dp, 12.dp), c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
-            shown.forEach { (v, name) -> val on = v == now && !mixing; val s by animateFloatAsState(if (on) 1.1f else 1f, m.fastSpatialSpec(), label = "pick"); val shape = if (on) RoundedCornerShape(16.dp) else CircleShape
-                Box(Modifier.size(52.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(shape).background(if (v == 0) c.secondaryContainer else Color(v)).border(1.dp, c.outlineVariant, shape)
-                    .clickable { mixing = false; set(v) }.semantics { role = Role.RadioButton; selected = on; contentDescription = name }, Alignment.Center) {
-                    CompositionLocalProvider(LocalContentColor provides if (v == 0) c.onSecondaryContainer else if (bright(v)) Color(0xFF10211D) else Color.White) { if (on) LineIcon(Icons.check) else if (v == 0) LineIcon(Icons.grid) } } }
-            Box(Modifier.size(52.dp).clip(if (mixing) RoundedCornerShape(16.dp) else CircleShape).background(Brush.sweepGradient(hues)).clickable { mixing = !mixing }.semantics { role = Role.Button; contentDescription = "Mix any color" }, Alignment.Center) {
+        // Even rows of up to 7, and the mixer always comes last.
+        val count = shown.size + 1; val rows = (count + 6) / 7; val across = (count + rows - 1) / rows
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { (0 until count).chunked(across).forEach { line -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { line.forEach { i -> val at = Modifier.weight(1f).height(52.dp)
+            if (i == count - 1) Box(at.clip(if (mixing) RoundedCornerShape(16.dp) else CircleShape).background(Brush.sweepGradient(hues)).clickable { mixing = !mixing }.semantics { role = Role.Button; contentDescription = "Mix any color" }, Alignment.Center) {
                 CompositionLocalProvider(LocalContentColor provides Color(0xFF10211D)) { LineIcon(Icons.drop) } }
-        }
+            else { val (v, name) = shown[i]; val on = v == now && !mixing; val round by androidx.compose.animation.core.animateDpAsState(if (on) 14.dp else 26.dp, m.fastSpatialSpec(), label = "pick"); val shape = RoundedCornerShape(round.coerceAtLeast(0.dp))
+                Box(at.clip(shape).background(if (v == 0) c.secondaryContainer else Color(v)).border(1.dp, c.outlineVariant, shape)
+                    .clickable { mixing = false; set(v) }.semantics { role = Role.RadioButton; selected = on; contentDescription = name }, Alignment.Center) {
+                    CompositionLocalProvider(LocalContentColor provides if (v == 0) c.onSecondaryContainer else if (bright(v)) Color(0xFF10211D) else Color.White) { if (on) LineIcon(Icons.check) else if (v == 0) LineIcon(Icons.grid) } } } }
+            repeat(across - line.size) { Spacer(Modifier.weight(1f)) } } } }
         AnimatedVisibility(mixing, enter = expandVertically(m.defaultSpatialSpec()) + fadeIn(m.defaultEffectsSpec()), exit = shrinkVertically(m.defaultSpatialSpec()) + fadeOut(m.fastEffectsSpec())) { Mixer(if (now == 0) Amber.toArgb() else now, set) { Recent.add(recent, it) } }
     }
 }

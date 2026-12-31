@@ -13,6 +13,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -28,7 +31,13 @@ import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.withContext
 
 private const val BY = "By Sameera Sandakelum and contributors, MIT"
-@Composable fun Note(text: String) = Text(text, Modifier.padding(8.dp, 16.dp, 8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+/** A short explanation. Longer than two lines, it folds until you tap it. [whole] is for warnings, which are never folded. */
+@Composable fun Note(text: String, whole: Boolean = false) { val c = MaterialTheme.colorScheme; val m = MaterialTheme.motionScheme
+    var all by rememberSaveable(text) { mutableStateOf(whole) }; var long by remember(text) { mutableStateOf(false) }
+    Column(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).then(if (long && !whole) Modifier.clickable(onClickLabel = if (all) "Show less" else "Show more") { all = !all } else Modifier).padding(8.dp, 8.dp).animateContentSize(m.defaultSpatialSpec())) {
+        Text(text, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = if (all) Int.MAX_VALUE else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow) long = true })
+        if (long && !whole) Text(if (all) "Show less" else "Show more", Modifier.padding(top = 4.dp).clearAndSetSemantics { }, c.primary, style = MaterialTheme.typography.labelLarge)
+    } }
 
 @Composable fun PulseScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val a = Alerts.get(ctx); val hears = Capsule.get(ctx).hears
@@ -54,7 +63,7 @@ private const val BY = "By Sameera Sandakelum and contributors, MIT"
     var no by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { may = it; a.calls = it; no = !it }
     Page("Call vibrations", back, Modifier.growsFrom(route)) {
-        item { SwitchCard(a.calls && may, if (a.calls && may) "On" else "Off", if (no) "Android needs you to allow Phone for this. If it doesn't ask again, turn it on in Pixelation's app settings." else if (a.calls && may) "You feel when a call connects and ends" else "Android will ask to allow Phone", Modifier.rise(0)) { if (it && !may) ask.launch(Manifest.permission.READ_PHONE_STATE) else a.calls = it } }
+        item { SwitchCard(a.calls && may, if (a.calls && may) "On" else "Off", if (no) "Android needs you to allow Phone for this. If it doesn't ask again, turn it on in PXLnation's app settings." else if (a.calls && may) "You feel when a call connects and ends" else "Android will ask to allow Phone", Modifier.rise(0)) { if (it && !may) ask.launch(Manifest.permission.READ_PHONE_STATE) else a.calls = it } }
         if (no) item { FilledTonalButton({ ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}"))) }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Open app settings", style = MaterialTheme.typography.titleMedium) } }
         item { Column(Modifier.rise(1)) { Heading("When a call connects"); Choices(CallFeels, a.callStart) { a.callStart = it; feel(ctx, it) } } }
         item { Column(Modifier.rise(2)) { Heading("When a call ends"); Choices(CallFeels, a.callEnd) { a.callEnd = it; feel(ctx, it) } } }
@@ -85,12 +94,11 @@ private const val BY = "By Sameera Sandakelum and contributors, MIT"
     Page("Keep screen on", back, Modifier.growsFrom(route)) {
         item { Main(on, if (a.awake > 0) "$left min left" else "Until you lock the phone", "awake", open) { a.keep(it) } }
         item { Heading("For how long", Modifier.rise(2)) }
-        item { FlowRow(Modifier.rise(3), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { listOf(5 to "5 min", 15 to "15 min", 30 to "30 min", 60 to "1 hour", 120 to "2 hours", 0 to "Until I lock it").forEach { (v, name) ->
-            ToggleButton(a.awakeFor == v, { a.awakeFor = v; if (on) a.keep(true) }, Modifier.heightIn(min = 56.dp).semantics { role = Role.RadioButton }) { Text(name, style = MaterialTheme.typography.titleMedium) } } } }
+        item { Choices(listOf(5 to "5 min", 15 to "15 min", 30 to "30 min", 60 to "1 hour", 120 to "2 hours", 0 to "Until I lock it"), a.awakeFor, Modifier.rise(3)) { a.awakeFor = it; if (on) a.keep(true) } }
         item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp))) { Amount("Exactly", a.awakeFor.coerceAtLeast(5), 5..240, if (a.awakeFor == 0) "Until I lock it" else if (a.awakeFor >= 60) "${a.awakeFor / 60} h ${a.awakeFor % 60} min" else "${a.awakeFor} min") { a.awakeFor = it / 5 * 5; if (on) a.keep(true) } } }
         item { Heading("Always on in these apps") }
         item { Toggle(0, 1, "Only while charging", "", Icons.bolt, a.awakePlugged) { a.awakePlugged = it } }
-        item { Note("Locking the phone always ends it. A bright screen uses battery, so the shortest time that fits is best.") }
+        item { Note("Locking the phone always ends it. A bright screen uses battery, so the shortest time that fits is best.", whole = true) }
         item { Heading("Apps") }
         apps(list, a.awakeApps) { a.awakeApps = it }
         about("Which app is in front, only while you have apps chosen here.", "Essentials", BY, open)
@@ -116,7 +124,7 @@ private const val BY = "By Sameera Sandakelum and contributors, MIT"
     val apps by produceState(emptyList<Pair<String, String>>()) { value = withContext(Dispatchers.IO) { ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName to it.loadLabel(ctx.packageManager).toString() }.distinctBy { it.first }.filter { it.first != ctx.packageName }.sortedWith(compareBy({ it.first !in v.levels }, { it.second.lowercase() })) } }
     LaunchedEffect(Unit) { snapshotFlow { v.levels }.drop(1).collect { v.send() } }
     Page("Per-app volume", back, Modifier.growsFrom(route)) {
-        item { SwitchCard(on, if (on) "On" else "Off", if (Link.helper == null) "Needs the helper. Tap to set it up or start it." else if (on) "Apps you turn down stay down" else "", Modifier.rise(0)) { if (Link.helper == null) { v.on = true; open("setup/volumes") } else { v.on = it; v.send() } } }
+        item { SwitchCard(on, if (on) "On" else "Off", if (Link.helper == null) "Needs the helper first. Tap to start." else if (on) "Apps you turn down stay down" else "", Modifier.rise(0)) { if (Link.helper == null) { v.on = true; open("setup/volumes") } else { v.on = it; v.send() } } }
         looks(v.mix)
         item { Heading("Apps") }
         itemsIndexed(apps, key = { _, a -> a.first }) { i, (pkg, name) ->

@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 const val ESS = "By Sameera Sandakelum and contributors, MIT"
-/** True once the helper has given Pixelation the one-time permission. */
+/** True once the helper has given PXLnation the one-time permission. */
 @Composable fun mayWrite(): Boolean { val c = LocalContext.current; var ok by remember { mutableStateOf(Sys.get(c).allowed) }; LaunchedEffect(Unit) { while (true) { ok = Sys.get(c).allowed; delay(1000) } }; return ok }
 /** Leads to setup when something is missing. */
 fun LazyListScope.gate(ok: Boolean, once: Boolean, route: String, open: (String) -> Unit) { if (!ok) item {
@@ -43,8 +43,7 @@ fun LazyListScope.gate(ok: Boolean, once: Boolean, route: String, open: (String)
 /** Puts Android's own settings back. */
 fun LazyListScope.putBack(ids: Array<String>, after: () -> Unit) = item { val s = Sys.get(LocalContext.current); var n by remember { mutableIntStateOf(0) }
     OutlinedButton({ s.undo(*ids); n++; after() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text(if (n > 0) "Back to how it was" else "Put it back how it was") } }
-@Composable fun Choice(names: List<Pair<String, String>>, now: String, enabled: Boolean = true, pick: (String) -> Unit) = FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { names.forEach { (id, name) ->
-    ToggleButton(now == id, { pick(id) }, Modifier.heightIn(min = 56.dp).semantics { role = Role.RadioButton }, enabled = enabled) { Text(name, style = MaterialTheme.typography.titleMedium) } } }
+@Composable fun Choice(names: List<Pair<String, String>>, now: String, enabled: Boolean = true, pick: (String) -> Unit) = Choices(names, now, enabled = enabled, pick = pick)
 /** Every app on the phone with a switch. Chosen ones come first when the page opens. */
 @Composable fun rememberApps(first: String): List<Pair<String, String>> { val ctx = LocalContext.current; return produceState(emptyList<Pair<String, String>>()) { value = withContext(Dispatchers.IO) { ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName to it.loadLabel(ctx.packageManager).toString() }.distinctBy { it.first }.filter { it.first != ctx.packageName }.sortedWith(compareBy({ !first.has(it.first) }, { it.second.lowercase() })) } }.value }
 fun LazyListScope.apps(list: List<Pair<String, String>>, chosen: String, sub: String = "", set: (String) -> Unit) = itemsIndexed(list, key = { _, a -> a.first }) { i, (pkg, name) ->
@@ -53,6 +52,8 @@ fun LazyListScope.apps(list: List<Pair<String, String>>, chosen: String, sub: St
 }
 
 private val StatusNames = listOf("battery" to "Battery", "clock" to "Clock", "wifi" to "Wi-Fi", "mobile" to "Mobile signal", "airplane" to "Airplane mode", "bluetooth" to "Bluetooth", "alarm_clock" to "Alarm", "zen" to "Do Not Disturb", "volume" to "Vibrate or silent", "mute" to "Mute", "rotate" to "Auto-rotate", "headset" to "Headphones", "hotspot" to "Hotspot", "cast" to "Casting", "nfc" to "NFC", "vpn" to "VPN", "data_saver" to "Data Saver", "managed_profile" to "Work profile", "no_calling" to "No calling")
+private val StatusIcons by lazy { mapOf("battery" to Icons.battery, "clock" to Icons.timer, "wifi" to Icons.wifi, "mobile" to Icons.signal, "airplane" to Icons.plane, "bluetooth" to Icons.blue, "alarm_clock" to Icons.bell, "zen" to Icons.moon, "volume" to Icons.sound, "mute" to Icons.mute,
+    "rotate" to Icons.loop, "headset" to Icons.phones, "hotspot" to Icons.spot, "cast" to Icons.cast, "nfc" to Icons.code, "vpn" to Icons.shield, "data_saver" to Icons.down, "managed_profile" to Icons.user, "no_calling" to Icons.call) }
 private val least by lazy { StatusNames.map { it.first }.toSet() - setOf("battery", "clock") }
 private val clean by lazy { least - setOf("wifi", "mobile", "airplane", "zen") }
 @Composable fun IconsScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
@@ -63,7 +64,7 @@ private val clean by lazy { least - setOf("wifi", "mobile", "airplane", "zen") }
         if (ok) item { Column { Heading("Quick sets"); Choices(listOf(0 to "Everything", 1 to "Clean", 2 to "Essentials"), if (off.isEmpty()) 0 else if (off.toSet() == clean) 1 else if (off.toSet() == least) 2 else -1) { n -> val new = if (n == 0) emptySet() else if (n == 1) clean else least; if (s.set("secure", "icon_blacklist", new.joinToString(","))) off = new.toList() } } }
         item { Heading("Show in the status bar") }
         itemsIndexed(StatusNames) { i, (id, name) -> val on = id !in off
-            SegmentRow(i, StatusNames.size, name, "", Modifier.padding(bottom = 3.dp).semantics { role = Role.Switch; toggleableState = androidx.compose.ui.state.ToggleableState(on) }, if (!ok) null else ({ val n = if (on) off + id else off - id; if (s.set("secure", "icon_blacklist", n.joinToString(","))) off = n }), { AmberSwitch(on, ok) }) { Blob(MaterialShapes.Cookie7Sided, 40.dp, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, it) { LineIcon(Icons.pill, 18.dp) } } }
+            SegmentRow(i, StatusNames.size, name, "", Modifier.padding(bottom = 3.dp).semantics { role = Role.Switch; toggleableState = androidx.compose.ui.state.ToggleableState(on) }, if (!ok) null else ({ val n = if (on) off + id else off - id; if (s.set("secure", "icon_blacklist", n.joinToString(","))) off = n }), { AmberSwitch(on, ok) }) { Blob(MaterialShapes.Cookie7Sided, 40.dp, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, it) { LineIcon(StatusIcons[id] ?: Icons.pill, 18.dp) } } }
         item { Heading("Clock") }
         item { Toggle(0, 1, "Show seconds", "Uses a little more battery", Icons.timer, secs) { if (ok && s.set("secure", "clock_seconds", if (it) "1" else "0")) secs = it } }
         item { Note("Android's camera, microphone and location warnings can't be hidden here, on purpose.") }
@@ -74,7 +75,7 @@ private val clean by lazy { least - setOf("wifi", "mobile", "airplane", "zen") }
 @Composable fun TidyScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val d = Displays.get(ctx); val on = d.tidy && Link.helper != null
     Page("Hide icons", back, Modifier.growsFrom(route)) {
-        item { SwitchCard(on, if (on) "On" else "Off", if (Link.helper == null) "Needs the helper. Tap to set it up or start it." else if (on) "While the capsule is out, notification icons step aside" else "", Modifier.rise(0)) { if (Link.helper == null) { d.tidy = true; open("setup/tidy") } else d.tidy = it } }
+        item { SwitchCard(on, if (on) "On" else "Off", if (Link.helper == null) "Needs the helper first. Tap to start." else if (on) "While the capsule is out, notification icons step aside" else "", Modifier.rise(0)) { if (Link.helper == null) { d.tidy = true; open("setup/tidy") } else d.tidy = it } }
         item { Column(Modifier.rise(1)) { Heading("When"); Choices(listOf(false to "Capsule showing", true to "Capsule open"), d.tidyOpen) { d.tidyOpen = it } } }
         item { Note("The icons come back as soon as the capsule goes away, and if the helper stops. The notifications themselves stay where they are. Needs the capsule to be on.") }
         about("Whether the capsule is showing. Nothing else.", "Expressive Cutout", "By Evan Koehler and contributors, GPLv3", open)
@@ -136,7 +137,7 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
         item { Main(d.shorts, "Two buttons at the bottom of the lock screen", "shorts", open) { d.shorts = it } }
         item { Heading("Buttons") }
         item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Pick(0, 2, "Left", actName(ctx, d.shortLeft), Icons.back) { open("act/shortleft") }; Pick(1, 2, "Right", actName(ctx, d.shortRight), Icons.next) { open("act/shortright") } } }
-        item { Note("First set Android's own two shortcuts to None, in Settings, Wallpaper & style, Lock screen, Shortcuts. Otherwise they sit on top of each other.") }
+        item { Note("First set Android's own two shortcuts to None, in Settings, Wallpaper & style, Lock screen, Shortcuts. Otherwise they sit on top of each other.", whole = true) }
         item { Note("These leave when you touch anywhere else, and return the next time the screen turns on. Opening an app still asks you to unlock. Anyone holding the phone can use the other actions.") }
         about("Whether the phone is locked.", "Essentials", ESS, open)
     }
@@ -145,7 +146,7 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
     val ctx = LocalContext.current; val live = Capsule.get(ctx).live; var tried by remember { mutableStateOf(false) }
     Page("Screen-off widget", back, Modifier.growsFrom(route)) {
         item { Button({ if (live) tried = !OffWidget.pin(ctx) else open("capsetup/off") }, modifier = Modifier.rise(0).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(if (live) "Add it to the home screen" else "Quick setup first", style = MaterialTheme.typography.titleMedium) } }
-        item { Note(if (tried) "Your home screen app doesn't support this button. Hold an empty spot on the home screen, tap Widgets, and look for Pixelation." else "One tap turns the screen off and locks the phone. Your fingerprint still unlocks it.") }
+        item { Note(if (tried) "Your home screen app doesn't support this button. Hold an empty spot on the home screen, tap Widgets, and look for PXLnation." else "One tap turns the screen off and locks the phone. Your fingerprint still unlocks it.") }
         about("Nothing. It only locks the phone.", "Essentials", ESS, open)
     }
 }
@@ -158,7 +159,7 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
         gate(ok, true, "backs", open)
         if (ok) item { Column { Heading("Quick sets"); Choices(listOf(50 to "Narrow", 100 to "Normal", 160 to "Wide"), if (l == r) l else -1) { l = it; r = it; due++ } } }
         item { Heading("How wide the edge is") }
-        item { Column(Modifier.rise(0), Arrangement.spacedBy(3.dp)) { Amount("Left edge", l, 0..200, say(l)) { if (ok) { l = it; due++ } }; Amount("Right edge", r, 0..200, say(r)) { if (ok) { r = it; due++ } } } }
+        item { Column(Modifier.rise(0).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Left edge", l, 0..200, say(l)) { if (ok) { l = it; due++ } }; Amount("Right edge", r, 0..200, say(r)) { if (ok) { r = it; due++ } } } }
         item { Note(if (l == 0 && r == 0) "Both edges are off, so swiping back won't work anywhere. Apps' own back arrows still do." else "Wider is easier to hit. Narrower leaves more room for menus that slide in from the side.") }
         if (ok) putBack(arrayOf("secure/back_gesture_inset_scale_left", "secure/back_gesture_inset_scale_right")) { l = read("left"); r = read("right") }
         about("Only these two settings.", "Essentials", ESS, open)
@@ -175,7 +176,7 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
         item { Note(if (all.size < 2) "This screen only has one speed." else "Higher is smoother and uses more battery. Letting Android decide is best for most people. This stays after the helper stops, but changing it needs the helper.") }
         if (all.size > 1) {
             item { Heading("Different speed in some apps") }
-            if (!live) item { Pick(0, 1, "Needs a quick setup first", "Pixelation has to know which app is open", Icons.shield) { open("capsetup/rate") } } else {
+            if (!live) item { Pick(0, 1, "Needs a quick setup first", "PXLnation has to know which app is open", Icons.shield) { open("capsetup/rate") } } else {
                 list.filter { it.first in picked }.forEach { (pkg, name) -> item(key = "r$pkg") { Column { Heading(name); Choices(all.map { it to "$it Hz" }, d.rateApps.color(pkg)) { d.rateApps = d.rateApps.put(pkg, it) } } } }
                 item { Heading("Apps") }
                 apps(list, picked.joinToString("\n")) { n -> val new = n.lines().filter { it.isNotEmpty() }; d.rateApps = (picked - new.toSet()).fold(d.rateApps) { a, p -> a.put(p, null) }.let { a -> (new - picked.toSet()).fold(a) { b, p -> b.put(p, all.last()) } } } }
@@ -199,7 +200,7 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
         if (ok) item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp))) { Amount("Exactly", bold, -100..300, "${if (bold > 0) "+" else ""}$bold") { bold = it / 25 * 25; s.set("secure", "font_weight_adjustment", "$bold") } } }
         item { Heading("Animation length") }
         item { Choice(listOf("0.0" to "Off", "0.5" to "Half", "0.75" to "Short", "1.0" to "Normal", "1.5" to "Longer", "2.0" to "Double"), speed, ok) { v -> if (anim.map { s.set("global", it, v) }.all { it }) speed = v } }
-        item { Note("Off also stops Pixelation's own movement.") }
+        item { Note("Off also stops PXLnation's own movement.") }
         if (ok) putBack((listOf("system/font_scale", "secure/font_weight_adjustment") + anim.map { "global/$it" }).toTypedArray()) { size = "${s.float("system", "font_scale", 1f)}"; bold = s.int("secure", "font_weight_adjustment", 0); speed = "${s.float("global", anim[2], 1f)}" }
         about("Only these settings.", "Essentials", ESS, open)
     }

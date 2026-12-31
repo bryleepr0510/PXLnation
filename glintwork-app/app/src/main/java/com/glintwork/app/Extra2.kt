@@ -92,7 +92,7 @@ class Extras2 private constructor(private val c: Context) {
     // Sound packs: event to "tone:name" or a file's address
     private val s = file("sounds"); var sounds by Kept(s, "on", false); var pack by Kept(s, "pack", "pixel"); private var own by Kept(s, "own", "{}"); var loud by Kept(s, "loud", 60)
     fun sound(e: String) = runCatching { JSONObject(own).optString(e) }.getOrDefault(""); fun sound(e: String, v: String) { own = JSONObject(own).apply { if (v.isEmpty()) remove(e) else put(e, v) }.toString() }
-    // Quick Settings layouts. "first" is the one from before Pixelation changed anything, and it is never overwritten.
+    // Quick Settings layouts. "first" is the one from before PXLnation changed anything, and it is never overwritten.
     private val q = file("tiles"); private var layouts by Kept(q, "sets", "{}"); var firstTiles by Kept(q, "first", "")
     val tileSets get() = runCatching { JSONObject(layouts).keys().asSequence().toList() }.getOrDefault(emptyList())
     fun tileSet(n: String) = runCatching { JSONObject(layouts).optString(n) }.getOrDefault("")
@@ -190,7 +190,7 @@ class ShotActivity : ComponentActivity() {
         val tiny = Bitmap.createScaledBitmap(Bitmap.createBitmap(p, r.left, r.top, r.width(), r.height()), max(w / 2, 1), max(h / 2, 1), true); g.drawBitmap(tiny, null, r, Paint().apply { isFilterBitmap = false }); return o }
     private fun finish(p: Bitmap, pad: Int, round: Int, back: Int): Bitmap { if (pad == 0 && round == 0) return p; val m = p.width * pad / 100; val o = Bitmap.createBitmap(p.width + 2 * m, p.height + 2 * m, Bitmap.Config.ARGB_8888); val g = Canvas(o); if (pad > 0) g.drawColor(back)
         val q = Paint(3); q.shader = android.graphics.BitmapShader(p, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(android.graphics.Matrix().apply { setTranslate(m.toFloat(), m.toFloat()) }) }; val r = p.width * round / 200f; g.drawRoundRect(RectF(m.toFloat(), m.toFloat(), (m + p.width).toFloat(), (m + p.height).toFloat()), r, r, q); return o }
-    private fun save(p: Bitmap): Uri? = runCatching { val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Images.Media.DISPLAY_NAME, "Pixelation_${System.currentTimeMillis()}.png"); put(MediaStore.Images.Media.MIME_TYPE, "image/png"); put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Pixelation"); put(MediaStore.Images.Media.IS_PENDING, 1) })!!
+    private fun save(p: Bitmap): Uri? = runCatching { val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Images.Media.DISPLAY_NAME, "PXLnation_${System.currentTimeMillis()}.png"); put(MediaStore.Images.Media.MIME_TYPE, "image/png"); put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PXLnation"); put(MediaStore.Images.Media.IS_PENDING, 1) })!!
         contentResolver.openOutputStream(u)!!.use { p.compress(Bitmap.CompressFormat.PNG, 100, it) }; contentResolver.update(u, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null); u }.getOrNull()
     @Composable private fun Edit() { val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) load(Intent().setData(u)) }
         var tool by remember { mutableStateOf("hide") }; var pad by remember { mutableIntStateOf(0) }; var round by remember { mutableIntStateOf(0) }; var back by remember { mutableIntStateOf(0xFFFFC23D.toInt()) }; val old = remember { mutableStateListOf<Bitmap>() }; var from by remember { mutableStateOf<Offset?>(null) }; var to by remember { mutableStateOf(Offset.Zero) }; val scope = rememberCoroutineScope(); val p = pic; val tint = MaterialTheme.colorScheme.primary
@@ -205,7 +205,7 @@ class ShotActivity : ComponentActivity() {
                 if (tool == "frame") Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) { Column(Modifier.clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Border", pad, 0..20, "$pad%") { pad = it }; Amount("Round corners", round, 0..30, "$round%") { round = it } }; ColorPick("Border color", back, null) { back = it } } }
             if (said.isNotEmpty() && p != null) Text(said, style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { if (p == null) Button({ pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Pick a picture") }
-                else { FilledTonalButton({ scope.launch { said = if (withContext(Dispatchers.IO) { save(finish(p, pad, round, back)) } != null) "Saved in Pictures, Pixelation." else "Could not save it." } }, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Save") }
+                else { FilledTonalButton({ scope.launch { said = if (withContext(Dispatchers.IO) { save(finish(p, pad, round, back)) } != null) "Saved in Pictures, PXLnation." else "Could not save it." } }, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Save") }
                     Button({ scope.launch { withContext(Dispatchers.IO) { save(finish(p, pad, round, back)) }?.let { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, it).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) } } }, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Share") } } } } }
     companion object { @Volatile private var taken: Bitmap? = null
         /** Only when you ask for one. The helper takes it, because the Accessibility service has no right to see the screen. */
@@ -219,7 +219,7 @@ class ShotActivity : ComponentActivity() {
         item { Main(x.vol, "Opens when you press a volume button", "volpanel", open) { x.vol = it } }
         if (live) item { Button({ x.showVol?.invoke() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Try it now", style = MaterialTheme.typography.titleMedium) } }
         item { Column { Heading("Side"); Choices(listOf(false to "Left", true to "Right"), x.volRight) { x.volRight = it; x.showVol?.invoke() } } }
-        item { ColorPick("Color", x.volColor, "Pixelation's colors") { x.volColor = it; x.showVol?.invoke() } }
+        item { ColorPick("Color", x.volColor, "PXLnation's colors") { x.volColor = it; x.showVol?.invoke() } }
         item { Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Position", x.volAt, 0..100, "${x.volAt}%") { x.volAt = it }; Amount("Height", x.volTall, 140..360, "${x.volTall}") { x.volTall = it }; Amount("Roundness", x.volRound, 8..40, "${x.volRound}") { x.volRound = it }; Amount("Time shown", x.volFor, 1..10, "${x.volFor} s") { x.volFor = it } } }
         item { Column { Heading("Volumes in it"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { val on = x.volShows.split(',').filter { it.isNotEmpty() }; Streams.drop(1).forEachIndexed { i, (id, name, icon) -> Toggle(i, 3, name, "", icon, "$id" in on) { v -> x.volShows = (if (v) on + "$id" else on - "$id").joinToString(",") } } } } }
         item { Column { Heading("Sound sets"); Note("Saves how loud everything is now, under a name. Switch in the panel or here."); x.setNames.forEach { n -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { FilledTonalButton({ x.useSet(n) }, modifier = Modifier.weight(1f).heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text(n) }; OutlinedButton({ x.dropSet(n) }, modifier = Modifier.heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Delete") } } }
@@ -229,8 +229,8 @@ class ShotActivity : ComponentActivity() {
 
 @Composable fun ProfilesScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val x = Extras2.get(c); val list = rememberApps(remember { x.profileApps.joinToString("\n") }); val now = x.profileApps
     Page("App profiles", back, Modifier.growsFrom(route)) {
-        item { Main(x.profiles, "Applied when an app opens, put back when you leave", "profiles", open) { x.profiles = it } }
         gate(Link.helper != null, false, "profiles", open)
+        item { Main(x.profiles, "Applied when an app opens, put back when you leave", "profiles", open) { x.profiles = it } }
         if (now.isNotEmpty()) { item { Heading("Your apps") }; val l = list.filter { it.first in now }; items(l.size) { i -> Box(Modifier.padding(bottom = 3.dp)) { Pick(i, l.size, l[i].second, sayProfile(x.profile(l[i].first)), Icons.gear) { open("profile/${l[i].first}") } } } }
         item { Heading("Add an app") }
         apps(list, now.joinToString("\n")) { n -> val new = n.lines().filter { it.isNotEmpty() }; (new - now.toSet()).firstOrNull()?.let { x.profile(it, JSONObject()); open("profile/$it") }; (now - new.toSet()).forEach { x.profile(it, null) } }
@@ -259,9 +259,9 @@ private fun sayProfile(j: JSONObject?) = if (j == null || j.length() == 0) "Noth
 
 @Composable fun ShotsScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current
     Page("Screenshot studio", back, Modifier.growsFrom(route)) {
-        item { Button({ c.startActivity(Intent(c, ShotActivity::class.java)) }, modifier = Modifier.rise(0).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Pick a picture", style = MaterialTheme.typography.titleMedium) } }
-        item { Note("Hide private parts, crop, add a frame, then save or share. You can also share any picture from another app to Pixelation.") }
         gate(Link.helper != null, false, "shots", open)
+        item { Button({ c.startActivity(Intent(c, ShotActivity::class.java)) }, modifier = Modifier.rise(0).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Pick a picture", style = MaterialTheme.typography.titleMedium) } }
+        item { Note("Hide private parts, crop, add a frame, then save or share. You can also share any picture from another app to PXLnation.") }
         item { Column { Heading("Take one with a gesture"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Pick(0, 2, "Gesture Studio", "Choose the action Screenshot studio", Icons.loop) { open("moves/row") }; Pick(1, 2, "Edge swipes", "Choose the action Screenshot studio", Icons.swipe) { open("edges/row") } } } }
         item { Note("With the helper running, the gesture takes the picture itself. Apps that block screenshots, such as banks, come out black.") }
         ours("The screen, only at the moment you ask for a screenshot, and the pictures you pick. Your original stays as it is.") } }

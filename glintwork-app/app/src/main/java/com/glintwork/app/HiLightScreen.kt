@@ -51,30 +51,18 @@ import kotlin.math.sin
     // The real lights follow every change, also a reset or a saved look.
     LaunchedEffect(Unit) { snapshotFlow { light.look.write().toString() }.drop(1).collect { light.send() } }
     Page("HiLight", back, Modifier.growsFrom(route)) {
-        item { Ring(light, Modifier.rise(0)) }
         if (none) item {
-            Surface(Modifier.rise(1).padding(top = 12.dp).fillMaxWidth(), RoundedCornerShape(36.dp), c.secondaryContainer, c.onSecondaryContainer) {
+            Surface(Modifier.rise(1).padding(bottom = 12.dp).fillMaxWidth(), RoundedCornerShape(36.dp), c.secondaryContainer, c.onSecondaryContainer) {
                 Column(Modifier.padding(24.dp, 18.dp)) {
                     Text("Not on this phone", style = MaterialTheme.typography.titleLarge)
-                    Text("${HiLight.ONLY_ON} You can still try the effects in the preview above.", style = MaterialTheme.typography.bodyLarge)
+                    Text("${HiLight.ONLY_ON} You can still try the effects in the preview below.", style = MaterialTheme.typography.bodyLarge)
                 }
             }
-        } else if (!running) item { HelperCard(Modifier.rise(1).padding(top = 12.dp).growsFrom("setup/hilight")) { open("setup/hilight") } }
+        } else if (!running) item { HelperCard(Modifier.rise(1).padding(bottom = 12.dp).growsFrom("setup/hilight")) { open("setup/hilight") } }
+        item { Ring(light, Modifier.rise(0).padding(bottom = 12.dp)) }
         item {
-            val on = light.glowing
-            Surface(Modifier.rise(2).padding(top = 12.dp).fillMaxWidth(), RoundedCornerShape(40.dp), c.surfaceContainer) {
-                Row(Modifier.toggleable(on, enabled = !none, role = Role.Switch) {
-                    if (none) Unit else if (!running) open("setup/hilight") else { light.set(it); buzz.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff) }
-                }.heightIn(min = 80.dp).padding(24.dp, 12.dp, 16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (on) "On" else if (light.on && !none) "Paused" else "Off", style = MaterialTheme.typography.titleLarge)
-                        val why = if (light.on && !running) "Waiting for the helper" else if (on && light.hushed) "Dark until quiet hours end" else ""
-                        if (why.isNotEmpty()) Text(why, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Switch(on, null, Modifier.graphicsLayer { scaleX = 1.2f; scaleY = 1.2f }.padding(end = 6.dp), enabled = !none, thumbContent = if (on) ({ LineIcon(Icons.check, SwitchDefaults.IconSize) }) else null,
-                        colors = SwitchDefaults.colors(checkedTrackColor = Amber, checkedThumbColor = OnAmber, checkedIconColor = Amber))
-                }
-            }
+            val on = light.glowing; val why = if (light.on && !running) "Waiting for the helper" else if (on && light.hushed) "Dark until quiet hours end" else ""
+            SwitchCard(on, if (on) "On" else if (light.on && !none) "Paused" else "Off", why, Modifier.rise(2), !none) { if (!none) { if (!running) open("setup/hilight") else light.set(it) } }
         }
         item { Heading("Effect", Modifier.rise(3)) }
         item { Choices(Effect.entries.mapIndexed { i, e -> i to e.label }, light.effect, Modifier.rise(4)) { light.effect = it } }
@@ -112,12 +100,16 @@ import kotlin.math.sin
 /** The eight lights, drawn with the same math as the real ones. */
 @Composable private fun Ring(light: HiLight, modifier: Modifier) {
     val moving = remember { ValueAnimator.areAnimatorsEnabled() }
-    val now = remember { mutableLongStateOf(1500L) }
-    if (moving) LaunchedEffect(Unit) { while (true) withFrameNanos { now.longValue = System.currentTimeMillis() } }
+    val frame = remember { mutableLongStateOf(0L) }; val shown = remember { FloatArray(24) }; val glide = remember { Glide() }
+    // Speed only changes how fast time passes, so the lights don't jump. After any other change the old picture melts into the new one.
+    fun paint(ms: Long) = Effects.render(Effect.entries[light.effect], light.colors(), .35f + .65f * light.brightness, ms, 100, light.size, light.back)
+    if (moving) LaunchedEffect(Unit) { var ms = 1500f; var since = 9f; var was: Any? = null; while (true) withFrameNanos { val dt = glide.tick(it); ms = (ms + dt * 1000f * light.speed.coerceIn(25, 200) / 100f) % 3_600_000f
+        val now = listOf(light.effect, light.colors().toList(), light.size, light.back, light.brightness); if (now != was) { if (was != null) since = 0f; was = now } else since += dt
+        val mix = if (since > .6f) 1f else 1f - kotlin.math.exp(-dt * (7f + 90f * since)); paint(ms.toLong()).forEachIndexed { i, c -> repeat(3) { p -> val to = ((c shr (16 - 8 * p)) and 255).toFloat(); shown[i * 3 + p] += (to - shown[i * 3 + p]) * mix } }; frame.longValue = it } }
     val dim = animateFloatAsState(if (light.glowing || light.has == HiLight.Has.No) 1f else .35f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "dim")
     Surface(modifier.fillMaxWidth().height(248.dp).semantics { contentDescription = "Preview of the eight HiLight lights" }, RoundedCornerShape(48.dp), Color(0xFF0A1F1C)) {
         Canvas(Modifier.fillMaxSize()) {
-            val cols = Effects.render(Effect.entries[light.effect], light.colors(), .35f + .65f * light.brightness, now.longValue, light.speed, light.size, light.back)
+            val cols = if (moving && frame.longValue != 0L) IntArray(8) { i -> (0xFF shl 24) or (shown[i * 3].toInt() shl 16) or (shown[i * 3 + 1].toInt() shl 8) or shown[i * 3 + 2].toInt() } else paint(1500L)
             val far = 78.dp.toPx(); val r = 13.dp.toPx()
             cols.forEachIndexed { i, rgb ->
                 val a = i * PI / 4 - PI / 2
