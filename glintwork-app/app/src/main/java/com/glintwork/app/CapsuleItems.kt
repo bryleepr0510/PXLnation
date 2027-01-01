@@ -95,16 +95,28 @@ class Moments(private val s: AccessibilityService, private val scope: CoroutineS
         cap.moment = MomentItem(what, m.icon, own ?: text ?: m.text, k.momentColors.color(what) ?: 0); Link.log("moment $what")
         ending?.cancel(); ending = scope.launch { delay(k.momentsFor * 1000L); cap.moment = null }
     }
+    /** How each thing is now, by the part of its name before the dot. Android also announces things that didn't change: a Pixel's hidden adaptive saving says "Battery Saver changed" while it stays off. */
+    private val state = mutableMapOf<String, String>()
+    private fun turned(what: String, of: String = what.substringBefore('.')) { if (state.put(of, what) != what) say(what) }
+    private fun Boolean.named(name: String) = "$name.${if (this) "on" else "off"}"
+    private fun saver() = s.getSystemService(PowerManager::class.java).isPowerSaveMode.named("saver")
+    private fun quiet() = (s.getSystemService(NotificationManager::class.java).currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL).named("dnd")
+    private fun ringer(mode: Int) = when (mode) { 0 -> "silent"; 1 -> "vibrate"; else -> "ring" }
+    private fun turns() = (Settings.System.getInt(s.contentResolver, "accelerometer_rotation", 0) == 1).named("turn")
+    private fun auto() = (Settings.System.getInt(s.contentResolver, "screen_brightness_mode", 0) == 1).named("auto")
+    /** Takes note of how things are, without a word. */
+    private fun look() { state.clear(); listOf(saver(), quiet(), turns(), auto(), (Settings.Global.getInt(s.contentResolver, "airplane_mode_on", 0) == 1).named("plane"), s.getSystemService(LocationManager::class.java).isLocationEnabled.named("place")).forEach { state[it.substringBefore('.')] = it }
+        state["ringer"] = ringer(s.getSystemService(AudioManager::class.java).ringerMode) }
     private val told = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { when (i.action) {
-        AudioManager.RINGER_MODE_CHANGED_ACTION -> if (!isInitialStickyBroadcast) say(when (i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, 2)) { 0 -> "silent"; 1 -> "vibrate"; else -> "ring" })
-        NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> say(if (s.getSystemService(NotificationManager::class.java).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL) "dnd.off" else "dnd.on")
-        PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> say(if (s.getSystemService(PowerManager::class.java).isPowerSaveMode) "saver.on" else "saver.off")
+        AudioManager.RINGER_MODE_CHANGED_ACTION -> if (!isInitialStickyBroadcast) turned(ringer(i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, 2)), "ringer")
+        NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> turned(quiet())
+        PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> turned(saver())
         Intent.ACTION_BATTERY_LOW -> say("low"); Intent.ACTION_POWER_DISCONNECTED -> say("unplug")
         BluetoothAdapter.ACTION_STATE_CHANGED -> when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0)) { BluetoothAdapter.STATE_ON -> say("bt.on"); BluetoothAdapter.STATE_OFF -> say("bt.off") }
-        Intent.ACTION_AIRPLANE_MODE_CHANGED -> say(if (i.getBooleanExtra("state", false)) "plane.on" else "plane.off")
+        Intent.ACTION_AIRPLANE_MODE_CHANGED -> turned(i.getBooleanExtra("state", false).named("plane"))
         "android.net.wifi.WIFI_AP_STATE_CHANGED" -> if (!isInitialStickyBroadcast) when (i.getIntExtra("wifi_state", 0)) { 13 -> say("spot.on"); 11 -> say("spot.off") }
         UsbManager.ACTION_USB_DEVICE_ATTACHED -> say("usb")
-        LocationManager.MODE_CHANGED_ACTION -> say(if (i.getBooleanExtra(LocationManager.EXTRA_LOCATION_ENABLED, false)) "place.on" else "place.off")
+        LocationManager.MODE_CHANGED_ACTION -> turned(i.getBooleanExtra(LocationManager.EXTRA_LOCATION_ENABLED, false).named("place"))
     } } }
     private val sounds = object : AudioDeviceCallback() {
         private fun bud(d: AudioDeviceInfo) = d.isSink && d.type in setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET)
@@ -116,13 +128,13 @@ class Moments(private val s: AccessibilityService, private val scope: CoroutineS
         override fun onLost(n: Network) { h.post { if (seen.remove(n) && seen.isEmpty()) say("$name.off") } } }
     private var nets = listOf<ConnectivityManager.NetworkCallback>()
     private val settings = object : ContentObserver(h) { override fun onChange(self: Boolean, uri: Uri?) { when (uri?.lastPathSegment) {
-        "accelerometer_rotation" -> say(if (Settings.System.getInt(s.contentResolver, "accelerometer_rotation", 0) == 1) "turn.on" else "turn.off")
-        "screen_brightness_mode" -> say(if (Settings.System.getInt(s.contentResolver, "screen_brightness_mode", 0) == 1) "auto.on" else "auto.off") } } }
+        "accelerometer_rotation" -> turned(turns())
+        "screen_brightness_mode" -> turned(auto()) } } }
     fun theme(c: Configuration) { if (c.isNightModeActive != night) { night = c.isNightModeActive; say(if (night) "dark" else "light") } }
     fun listen(want: Boolean) {
         if (want == on) return; on = want; val cm = s.getSystemService(ConnectivityManager::class.java); val audio = s.getSystemService(AudioManager::class.java)
         if (!want) { runCatching { s.unregisterReceiver(told) }; audio.unregisterAudioDeviceCallback(sounds); nets.forEach { n -> runCatching { cm.unregisterNetworkCallback(n) } }; nets = emptyList(); s.contentResolver.unregisterContentObserver(settings); return }
-        ready = SystemClock.elapsedRealtime() + 1500 // Android first reports how things are now. Only changes count.
+        look(); ready = SystemClock.elapsedRealtime() + 1500 // Android first reports how things are now. Only changes count.
         s.registerReceiver(told, IntentFilter().apply { listOf(AudioManager.RINGER_MODE_CHANGED_ACTION, NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_BATTERY_LOW, Intent.ACTION_POWER_DISCONNECTED, BluetoothAdapter.ACTION_STATE_CHANGED,
             Intent.ACTION_AIRPLANE_MODE_CHANGED, "android.net.wifi.WIFI_AP_STATE_CHANGED", UsbManager.ACTION_USB_DEVICE_ATTACHED, LocationManager.MODE_CHANGED_ACTION).forEach(::addAction) }, Context.RECEIVER_EXPORTED)
         audio.registerAudioDeviceCallback(sounds, h)
