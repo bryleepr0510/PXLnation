@@ -34,7 +34,7 @@ val Everything = Sections.flatMap { s -> s.modules.filter { it.route != null }.m
 class HomeTop private constructor(private val c: Context) {
     private var picked by Kept(c.getSharedPreferences("look", Context.MODE_PRIVATE), "home.top", "")
     /** Pixel pals stand in on phones without the lights. */
-    private val first get() = listOf("capsule", "glow", "edges", "scenes", if (HiLight.get(c).has == HiLight.Has.No) "pal" else "hilight")
+    private val first get() = listOf("capsule", "glow", "edges", "navpill", if (HiLight.get(c).has == HiLight.Has.No) "pal" else "hilight")
     val routes: List<String> get() = if (picked.isEmpty()) first else picked.split(',').filter { r -> Everything.any { it.first.route == r } }
     fun set(route: String, on: Boolean) { picked = (routes - route + listOfNotNull(route.takeIf { on })).joinToString(",").ifEmpty { "none" } }
     companion object { @Volatile private var one: HomeTop? = null; fun get(c: Context) = one ?: HomeTop(c.applicationContext).also { one = it } }
@@ -44,7 +44,7 @@ class HomeTop private constructor(private val c: Context) {
 private val Night @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < .5f) Color(0xFF1B2925) else Color(0xFF0C1614)
 
 @Composable private fun isOn(route: String): Boolean { val x = LocalContext.current; val live = Capsule.get(x).live
-    return when (route) { "capsule" -> Capsule.get(x).showing; "glow" -> live && Extras.get(x).glow; "edges" -> live && Extras.get(x).edges; "hilight" -> HiLight.get(x).glowing; else -> false } }
+    return when (route) { "capsule" -> Capsule.get(x).showing; "glow" -> live && Extras.get(x).glow; "edges" -> live && Extras.get(x).edges; "navpill" -> live && NavLook.get(x).on; "hilight" -> HiLight.get(x).glowing; else -> false } }
 
 /** The capsule itself, drawn with the person's own choices. */
 @Composable fun CapsuleHero(modifier: Modifier, open: (String) -> Unit) {
@@ -66,17 +66,19 @@ private val Night @Composable get() = if (MaterialTheme.colorScheme.background.l
 
 @Composable fun TopCard(m: Module, s: Section, place: Pair<Boolean, Boolean>, modifier: Modifier, open: (String) -> Unit) {
     val x = LocalContext.current; val r = m.route!!; val route = "$r/home"; val on = isOn(r); val (card, ink) = hue(s); val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>()
-    val shows = r == "glow" || r == "hilight"
+    val shows = r == "glow" || r == "hilight" || r == "navpill"
     val bg by animateColorAsState(if (shows) Night else if (on) Amber else card, spec, label = "card"); val fg by animateColorAsState(if (shows) Color(0xFFE3F3EC) else if (on) OnAmber else ink, spec, label = "ink")
     val (upper, left) = place; val tight = if (upper) (if (left) 2 else 3) else (if (left) 1 else 0)
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }; val t = remember { mutableFloatStateOf(0f) }
-    if (shows && moves) LaunchedEffect(Unit) { val from = withFrameNanos { it }; while (true) withFrameNanos { t.floatValue = (it - from) / 1e9f } }
+    if (shows && r != "navpill" && moves) LaunchedEffect(Unit) { val from = withFrameNanos { it }; while (true) withFrameNanos { t.floatValue = (it - from) / 1e9f } }
     val d = LocalDensity.current.density; val look = Extras.get(x).glowLook; val painter = remember(d) { GlowPainter(look, d * .55f) }
     val art = if (r != "glow") Modifier else Modifier.drawBehind { val span = look.total / 1000f + .6f; val at = if (moves) (t.floatValue % span) / (span - .6f) else .5f; painter.clock = t.floatValue
         drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, 36.dp.toPx(), at.coerceAtMost(1f), if (look.color != 0) look.color else 0xFFFFC23D.toInt(), !moves) } }
     SpringCard(List(4) { if (it == tight) 12.dp else 36.dp }, bg, modifier.fillMaxHeight().growsFrom(route), fg, { open(route) }) { pressed ->
+        // The box keeps the card from stretching the picture, so the pill stays above the name.
+        if (r == "navpill") Box { PillArt() }
         Column(art.fillMaxWidth().heightIn(min = 148.dp).padding(16.dp), Arrangement.SpaceBetween) {
-            if (r == "hilight") Lights(HiLight.get(x)) { if (moves) (t.floatValue * 1000).toLong() + 1500 else 1500L } else Blob(s.shape, 56.dp, if (shows) Amber else fg, if (shows) OnAmber else bg, pressed) { LineIcon(m.icon ?: s.icon, 26.dp) }
+            if (r == "navpill") Spacer(Modifier.height(56.dp)) else if (r == "hilight") Lights(HiLight.get(x)) { if (moves) (t.floatValue * 1000).toLong() + 1500 else 1500L } else Blob(s.shape, 56.dp, if (shows) Amber else fg, if (shows) OnAmber else bg, pressed) { LineIcon(m.icon ?: s.icon, 26.dp) }
             Column(Modifier.padding(top = 14.dp)) {
                 Text(m.name, style = MaterialTheme.typography.titleLarge)
                 Text(if (on) "On" else m.what, style = MaterialTheme.typography.bodyMedium)
@@ -84,6 +86,11 @@ private val Night @Composable get() = if (MaterialTheme.colorScheme.background.l
         }
     }
 }
+
+/** The person's own pill, drawn by the same code as the real one. */
+@Composable private fun PillArt() { val k = NavLook.get(LocalContext.current)
+    val state = listOf(k.style, k.one, k.two, k.three, k.wide, k.thick, k.power, k.moves, k.rim, k.follows, k.match)
+    androidx.compose.ui.viewinterop.AndroidView({ PillView(it, k, true).apply { lift = 54f; narrow = 128f } }, Modifier.fillMaxWidth().height(100.dp).clearAndSetSemantics {}) { v -> state.size; v.kick() } }
 
 /** The eight lights, in the colors and movement chosen for them. */
 @Composable private fun Lights(light: HiLight, ms: () -> Long) = Canvas(Modifier.size(56.dp)) {

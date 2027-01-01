@@ -109,6 +109,7 @@ class PillView(c: Context, private val k: NavLook, private val fake: Boolean = f
     private var push = 0f; private var pushed = 0f
     private var style = k.drawn; private var was = ""; private var mix = 0f; private var until = 0L; private var last = 0L
     var saver = false; var music = false
+    /** For a small preview: how far the pill sits above the bottom, and the widest it may be, in dp. 0 is like on the real screen. */ var lift = 0f; var narrow = 0f
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; kick() }
     /** Something changed: draw until it has settled. */
     fun kick() { until = SystemClock.uptimeMillis() + 1500; postInvalidateOnAnimation() }
@@ -138,8 +139,8 @@ class PillView(c: Context, private val k: NavLook, private val fake: Boolean = f
         if (!still) { var left = dt; while (left > 0) { val s = min(left, .006f); left -= s; pushed += (-push * 520f - pushed * 24f) * s; push += pushed * s } }
         if (style != k.drawn) { was = style; style = k.drawn; mix = if (still) 0f else 1f }; mix = max(0f, mix - dt * 3.4f)
         val low = k.below; val far = part(.25f, .8f); lit = part(.08f, .85f); val more = max(push, 0f)
-        val w = (low.first + 1 + (glide.num("wide", k.width) - low.first - 1) * far + more * 9f).coerceAtLeast(low.first + 1) * d; val h = (low.second + 1 + (glide.num("thick", k.height) - low.second - 1) * far + more * 3f).coerceAtLeast(low.second + 1) * d
-        val x = width / 2f; val y = height - (low.third + glide.num("nudge", k.nudge.toFloat()) * far.coerceAtMost(1f)) * d; box.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+        val w = (low.first + 1 + (glide.num("wide", k.width) - low.first - 1) * far + more * 9f).coerceAtLeast(low.first + 1).let { if (narrow > 0) min(it, narrow) else it } * d; val h = (low.second + 1 + (glide.num("thick", k.height) - low.second - 1) * far + more * 3f).coerceAtLeast(low.second + 1) * d
+        val x = width / 2f; val y = height - (if (lift > 0) lift else low.third + glide.num("nudge", k.nudge.toFloat()) * far.coerceAtMost(1f)) * d; box.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
         val seen = part(0f, .45f) * (1 - ((trip - .35f) / .65f).coerceIn(0f, 1f)); if (alpha != seen) alpha = seen
         if (trip > 0) { if (side == 0) g.translate(0f, -trip * 120 * d) else g.translate(side * trip * 210 * d, 0f); val small = if (side == 0) 1 - .4f * trip else 1f; g.scale(small, small, x, y) }
         // The old style fades out on top of the new one, so Android's pill never shows through.
@@ -154,7 +155,7 @@ class PillView(c: Context, private val k: NavLook, private val fake: Boolean = f
     /** How much of the light is there yet. */ private var lit = 1f
     private fun light(g: Canvas, color: Int, reach: Float, full: Float) { val power = full * lit; if (power <= 0) return
         shine.setFloatUniform("mid", box.centerX(), box.centerY()); shine.setFloatUniform("half_", box.width() / 2 - box.height() / 2); shine.setFloatUniform("r", box.height() / 2); shine.setFloatUniform("far", reach * d); shine.setFloatUniform("power", power); shine.setColorUniform("tint", color)
-        p.shader = shine; p.color = Color.BLACK; g.drawRect(box.left - 46 * d, max(0f, height - 76 * d), box.right + 46 * d, height.toFloat(), p); p.shader = null }
+        p.shader = shine; p.color = Color.BLACK; g.drawRect(box.left - 46 * d, max(0f, box.top - 62 * d), box.right + 46 * d, height.toFloat(), p); p.shader = null }
     private fun paint(g: Canvas, style: String, t: Float, dt: Float) { val one = glide.color("one", k.one); val strong = glide.num("power", k.power.toFloat()).coerceIn(0f, 100f) / 100f
         when (style) {
             "grad" -> bar(g, s = sweep(t))
@@ -164,7 +165,7 @@ class PillView(c: Context, private val k: NavLook, private val fake: Boolean = f
                 if (big > .05f) { kin.setFloatUniform("mid", box.centerX(), box.centerY()); kin.setFloatUniform("half_", box.width() / 2 - box.height() / 2); kin.setFloatUniform("r", box.height() / 2); kin.setFloatUniform("hole", 9f * d); kin.setFloatUniform("far", (10f + big * .34f) * d * (1 + beat * .25f))
                     kin.setFloatUniform("power", glide.num("level", cap.haloLevel.toFloat()) / 100f * (big / 3f).coerceIn(0f, 1f) * (if (follow) .75f + .6f * beat else 1f) * lit); kin.setFloatUniform("time", if (still) 1f else t % 600f); kin.setFloatUniform("glit", glide.num("glit", cap.glitter.toFloat()).coerceIn(0f, 100f) / 100f * lit)
                     kin.setFloatUniform("grit", glide.num("grit", cap.glitterSize.toFloat()).coerceAtLeast(1f) / 100f); kin.setFloatUniform("dp", d); kin.setFloatUniform("spin", if (cap.haloStyle == "hole") cap.holeSpin / 100f else 0f); kin.setColorUniform("tint", c)
-                    p.shader = kin; p.color = Color.BLACK; g.drawRect(box.left - 46 * d, max(0f, height - 76 * d), box.right + 46 * d, height.toFloat(), p); p.shader = null }
+                    p.shader = kin; p.color = Color.BLACK; g.drawRect(box.left - 46 * d, max(0f, box.top - 62 * d), box.right + 46 * d, height.toFloat(), p); p.shader = null }
                 p.color = body; g.drawRoundRect(box, box.height() / 2, box.height() / 2, p); val i = .5f * d; rim.strokeWidth = d; rim.color = androidx.core.graphics.ColorUtils.setAlphaComponent(c, ((if (big > .05f) 150 else 90) * lit).toInt()); g.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, box.height() / 2, box.height() / 2, rim) }
             "glow" -> { light(g, one, 12f + 22f * strong, (.35f + .75f * strong) * if (k.moves && !(saver && !fake)) .8f + .2f * sin(t * 1.4f) else 1f); bar(g, one) }
             "glitter" -> { light(g, one, 20f, .35f * strong); bar(g, one); specks(g, t, one, strong) }
