@@ -24,6 +24,8 @@ function measure() {
 const put = (el, x, y, w, h, o) => { el.style.cssText = `transform:translate(${Math.round(x)}px,${Math.round(y)}px);width:${Math.round(w)}px;height:${Math.round(h)}px;opacity:${o.toFixed(3)};--u:${(w / 100).toFixed(2)}px;visibility:${o < .01 ? 'hidden' : 'visible'}` };
 const say = (el, a, b, u, c, d) => { const i = a < 0 ? 1 : ss(a, b, u), o = c ? ss(c, d, u) : 0; el.style.opacity = (i * (1 - o)).toFixed(3); el.style.transform = `translateY(${Math.round((1 - i) * 42 - o * 42)}px)`; el.style.pointerEvents = i * (1 - o) > .6 ? 'auto' : 'none' };
 
+// The page's own colors, until someone picks another one further down.
+let T = null; const C3 = (base, f, a) => { const c = T ? T.map(x => Math.round(f < 1 ? x * f : x + (255 - x) * (f - 1))) : base; return `rgba(${c},${a})` };
 let touched = -9, aim = [0, 0], lean = [0, 0], last = [0, 0], stir = 0, lit = 0, clock = 20, home = null;
 function draw(u) {
   const A = P.hero, B = P.shut, C = P.open, a = ss(.12, .95, u), o = ss(1.55, 2.1, u), s = { }; for (const k in A) s[k] = mix(mix(A[k], B[k], a), C[k], o);
@@ -32,7 +34,7 @@ function draw(u) {
   const sp = ss(2.3, 2.85, u) * (1 - ss(3.05, 3.5, u)), th = P.ow * .385, gap = P.ow * .022, ty = s.b + gap - (1 - sp) * (th + gap + 8), ins = (1 - sp) * P.ow * .05;
   const t = clock, bass = .35 + .65 * Math.pow(.5 + .5 * Math.sin(t * 1.9), 2), high = .45 + .55 * (.5 + .3 * Math.sin(t * 1.3 + 1) + .2 * Math.sin(t * 2.3));
   g.setTransform(D, 0, 0, D, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H); const amp = neb * P.ow * .05;
-  if (amp > .2) for (const [c, x, ph] of [['#3f8f7d99', 1.6, 1.9], ['#6ba8ffe0', 1.45, 1.1], ['#c9fff0', .5, .5]]) { g.fillStyle = c; g.fill(outline(s, amp, bass, high, x, ph, t)) }
+  if (amp > .2) for (const [c, x, ph] of [[C3([63, 143, 125], .62, .6), 1.6, 1.9], [T ? C3(T, 1.12, .88) : '#6ba8ffe0', 1.45, 1.1], [C3([201, 255, 240], 1.72, 1), .5, .5]]) { g.fillStyle = c; g.fill(outline(s, amp, bass, high, x, ph, t)) }
   const body = outline(s, amp, bass, high, 0, 0, t); g.fillStyle = '#000';
   if (sp > 0) { const l = s.l + ins, rr = s.r - ins, c = P.ow * .1; body.roundRect(l, ty, rr - l, th, c); const d = ty - s.b; if (d > 0 && sp < .999) { const nw = P.ow * .4 * Math.pow(1 - d / gap, .7), x = W / 2; body.moveTo(x - nw - 26, s.b - 1); body.quadraticCurveTo(x - nw, s.b + d / 2, x - nw - 26, ty + 1); body.lineTo(x + nw + 26, ty + 1); body.quadraticCurveTo(x + nw, s.b + d / 2, x + nw + 26, s.b - 1); body.closePath() } }
   g.fill(body); light(s, body, t, neb, a, o, ss(.1, .4, u), 1 + .25 * bass * neb);
@@ -63,13 +65,13 @@ function light(s, body, t, neb, a, o, away, pulse) {
   const edge = Array.from({ length: N + 1 }, (_, i) => { const c = Math.cos(i / N * 6.2832), v = Math.sin(i / N * 6.2832), h = (v < 0 ? up : down) * .98; return 1 / Math.hypot(c / wide, v / h) });
   const tall = Math.max(R * 1.3, Math.min(up, down)), full = 1 - a, far = Math.min(wide, R * (4.2 + full * 2));
   g.globalCompositeOperation = 'lighter';
-  for (const v of [-1, 1]) { const h = Math.min(v < 0 ? up : down, far * .8); g.save(); g.beginPath(); g.rect(-W * 2, v < 0 ? -H * 2 : 0, W * 4, H * 2); g.clip(); g.scale(far, h); const c = g.createRadialGradient(0, 0, 0, 0, 0, 1), k = R / far; c.addColorStop(0, `rgba(96,190,166,${.5 * lit})`); c.addColorStop(Math.min(.9, k), `rgba(96,190,166,${.42 * lit})`); c.addColorStop(Math.min(.95, k + (1 - k) * .35), `rgba(60,140,122,${.13 * lit})`); c.addColorStop(1, 'rgba(40,110,96,0)'); g.fillStyle = c; g.fillRect(-1, v < 0 ? -1 : 0, 2, 1); g.restore() }
+  for (const v of [-1, 1]) { const h = Math.min(v < 0 ? up : down, far * .8); g.save(); g.beginPath(); g.rect(-W * 2, v < 0 ? -H * 2 : 0, W * 4, H * 2); g.clip(); g.scale(far, h); const c = g.createRadialGradient(0, 0, 0, 0, 0, 1), k = R / far; c.addColorStop(0, C3([96, 190, 166], .86, .5 * lit)); c.addColorStop(Math.min(.9, k), C3([96, 190, 166], .86, .42 * lit)); c.addColorStop(Math.min(.95, k + (1 - k) * .35), C3([60, 140, 122], .62, .13 * lit)); c.addColorStop(1, C3([40, 110, 96], .5, 0)); g.fillStyle = c; g.fillRect(-1, v < 0 ? -1 : 0, 2, 1); g.restore() }
   // Fine rings. Each turns at its own pace, the inner ones faster.
   const dim = Math.max(.7, R / 60); for (let i = 0; i < lanes.length; i++) { const q = lanes[i], d = .035 + i * (.03 + i * .0016) + q.o * .5, rad = R * (1 + d * pulse), m = lit * 1.15 * (Math.exp(-4.6 * d) + .8 * Math.exp(-.95 * d)) * q.g; if (m < .012 || rad > wide) continue;
-    const c = g.createConicGradient(0, 0, 0); let any = false; for (let j = 0; j <= N; j++) { const th = j / N * 6.2832, w = th - q.w * t + i * .13, b = .46 + .34 * Math.sin(q.k * w + q.f) + .2 * Math.sin((q.k + 2) * w + q.h), al = clamp(m * b * ss(1, .35, rad / edge[j % N])), z = Math.round(150 + 100 * Math.exp(-2.2 * d)); any = any || al > .01; c.addColorStop(j / N, `rgba(${z},255,${Math.min(255, z + 78)},${al.toFixed(3)})`) }
+    const c = g.createConicGradient(0, 0, 0); let any = false; for (let j = 0; j <= N; j++) { const th = j / N * 6.2832, w = th - q.w * t + i * .13, b = .46 + .34 * Math.sin(q.k * w + q.f) + .2 * Math.sin((q.k + 2) * w + q.h), al = clamp(m * b * ss(1, .35, rad / edge[j % N])), z = Math.round(150 + 100 * Math.exp(-2.2 * d)); any = any || al > .01; c.addColorStop(j / N, T ? C3(T, 1 + z / 340, al.toFixed(3)) : `rgba(${z},255,${Math.min(255, z + 78)},${al.toFixed(3)})`) }
     if (!any) continue; g.strokeStyle = c; g.lineWidth = q.l * dim * (1 + d * .5); g.beginPath(); g.arc(0, 0, rad, 0, 6.2832); g.stroke() }
   // The bright rim that touches the camera.
-  const out = Math.min(R * 1.55, Math.max(tall, R * 1.3)), c = g.createRadialGradient(0, 0, R, 0, 0, out); c.addColorStop(0, `rgba(238,255,250,${.95 * lit})`); c.addColorStop(.12, `rgba(180,246,224,${.6 * lit})`); c.addColorStop(.45, `rgba(110,205,180,${.2 * lit})`); c.addColorStop(1, 'rgba(80,170,150,0)'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, out, 0, 6.2832); g.fill(); g.restore();
+  const out = Math.min(R * 1.55, Math.max(tall, R * 1.3)), c = g.createRadialGradient(0, 0, R, 0, 0, out); c.addColorStop(0, C3([238, 255, 250], 1.9, .95 * lit)); c.addColorStop(.12, C3([180, 246, 224], 1.45, .6 * lit)); c.addColorStop(.45, C3([110, 205, 180], .95, .2 * lit)); c.addColorStop(1, C3([80, 170, 150], .7, 0)); g.fillStyle = c; g.beginPath(); g.arc(0, 0, out, 0, 6.2832); g.fill(); g.restore();
   // Glitter: white at rest. When the phone or pointer tilts it, each speck catches the light in its own color.
   g.save(); g.globalCompositeOperation = 'lighter'; const size = mix(P.phone ? 15 : 21, P.phone ? 9 : 13, a), span = mix(Math.hypot(W, H) * .8, wide * 1.02, a), n = Math.round(mix(P.phone ? 380 : 620, 300, a));
   for (let i = 0; i < n; i++) { const q = specks[i], d = (q.d + t * q.v) % 1, rad = R * 1.06 + Math.pow(d, mix(1.25, 1.5, a)) * span, px = x + Math.cos(q.a + t * .006) * rad - lean[0] * 34 * q.deep, py = y + Math.sin(q.a + t * .006) * rad - lean[1] * 26 * q.deep;
@@ -83,6 +85,7 @@ function light(s, body, t, neb, a, o, away, pulse) {
   g.restore(); g.globalAlpha = 1; g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, R, 0, 6.2832); g.fill(); // The camera itself always stays dark.
 }
 
+addEventListener('pick', e => { T = e.detail; if (!live) draw(0) });
 const here = () => clamp(-film.getBoundingClientRect().top / H, 0, LAST + .6);
 if (g && g.createConicGradient && g.roundRect) {
   live = !calm; if (live) film.classList.add('live'); film.style.height = live ? `${(LAST + 1) * 100}svh` : '';

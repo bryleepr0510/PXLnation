@@ -8,7 +8,7 @@
 
 <p align="center"><img src="docs/capsule-open.gif" width="480" alt="The capsule around the camera opens into a music player and closes again"></p>
 
-PXLnation puts a live capsule around your Pixel's camera, lights up the edges of the screen when something arrives, and adds about 40 other small modules. Turn on the ones you like and ignore the rest. It's free, has no ads, and the source is all here.
+PXLnation puts a live capsule called Event Horizon around your Pixel's camera, lights up the edges of the screen when something arrives, and adds about 40 other small modules. Turn on the ones you like and ignore the rest. It's free, has no ads, and the source is all here.
 
 ## Nebula
 
@@ -18,13 +18,13 @@ Open the capsule and tilt your phone. The glitter around the camera changes colo
 
 <p align="center"><img src="docs/nebula.gif" width="600" alt="The open capsule with moving edges, and glitter around the camera that changes color"></p>
 
-There are four edge styles. Colors come from your accent, the camera light or the album cover, and you can set how strong the shimmer is and how far it spreads from the camera. It's off until you turn it on, under **Capsule > Nebula**.
+There are four edge styles. Colors come from your accent, the camera light or the album cover, and you can set how strong the shimmer is and how far it spreads from the camera. It's off until you turn it on, under **Event Horizon > Nebula**.
 
 <p align="center"><img src="docs/nebula-edges.gif" width="480" alt="Three edge styles on the closed capsule: Tide, Aurora and Echo"></p>
 
-## The capsule
+## Event Horizon
 
-Music, calls and timers show up around the camera, and you can add charging, downloads and more. Tap it for controls. If a timer starts while you're listening to something, it splits off into its own pill.
+The capsule around the camera. Music, calls and timers show up in it, and you can add charging, downloads and more. Tap it for controls. If a timer starts while you're listening to something, it splits off into its own pill.
 
 <p align="center"><img src="docs/capsule-split.gif" width="480" alt="A timer splits off beside the music, then both open as cards"></p>
 
@@ -32,26 +32,47 @@ The light around the camera follows your music. Pick a soft glow or one of three
 
 <p align="center"><img src="docs/black-holes.gif" width="440" alt="The three black hole styles: fine rings, vortex and bright band"></p>
 
+## Skyline
+
+Your own look for the navigation pill. Skyline covers Android's own pill with yours. There are six styles: Solid, Gradient, Glow, Glitter, Music and Battery. Swipes work the way they always have, and you can give a tap, a double tap and a long press something to do.
+
+<p align="center"><img src="docs/pill-styles.png" width="640" alt="The six pill styles: Solid, Gradient, Glow, Glitter, Music and Battery"></p>
+
+## Any color you like
+
+Choose a ready color or mix your own. Skyline can take its color, light and glitter from Event Horizon, or have a look of its own.
+
+<p align="center"><img src="docs/colors.png" width="640" alt="The capsule and the navigation pill in mint, amber, blue and violet"></p>
+
 ## A closer look
 
 <table>
-<tr><th width="25%">Edge lighting</th><th width="25%">Calls</th><th width="25%">Home</th><th width="25%">Options</th></tr>
+<tr><th width="25%">Flare, the edge light</th><th width="25%">Calls</th><th width="25%">Main screen</th><th width="25%">Options</th></tr>
 <tr>
 <td><img src="docs/edge-lighting.png" width="100%" alt="Amber light glowing along the edges of the home screen"></td>
 <td><img src="docs/call.png" width="100%" alt="Call controls and a music player open under the camera"></td>
 <td><img src="docs/home.png" width="100%" alt="The PXLnation home screen"></td>
-<td><img src="docs/capsule-options.png" width="100%" alt="Color and effect options for the capsule"></td>
+<td><img src="docs/capsule-options.png" width="100%" alt="The Event Horizon page, with a preview above its light and color options"></td>
 </tr>
 </table>
 
 <sub>Recorded on the Android emulator with a made-up song and caller.</sub>
 
+The preview stays in view while you change something. Hold the button on it to see how things looked before.
+
 Also in there:
 
-- HiLight effects and alerts for the lights on the back of the Pixel 11 Pro, Pro XL and Pro Fold
-- A navigation pill that can match the capsule, edge swipes, volume button shortcuts and a side panel
-- Live wallpapers, widgets, status bar options and a pixel cat that sits at the top of your screen
-- App lock, a pause before opening distracting apps, app freezing and automations
+| Name | What it does |
+|---|---|
+| Orbit | Slide or hold along the sides of the screen for volume, brightness or an action you pick |
+| Pulsar | HiLight effects and alerts for the Pixel 11 Pro, Pro XL and Pro Fold |
+| Resonance | Bars along the edge of the screen that follow your music |
+| Cosmos | Live wallpapers with shapes that move as you go home |
+| Afterglow | Options for the always-on display |
+| Airlock | Asks for your screen lock before an app opens |
+| Cryo | Freezes an app until you need it |
+
+There are also widgets, volume button shortcuts, a side panel, automations, and a pixel cat that sits at the top of your screen.
 
 ## Install
 
