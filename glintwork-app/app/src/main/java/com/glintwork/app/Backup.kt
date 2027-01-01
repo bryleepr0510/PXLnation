@@ -27,7 +27,7 @@ object Looks {
 
 /** PXLnation's own choices in one file. Android's settings, the pairing and today's counts never go in. */
 object Backup {
-    private val files = listOf("alerts", "capsule", "display", "extras", "gates", "hilight", "homelook", "look", "rules", "tools", "volumes", "gestures", "panel", "pals", "fx", "wave", "volpanel", "profiles", "barextras", "sounds", "tiles", "navpill")
+    private val files = listOf("alerts", "capsule", "display", "extras", "gates", "hilight", "homelook", "look", "rules", "tools", "volumes", "gestures", "panel", "pals", "fx", "wave", "volpanel", "profiles", "barextras", "sounds", "tiles", "navpill", "edgeglass")
     private const val KIND = "pixelation-backup"
     /** Who and which apps you lock is nobody else's business, so it is left out unless asked for. */
     private fun private(file: String, key: String) = file == "gates" && key.startsWith("lock") || file == "hilight" && key.contains("people")

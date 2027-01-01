@@ -25,6 +25,7 @@ object Icons {
     val light = line("M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4")
     val pill = line("M7 8h10a4 4 0 0 1 4 4v0a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-0a4 4 0 0 1 4 -4zM15.5 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z")
     val swipe = line("M4 4v16M9 12h11M16 8l4 4-4 4")
+    val swipeLeft = line("M20 4v16M15 12H4M8 8l-4 4 4 4")
     val sound = line("M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6")
     val shield = line("M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z")
     val loop = line("M5 12a7 7 0 0 1 12-5l2 2M19 5v4h-4M19 12a7 7 0 0 1-12 5l-2-2M5 19v-4h4")

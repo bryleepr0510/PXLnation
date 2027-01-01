@@ -73,7 +73,7 @@ object HelperMain {
                 else -> {
                     missing = 0
                     val pid = runCatching { appPid() }.getOrElse { log("pid failed: ${root(it)}"); 0 }
-                    if (pid != seen) { tidy(false); icons(false); popUps(false) }
+                    if (pid != seen) { tidy(false); icons(false); popUps(false); noGlass() }
                     if (pid != 0 && pid != seen) runCatching { deliver(helper) }
                         .onSuccess { seen = pid; log("connected to app pid $pid") }.onFailure { log("deliver failed: ${root(it)}") }
                 }
@@ -100,6 +100,8 @@ object HelperMain {
         }
     }
 
+    private val pane = lazy { GlassPane(service("window", "android.view.IWindowManager"), ::log) }
+    private fun noGlass() { if (pane.isInitialized()) pane.value.show(0, 0, 0, 0, 0, 0) }
     @Volatile private var guards = false
     /** While on, Android's own pop-ups are off. Turning it off, for any reason, brings them back. */
     private fun popUps(ours: Boolean) { if (ours == guards) return; guards = ours; if (!ours) run("settings", "put", "global", "heads_up_notifications_enabled", "1") }
@@ -168,6 +170,12 @@ object HelperMain {
         override fun tidyStatusBar(on: Boolean) = tidy(on)
         override fun guardPopUps(on: Boolean) = popUps(on)
         override fun hideIcons(on: Boolean) = icons(on)
+        override fun glassFrame() = pane.value.handOver()
+        override fun glass(band: Int, percent: Int, sides: Int, width: Int, top: Int, bottom: Int) {
+            if (band == 0) return noGlass()
+            if (band !in 20..400 || percent !in 0..70 || sides !in 1..3 || width !in 300..6000 || top < 0 || bottom - top < 100 || band * 2 > width) { log("refused glass"); return }
+            pane.value.show(band, percent, sides, width, top, bottom)
+        }
         override fun liveUpdates(app: String, on: Boolean): Boolean {
             if (!app.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) || app == "android") { log("refused live updates for $app"); return false }
             val id = Binder.clearCallingIdentity()

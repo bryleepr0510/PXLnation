@@ -83,7 +83,7 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
         listOf(x.right to "Right side", x.left to "Left side").forEach { (s, name) ->
             item { Heading(name) }
             item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Toggle(0, if (s.on) 6 else 1, "Use this side", if (s.on) "A strip near the edge" else "Off", Icons.swipe, s.on) { s.on = it }
+                Toggle(0, if (s.on) 6 else 1, "Use this side", if (s.on) "A strip near the edge" else "Off", if (s === x.left) Icons.swipeLeft else Icons.swipe, s.on) { s.on = it }
                 if (s.on) {
                     Pick(1, 6, if (x.stripBy == "hold") "Press and hold" else "Swipe in", actName(ctx, s.act), Icons.next) { open("act/${s.id}") }
                     if (x.stripBy != "hold") Pick(2, 6, "Hold", actName(ctx, s.extra("hold")), Icons.lock) { open("act/g.${s.id}.hold") }
@@ -96,10 +96,13 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
             if (s.on) item { Column { Heading("$name: slide along it"); Choices(listOf("volume" to "Volume", "bright" to "Brightness", "acts" to "Two actions", "none" to "Nothing"), s.to) { s.to = it }; if (s.to == "bright" && Link.helper == null) Note("Brightness needs the helper. Start it from Settings in PXLnation.") } }
         }
         item { Heading("How it looks") }
-        item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Show the strips", if (x.seen) "A thin line on the edge" else "Hidden until you touch them", Icons.light, x.seen) { x.seen = it }
-            Toggle(1, 2, "Match the navigation pill", if (x.stripMatch) "Its color and a soft glow, without glitter" else "Off, so the strips have their own color", Icons.heart, x.stripMatch) { x.stripMatch = it } } }
+        item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 4, "Show the strips", if (x.seen) "A thin line on the edge" else "Hidden until you touch them", Icons.light, x.seen) { x.seen = it }
+            Toggle(1, 4, "Match the navigation pill", if (x.stripMatch) "Its color and a soft glow" else "Off, so the strips have their own color", Icons.heart, x.stripMatch) { x.stripMatch = it }
+            Toggle(2, 4, "Glitter", "The same as on the capsule and the pill. Uses a little more battery", Icons.light, x.stripSparkle) { x.stripSparkle = it }
+            Toggle(3, 4, "Lens", "The strip bulges around your finger while you use it", Icons.search, x.stripLens) { x.stripLens = it } } }
         if (x.seen && !x.stripMatch) item { ColorPick("Color", x.stripColor, null) { x.stripColor = it } }
         item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
+            if (x.stripLens) Amount("Lens strength", x.lensForce, 0..100, if (x.lensForce < 34) "Soft" else if (x.lensForce > 84) "Strong" else "Normal") { x.lensForce = it }
             if (x.seen) { Amount("Thickness", x.thick, 2..12, "${x.thick}") { x.thick = it }; Amount("Opacity", x.stripAlpha, 10..100, "${x.stripAlpha}%") { x.stripAlpha = it } }
             Amount("Touch area", x.touchWide, 12..48, "${x.touchWide}") { x.touchWide = it }
             if (x.stripBy != "hold") Amount("Swipe distance", x.reach, 12..70, if (x.reach < 22) "Short" else if (x.reach > 45) "Long" else "Normal") { x.reach = it } } }

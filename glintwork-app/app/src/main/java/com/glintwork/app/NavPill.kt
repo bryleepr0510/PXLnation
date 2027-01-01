@@ -79,7 +79,7 @@ half4 main(float2 p) {
 }"""
 
 /** The capsule's own light, with the camera's round hole stretched into a pill. The numbers are the same as in [HALO], so both look like one set. */
-private const val KIN = """
+internal const val KIN = """
 uniform float2 mid; uniform float half_; uniform float r; uniform float hole; uniform float far; uniform float power; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float spin; layout(color) uniform half4 tint;
 float rnd(float2 v) { return fract(sin(dot(v, float2(127.1, 311.7))) * 43758.5453); }
 float specks(float2 q, float len, float wide, float ring, float speed, float seed, float small) {

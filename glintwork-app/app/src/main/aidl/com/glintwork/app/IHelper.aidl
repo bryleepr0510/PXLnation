@@ -1,6 +1,7 @@
 package com.glintwork.app;
 import com.glintwork.app.ISound;
 import android.os.ParcelFileDescriptor;
+import android.view.SurfaceControl;
 // The complete list of things the helper can do. There is no "run any command" on purpose.
 interface IHelper {
     int lightCount();
@@ -35,4 +36,8 @@ interface IHelper {
     float[] brightness();
     // Sets that level at once while a finger slides. With keep, it also stays afterwards.
     boolean setBrightness(float level, boolean keep);
+    // Bends the sides of the screen like glass. Android shows a stretched copy of itself there, and no picture is ever handed over. A band of 0 stops it.
+    // The empty frame the glass is shown in. PXLnation hangs it below Android's own gestures, so going back still works.
+    SurfaceControl glassFrame();
+    oneway void glass(int band, int percent, int sides, int width, int top, int bottom);
 }

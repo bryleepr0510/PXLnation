@@ -52,6 +52,11 @@ class Extras private constructor(c: Context) {
     var edges by Kept(p, "edges", false); var seen by Kept(p, "edges.seen", true)
     val edgeLook = Group(p, "strip"); var thick by edgeLook.keep("thick", 4); var stripColor by edgeLook.keep("color", 0xFF8AD6C2.toInt()); var stripAlpha by edgeLook.keep("alpha", 60); var touchWide by edgeLook.keep("touch", 24)
     /** The strips as quiet relatives of the navigation pill: its colors and a little glow that stands still. */ var stripMatch by edgeLook.keep("match", false)
+    private var sparkles by edgeLook.keep("sparkles", "match")
+    private var lens by edgeLook.keep("lens", "match")
+    /** The capsule's lens: the strip and its light bow around your finger. Comes along with the pill's look, like the glitter. */ var stripLens get() = if (lens == "match") stripMatch else lens == "on"; set(v) { lens = if (v) "on" else "off" }
+    /** How much the strip bulges, 0 to 100. */ var lensForce by edgeLook.keep("lens.force", 75)
+    /** Sparkles that drift off the strips. They come along with the pill's look until you decide yourself. */ var stripSparkle get() = if (sparkles == "match") stripMatch else sparkles == "on"; set(v) { sparkles = if (v) "on" else "off" }
     /** How a strip is used: hold leaves the quick swipe to Android's own back, swipe takes it over. */ var stripBy by edgeLook.keep("by", "hold"); var reach by edgeLook.keep("reach", 28); var stripBuzz by edgeLook.keep("buzz", 2); var stripSide by edgeLook.keep("sideways", false); val stripApps = AppRule(p, "strip", "Apps with edge swipes")
     var holdFor by Kept(p, "keys.hold", 500); var keyBuzz by Kept(p, "keys.buzz", 3); var stepPhones by Kept(p, "steps.phones", 0)
     /** Actions added later, by name. */

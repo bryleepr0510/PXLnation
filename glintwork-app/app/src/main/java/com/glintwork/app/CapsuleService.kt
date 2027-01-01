@@ -69,6 +69,7 @@ class CapsuleService : AccessibilityService() {
     private val nav by lazy { NavLook.get(this) }; private val navPill by lazy { NavPill(this) { doer.run(it) } }
     private val homeApp by lazy { packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName }; private var screen = ""
     private var navAway by mutableStateOf(false)
+    private val glass by lazy { GlassLook.get(this) }; private var glassAway by mutableStateOf(false); /** Counts turns and folds, because the sides are somewhere else afterwards. */ private var turns by mutableStateOf(0); private val glassOn get() = GlassReady && glass.on && Link.helper != null && lit && !locked && !sideways && !saver && (glass.apps.mode == 0 || glass.apps.allows(front))
     private val navShown get() = !navAway && nav.on && nav.gestures && lit && (!locked || nav.lock); private val navHears get() = navShown && nav.hears && !saver && capsule.song?.playing == true
     private var sideways by mutableStateOf(false)
     private var open by mutableStateOf(false)
@@ -212,11 +213,16 @@ class CapsuleService : AccessibilityService() {
         scope.launch { snapshotFlow { capsule.song?.takeIf { it.playing && !capsule.example && (shown && lit && capsule.music || extra.music || navHears) }?.id?.substringBefore('|') to Link.helper }.collect { (app, h) -> Sound.listen(h, app) } }
         // Android only says which app is in front while a module needs to know.
         scope.launch { snapshotFlow { watching }.collect { w -> serviceInfo = serviceInfo?.apply { eventTypes = if (w) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0 } ?: return@collect; if (!w) { front = ""; nightFor(this@CapsuleService, "") } } }
-        scope.launch { snapshotFlow { listOf(x.edges && !locked && (!sideways || x.stripSide) && (x.stripApps.mode == 0 || x.stripApps.allows(front)), x.seen, x.left.on, x.left.place, x.left.tall, x.right.on, x.right.place, x.right.tall, x.thick, x.stripColor, x.stripAlpha, x.stripMatch, if (x.stripMatch) listOf(nav.hue, nav.body) else 0, x.touchWide, x.stripBy) }.collect { strips.draw(it[0] as Boolean) } }
+        // Moving the slider makes the real strip bulge for a moment, so you see what you choose.
+        scope.launch { snapshotFlow { x.lensForce }.drop(1).collectLatest { strips.demo(true); delay(900); strips.demo(false) } }
+        scope.launch { snapshotFlow { listOf(x.edges && !locked && (!sideways || x.stripSide) && (x.stripApps.mode == 0 || x.stripApps.allows(front)), x.seen, x.left.on, x.left.place, x.left.tall, x.right.on, x.right.place, x.right.tall, x.thick, x.stripColor, x.stripAlpha, x.stripMatch, if (x.stripMatch) listOf(nav.hue, nav.body) else 0, x.stripSparkle, x.stripLens, if (x.stripSparkle) listOf(nav.follows, nav.hue, CapLook.get(this@CapsuleService).run { listOf(halo, haloLevel, glitter, glitterSize, haloStyle, holeSpin) }) else 0, saver, x.touchWide, x.stripBy) }.collect { strips.calm = saver; strips.draw(it[0] as Boolean) } }
         scope.launch { snapshotFlow { x.flashes }.drop(1).collect { if (!getSystemService(android.os.PowerManager::class.java).isInteractive) { if (x.glowDark) DarkLight.show(this@CapsuleService, x.flashFrom) else Link.log("stays dark: switched off") } else if (x.glowLocked || !Locked.now(this@CapsuleService)) glow.light(x.glowLook, x.flashColor) else Link.log("no edge light: locked") } }
         nav.measure(this); navPill.atHome = { screen.isEmpty() || screen == homeApp }
         // Leaves with Android's own pill in full screen, and takes its touches along.
         scope.launch { snapshotFlow { nav.on && nav.full && nav.gestures && lit && !locked }.collectLatest { on -> navAway = false; while (on) { navAway = withContext(Dispatchers.Default) { navPill.covered() }; delay(500) } } }
+        // Android's own bars stay straight, so the clock and the battery are easy to read.
+        scope.launch { snapshotFlow { glassOn }.collectLatest { on -> glassAway = false; while (on) { glassAway = withContext(Dispatchers.Default) { navPill.covered() }; delay(500) } } }
+        scope.launch { snapshotFlow { listOf(glassOn && !glassAway, glass.wide, glass.force, glass.side, turns, Link.helper) }.collectLatest { l -> if (l[0] as Boolean) delay(40); glaze(l[0] as Boolean) } }
         scope.launch { snapshotFlow { listOf(navShown, nav.style, nav.one, nav.two, nav.three, nav.wide, nav.thick, nav.power, nav.moves, nav.rim, nav.match, nav.follows, nav.below, nav.nudge, nav.full, nav.battery, nav.act("tap"), nav.act("hold"), nav.act("twice"), sideways) }.collect { navPill.draw(it[0] as Boolean) } }
         scope.launch { snapshotFlow { Triple(navHears && Sound.live, saver, if (navShown && nav.match) view().pulse else Pulse.None) }.collect { (m, s, c) -> navPill.now(m, s, c) } }
         scope.launch { snapshotFlow { alerts.pocket && lit }.collect { pocket.listen(it) } }
@@ -330,8 +336,17 @@ class CapsuleService : AccessibilityService() {
         if (big) runCatching { wm.updateViewLayout(v, params(true)) } else shrinking = scope.launch { delay(rest); view?.let { runCatching { wm.updateViewLayout(it, params(false)) } } }
     }
 
-    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); moments.theme(c); nav.measure(this); scope.launch { delay(600); nav.measure(this@CapsuleService) }; sideways = c.orientation == Configuration.ORIENTATION_LANDSCAPE }
-    private val watching get() = navShown || k.ownApp && capsule.on || capsule.call != null && k.calls && capsule.on || k.apps.mode != 0 || disp.night || extra2.x.profiles || disp.rateApps.isNotEmpty() || alerts.awakeApps.isNotEmpty() || x.edges && x.stripApps.mode != 0 || gates.lock || gates.pause || rules.seesApps
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); turns++; moments.theme(c); nav.measure(this); scope.launch { delay(600); nav.measure(this@CapsuleService) }; sideways = c.orientation == Configuration.ORIENTATION_LANDSCAPE }
+    /** The helper whose glass already hangs on the screen. */ private var hung: IHelper? = null; private var pane: android.view.SurfaceControl? = null
+    /** Android holds whatever is hung there until this service ends. So that is one empty frame of our own, and every helper's glass goes inside it and can leave again. */
+    private var wall: android.view.SurfaceControl? = null
+    private fun unhang() { pane?.let { p -> runCatching { android.view.SurfaceControl.Transaction().use { it.reparent(p, null).apply() }; p.release() } }; pane = null; hung = null }
+    private fun glaze(on: Boolean) { val h = Link.helper; if (h !== hung) unhang(); if (h == null) return; runCatching { if (!on) return@runCatching h.glass(0, 0, 0, 0, 0, 0)
+        if (hung !== h) { val w = wall ?: android.view.SurfaceControl.Builder().setName("PXLnation wall").build().also { attachAccessibilityOverlayToDisplay(android.view.Display.DEFAULT_DISPLAY, it); wall = it }
+            val p = h.glassFrame(); android.view.SurfaceControl.Transaction().use { it.setVisibility(w, true).reparent(p, w).apply() }; pane = p; hung = h }
+        val m = getSystemService(WindowManager::class.java).maximumWindowMetrics; val bars = m.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
+        h.glass((glass.wide * resources.displayMetrics.density).toInt(), glass.force, when (glass.side) { "left" -> 1; "right" -> 2; else -> 3 }, m.bounds.width(), bars.top, m.bounds.height() - bars.bottom) }.onFailure { Link.log("glass: $it") } }
+    private val watching get() = navShown || k.ownApp && capsule.on || capsule.call != null && k.calls && capsule.on || k.apps.mode != 0 || disp.night || extra2.x.profiles || disp.rateApps.isNotEmpty() || GlassReady && glass.on && glass.apps.mode != 0 || alerts.awakeApps.isNotEmpty() || x.edges && x.stripApps.mode != 0 || gates.lock || gates.pause || rules.seesApps
     private val gates by lazy { Gates.get(this) }; private val gate by lazy { Gate(this) }; private val rules by lazy { Rules.get(this) }; private val ears by lazy { Ears(this) }
     private var front by mutableStateOf(""); private var battery = -1
     private val keyboards by lazy { getSystemService(android.view.inputmethod.InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet() }
@@ -363,7 +378,7 @@ class CapsuleService : AccessibilityService() {
             capsule.ours = ours && android.provider.Settings.Global.getInt(r, key, 1) == 0
         }.onFailure { capsule.ours = false; Link.log("pop-ups: $it") } }
     private fun stop() {
-        popUps(false); navPill.stop(true)
+        popUps(false); glaze(false); unhang(); wall?.release(); wall = null; navPill.stop(true)
         Link.helper?.let { chips(it, false, emptySet()) }
         capsule.live = false; capsule.power = null
         receiver?.let { runCatching { unregisterReceiver(it) } }; receiver = null

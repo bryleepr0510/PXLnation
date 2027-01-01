@@ -23,47 +23,89 @@ import android.view.animation.OvershootInterpolator
 import kotlin.math.*
 
 /** The strips along the sides of the screen. */
+/** The same lens as on the capsule, only stronger, because a strip is thin. */
+private const val BOW = """
+uniform shader content; uniform float2 at; uniform float on; uniform float r; uniform float force;
+half4 main(float2 p) { float2 v = p - at; float f = length(v); return content.eval(p - v * (force * on * exp(-f * f / (r * r)))); }"""
+
 class Strips(private val s: AccessibilityService, private val doer: Doer) {
     private val wm = s.getSystemService(WindowManager::class.java); private val audio = s.getSystemService(AudioManager::class.java)
     private val all = Extras.get(s); private val views = mutableMapOf<String, Strip>(); private val level = LevelShow(s)
     private val d = s.resources.displayMetrics.density
+    /** In Battery Saver nothing moves. */ var calm = false
     fun draw(show: Boolean) = listOf(all.left, all.right).forEach { side ->
         val old = views[side.id]
-        if (!show || !side.on) { if (old != null) { runCatching { wm.removeViewImmediate(old) }; views -= side.id; level.drop() }; return@forEach }
+        if (!show || !side.on) { if (old != null) { old.shimmer?.let { runCatching { wm.removeViewImmediate(it) } }; runCatching { wm.removeViewImmediate(old) }; views -= side.id; level.drop() }; return@forEach }
         val screen = wm.maximumWindowMetrics.bounds.height(); val h = (side.tall * d).toInt()
         val lp = LP((all.touchWide.coerceIn(12, 48) * d).toInt(), h, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or if (side.id == "right") Gravity.RIGHT else Gravity.LEFT; y = (screen * side.place / 1000f - h / 2f).toInt().coerceIn(0, screen - h); title = "PXLnation ${side.id} edge"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
         if (old != null) { old.backs(); old.invalidate(); runCatching { wm.updateViewLayout(old, lp) } }
         else Strip(side).let { v -> runCatching { wm.addView(v, lp); views[side.id] = v }.onFailure { Link.log("no edge strip: $it") } }
+        // What you see has a window of its own that lets every touch through, so light and lens have room and never get in the way.
+        val strip = views[side.id] ?: return@forEach; val room = (48 * d).toInt(); val now = strip.shimmer
+        if (now != null) { val p = now.layoutParams as LP; p.y = lp.y - room; p.height = h + 2 * room; runCatching { wm.updateViewLayout(now, p) }; now.invalidate() }
+        else Shimmer(side).let { v -> runCatching { float(s, v, (72 * d).toInt(), h + 2 * room, lp.gravity, 0, lp.y - room, false, "${side.id} edge picture"); strip.shimmer = v }.onFailure { Link.log("no strip picture: $it") } }
+    }
+
+    /** Shows the lens on the strips without a finger. */
+    fun demo(on: Boolean) = views.values.forEach { it.demo(on) }
+
+    /** What you see of a strip: its line, with the light and glitter of the capsule and the navigation pill around it. */
+    private inner class Shimmer(val side: Extras.Side) : View(s) {
+        private val shade = android.graphics.RuntimeShader(KIN); private val paint = Paint(Paint.ANTI_ALIAS_FLAG); private val nav = NavLook.get(s); private val cap = CapLook.get(s); private val hole = Path(); var wide = 0f
+        private val lens = android.graphics.RuntimeShader(BOW); private val hue get() = if (all.stripMatch) nav.hue else all.stripColor
+        /** Where your finger is, in this window. */ var finger = 0f
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; requestedFrameRate = 30f }
+        fun grown(to: Float) { if ((to > .01f) != (wide > .01f)) requestedFrameRate = if (to > .01f) REQUESTED_FRAME_RATE_CATEGORY_HIGH else 30f; wide = to; bow(); invalidate() }
+        /** How thick the line is now, and how far its middle is from the edge of the screen. With the lens it steps inward, so it can bulge to both sides. */
+        private fun thick() = (all.thick + (if (all.stripLens) 4 else 9) * wide).coerceAtMost(all.touchWide - 4f) * d
+        private fun inward() = 3 * d + thick() / 2 + if (all.stripLens) (bulge() - thick() / 2 + 2 * d).coerceAtLeast(8 * d) * wide.coerceAtLeast(0f) else 0f
+        /** Slider 75 pulls as hard as the first version did. Past .85 in total the picture would fold over itself. */
+        private val force get() = .2f + .56f * all.lensForce.coerceIn(0, 100) / 100f
+        /** How far the bulge reaches from the middle of the strip, so it always has room before the edge of the screen. */
+        private fun bulge(): Float { var x = thick() / 2; repeat(12) { x = thick() / 2 / (1 - force * kotlin.math.exp(-(x / (52 * d)) * (x / (52 * d)))) }; return x }
+        /** Centered on the strip itself, so it bulges evenly around your finger, like on the capsule. */
+        fun bow() { val on = if (all.stripLens) wide.coerceIn(0f, 1.15f) else 0f
+            if (on < .01f) setRenderEffect(null) else { lens.setFloatUniform("at", if (side.id == "right") width - inward() else inward(), finger); lens.setFloatUniform("on", on); lens.setFloatUniform("r", 52 * d); lens.setFloatUniform("force", force); setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(lens, "content")) } }
+        override fun onDraw(c: Canvas) { if (!all.seen && wide < .05f) return
+            val right = side.id == "right"; val w = thick(); val gap = inward(); val long = (side.tall - 20) * d; val x = if (right) width - gap else gap; val y = height / 2f
+            val base = if (all.seen) all.stripAlpha * 2.55f else 0f; val seen = (base + (255 - base) * wide).toInt().coerceIn(0, 255)
+            if (all.stripSparkle) { shade.setFloatUniform("mid", 0f, 0f); shade.setFloatUniform("half_", ((long - w) / 2).coerceAtLeast(0f)); shade.setFloatUniform("r", w / 2); shade.setFloatUniform("hole", 9f * d); shade.setFloatUniform("far", (10f + cap.halo * .34f).coerceIn(16f, 44f) * d)
+                shade.setFloatUniform("power", (cap.haloLevel / 100f).coerceIn(.3f, 1f) * .75f * (.5f + .5f * seen / 255f)); shade.setFloatUniform("time", android.os.SystemClock.uptimeMillis() % 600_000 / 1000f); shade.setFloatUniform("glit", (if (cap.glitter > 0) cap.glitter else 60) / 100f)
+                shade.setFloatUniform("grit", cap.glitterSize.coerceAtLeast(1) / 100f); shade.setFloatUniform("dp", d); shade.setFloatUniform("spin", if (cap.haloStyle == "hole") cap.holeSpin / 100f else 0f); shade.setColorUniform("tint", hue)
+                paint.shader = shade; c.save(); c.translate(x, y); c.rotate(if (right) -90f else 90f)
+                // Up is toward the middle of the screen now. The strip itself stays free, so nothing shines through it.
+                hole.rewind(); hole.addRoundRect(-long / 2 + d / 2, -w / 2 + d / 2, long / 2 - d / 2, w / 2 - d / 2, w / 2, w / 2, Path.Direction.CW); c.clipOutPath(hole)
+                c.drawRect(-height / 2f, -width.toFloat(), height / 2f, gap, paint); c.restore(); paint.shader = null }
+            val box = RectF(x - w / 2, y - long / 2, x + w / 2, y + long / 2); fun faded(color: Int, part: Float) = (color and 0xFFFFFF) or ((seen * part).toInt().coerceIn(0, 255) shl 24)
+            if (!all.stripMatch) { paint.color = faded(hue, 1f); c.drawRoundRect(box, w / 2, w / 2, paint) }
+            else { paint.color = faded(nav.body, 1f); if (!all.stripSparkle) paint.setShadowLayer(5 * d, 0f, 0f, faded(hue, .9f)); c.drawRoundRect(box, w / 2, w / 2, paint); paint.clearShadowLayer()
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = d; paint.color = faded(hue, .85f); box.inset(d / 2, d / 2); c.drawRoundRect(box, w / 2, w / 2, paint); paint.style = Paint.Style.FILL }
+            if (all.stripSparkle && !calm && ValueAnimator.areAnimatorsEnabled()) postInvalidateDelayed(33) }
     }
 
     private inner class Strip(val side: Extras.Side) : View(s) {
         private val nav = NavLook.get(s); private val hue get() = if (all.stripMatch) nav.hue else all.stripColor
         val right = side.id == "right"; val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        var wide = 0f; var grow: ValueAnimator? = null
+        var wide = 0f; var grow: ValueAnimator? = null; var shimmer: Shimmer? = null
         var x0 = 0f; var y0 = 0f; var mode = 0; var from = 0; var last = -1
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
         /** Whether holding the strip does it. Then Android's own back stays, with its arrow and preview. */ private val holds get() = all.stripBy == "hold"
         fun backs() { systemGestureExclusionRects = if (holds) emptyList() else listOf(Rect(0, 0, width, height)) }
         override fun onLayout(c: Boolean, l: Int, t: Int, r: Int, b: Int) = backs()
         override fun onDraw(c: Canvas) {
-            // Android ignores a fully empty strip, so even an invisible one draws a trace.
-            if (!all.seen && wide < .05f) { c.drawColor(0x01000000); return }
-            val w = (all.thick + 9 * wide).coerceAtMost(all.touchWide - 4f) * d; val gap = 3 * d; val inset = 10 * d * if (all.stripMatch) 1f else 1 - wide.coerceIn(0f, 1f)
-            val base = all.stripAlpha * 2.55f; val seen = (base + (255 - base) * wide).toInt().coerceIn(0, 255); val l = if (right) width - gap - w else gap
-            if (!all.stripMatch) { paint.color = hue; paint.alpha = seen; c.drawRoundRect(l, inset, l + w, height - inset, w / 2, w / 2, paint); return }
-            // Like the navigation pill, but quiet: a dark line with a thin edge and a soft light. No glitter and nothing moves, so it costs nothing and stays out of the way.
-            fun faded(color: Int, part: Float) = (color and 0xFFFFFF) or ((seen * part).toInt().coerceIn(0, 255) shl 24)
-            val line = d; paint.style = Paint.Style.FILL; paint.color = faded(nav.body, 1f); paint.setShadowLayer(min(5 * d, (width - gap - w) * .5f).coerceAtLeast(1f), 0f, 0f, faded(hue, .9f)); c.drawRoundRect(l, inset, l + w, height - inset, w / 2, w / 2, paint); paint.clearShadowLayer()
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = line; paint.color = faded(hue, .85f); val i = line / 2; c.drawRoundRect(l + i, inset + i, l + w - i, height - inset - i, w / 2, w / 2, paint); paint.style = Paint.Style.FILL
-        }
-        private fun grow(to: Float) { grow?.cancel(); grow = ValueAnimator.ofFloat(wide, to).apply { duration = if (to > 0) 180 else 380; interpolator = OvershootInterpolator(if (to > 0) 1.5f else 2.5f); addUpdateListener { wide = (it.animatedValue as Float).coerceAtLeast(0f); invalidate() }; start() } }
+            // Android ignores a fully empty window, so it draws a trace.
+            c.drawColor(0x01000000) }
+        private fun grow(to: Float) { grow?.cancel(); grow = ValueAnimator.ofFloat(wide, to).apply { duration = if (to > 0) 180 else 380; interpolator = OvershootInterpolator(if (to > 0) 1.5f else 2.5f); addUpdateListener { wide = (it.animatedValue as Float).coerceAtLeast(0f); shimmer?.grown(wide) }; start() } }
+        private var shown = false
+        fun demo(on: Boolean) { if (on && shown) { shimmer?.grown(wide); return }; if (on == shown || on && wide > .01f) return; shown = on; shimmer?.let { it.finger = it.height / 2f }; grow(if (on) 1f else 0f) }
         private var tapped = 0L; private val bright = Bright; private var light0 = 0f
         private val hold = Runnable { if (mode == 0) { mode = 3; if (holds) grow(1f); did(); doer.run(if (holds) side.act else side.extra("hold")) } }
         private fun did() = Buzz.play(s, all.stripBuzz)
         private fun tick() { if (all.stripBuzz > 0) performHapticFeedback(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK) }
         override fun onTouchEvent(e: MotionEvent): Boolean {
+            shown = false; shimmer?.let { it.finger = e.y + 48 * d; if (wide > .01f) it.bow() }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; mode = 0; from = audio.getStreamVolume(AudioManager.STREAM_MUSIC); last = from; if (side.to == "bright") light0 = bright.now(s); if (holds) postDelayed(hold, HOLD) else { grow(1f); if (side.extra("hold") != "none") postDelayed(hold, 450) } }
                 MotionEvent.ACTION_MOVE -> {

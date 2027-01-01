@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
                             r.startsWith("hilight/") -> HiLightScreen(r, open, back)
                             r.startsWith("capsule/") -> CapsuleScreen(r, open, back)
                             r.startsWith("edges/") -> EdgesScreen(r, open, back)
+                            r.startsWith("edgeglass/") -> GlassScreen(r, open, back)
                             r.startsWith("navpill/") -> NavPillScreen(r, open, back)
                             r.startsWith("dark/") -> DarkScreen(r, open, back)
                             r.startsWith("glow/") -> GlowScreen(r, open, back)
