@@ -76,7 +76,8 @@ private fun RuntimeShader.dust(nav: NavLook, t: Float, d: Float, color: Int, str
 
 /** Flare in Event Horizon's look. */
 class Rim { private val s = RuntimeShader(RIM)
-    fun of(nav: NavLook, liquid: Boolean, where: String, deep: Float, w: Float, h: Float, corner: Float, inset: Float, t: Float, d: Float, color: Int, from: Float, to: Float, comet: Boolean, swell: Float) = s.dust(nav, t, d, color, 1f).apply {
+    fun of(nav: NavLook, liquid: Boolean, where: String, deep: Float, w: Float, h: Float, corner: Float, inset: Float, t: Float, d: Float, color: Int, from: Float, to: Float, comet: Boolean, swell: Float, glitter: Boolean) = s.dust(nav, t, d, color, 1f).apply { if (!glitter) setFloatUniform("glit", 0f)
+       
         setFloatUniform("size", w, h); setFloatUniform("corner", corner); setFloatUniform("inset", inset); setFloatUniform("far", (deep * 1.25f * swell * d).coerceAtLeast(d)); setFloatUniform("from", from); setFloatUniform("to", to); setFloatUniform("comet", if (comet) 1f else 0f)
         setFloatUniform("where", listOf("all", "sides", "top", "bottom").indexOf(where).toFloat()); setFloatUniform("liquid", if (liquid) 1f else 0f) } }
 
@@ -84,12 +85,12 @@ class Rim { private val s = RuntimeShader(RIM)
 class Surf { private val s = RuntimeShader(SURF); private val p = Paint(); private val now = FloatArray(4)
     fun hear(dt: Float, level: (Int) -> Float) = repeat(4) { i -> val goal = level(i).coerceIn(0f, 1f); now[i] += (goal - now[i]) * (1 - exp(-dt * if (goal > now[i]) 24f else 7f)) }
     /** Draws along the bottom of a strip that is [w] long. Only the part it can reach costs anything. */
-    fun draw(g: Canvas, nav: NavLook, w: Float, h: Float, tall: Float, t: Float, d: Float, strong: Float, /** Half the space kept free in the middle. */ gap: Float = 0f, /** How far it climbs the sides, 0 to 1, or -1 for a straight edge. */ up: Float = -1f, corner: Float = 0f) {
+    fun draw(g: Canvas, nav: NavLook, w: Float, h: Float, tall: Float, t: Float, d: Float, strong: Float, glitter: Boolean, /** Half the space kept free in the middle. */ gap: Float = 0f, /** How far it climbs the sides, 0 to 1, or -1 for a straight edge. */ up: Float = -1f, corner: Float = 0f) {
         val bends = up >= 0; val arc = 1.5708f
         // A wider bend than the glass has, so a tall wave fits around it. What lies between the two is filled. Short ends stay close to the glass.
         val own = corner.coerceIn(8 * d, min(w, h) * .45f); val rv = own + ((72 * d).coerceIn(own, max(own, min(w * .24f, h * .5f))) - own) * (up * 3).coerceIn(0f, 1f); val a = w / 2 - rv
         val reach = if (!bends) w / 2 else a + rv * arc * .7f + up * (rv * arc * .3f + (h - 2 * rv).coerceAtLeast(0f) * .66f); val high = max(tall * 1.5f + 58 * d, if (bends) rv else 0f).coerceAtMost(h)
-        s.dust(nav, t, d, nav.capLight, min(1.5f, .25f + .75f * strong)); s.setFloatUniform("glit", (nav.source.glitter.coerceIn(0, 100) / 100f * (.25f + .75f * strong)).coerceAtMost(1f))
+        s.dust(nav, t, d, nav.capLight, min(1.5f, .25f + .75f * strong)); s.setFloatUniform("glit", if (!glitter) 0f else (nav.source.glitter.coerceIn(0, 100) / 100f * (.25f + .75f * strong)).coerceAtMost(1f))
         s.setFloatUniform("size", w, h); s.setFloatUniform("tall", tall); s.setFloatUniform("gap", gap.coerceAtMost(w * .3f)); s.setFloatUniform("bend", if (bends) 1f else 0f); s.setFloatUniform("rv", rv); s.setFloatUniform("reach", reach); s.setFloatUniform("strong", strong)
         s.setFloatUniform("lv", now[0], now[1], now[2], now[3]); p.shader = s; g.drawRect(0f, h - high, w, h, p)
         val top = (reach - a - rv * arc + rv).coerceAtMost(h); if (bends && top > high) { g.drawRect(0f, h - top, rv, h - high, p); g.drawRect(w - rv, h - top, w, h - high, p) } } }

@@ -128,6 +128,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
         if (!k.waveMatch) item { ColorPick("Bass color", k.waveColor, null) { k.waveColor = it } }
         if (!k.waveMatch) item { ColorPick("Highs color", k.second, "Same as the bass") { k.second = it } }
         item { Sliders { Amount("Height", k.tall, 12..200, "${k.tall}") { k.tall = it }; if (!k.waveMatch) Amount("How many", k.many, 6..64, "${k.many}") { k.many = it }; Amount("Strength", k.react, 0..200, if (k.react == 0) "Calm" else "${k.react}%") { k.react = it }; if (k.waveMatch && k.place == "bottom") Amount("Stretch around", k.bend, 0..100, if (k.bend == 0) "Bottom only" else "${k.bend}%") { k.bend = it }; if (!k.waveMatch) Amount("Opacity", k.clear, 10..100, "${k.clear}%") { k.clear = it } } }
+        if (k.waveMatch) item { val x = androidx.compose.ui.platform.LocalContext.current; Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Glitter", if (CapLook.get(x).glitter == 0) "Turn on Glitter in Event Horizon first" else "White specks drifting off the wave", Icons.drop, k.dust) { k.dust = it } } }
         looks(k.waveLook)
         ours("How loud the playing music app is, from bass to highs. Never what is said or sung, and nothing is recorded.") } }
 

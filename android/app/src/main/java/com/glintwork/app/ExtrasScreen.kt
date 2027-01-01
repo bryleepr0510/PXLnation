@@ -163,6 +163,7 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
         if (k.match) item { Column(Modifier.rise(3)) { Heading("Edge"); Choices(listOf("soft" to "Soft", "liquid" to "Liquid"), k.edge) { k.edge = it } } }
         else item { Column(Modifier.rise(3)) { Heading("Surface"); Choices(Surfaces, k.kind) { k.kind = it } } }
         if (k.match || k.kind != "line") item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("How far it reaches in", k.deep, 12..120, "${k.deep}") { k.deep = it }; if (!k.match && k.kind == "sparkle") { Amount("How many sparkles", k.much, 10..100, "${k.much}%") { k.much = it }; Amount("Sparkle size", k.grain, 8..50, "${k.grain / 10f}") { k.grain = it } } } }
+        if (k.match) item { val x = androidx.compose.ui.platform.LocalContext.current; Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Glitter", if (CapLook.get(x).glitter == 0) "Turn on Glitter in Event Horizon first" else "White specks drifting off the edge", Icons.drop, k.glitter) { k.glitter = it } } }
         if (!k.match) item { Box(Modifier.rise(4)) { ColorPick("Color", k.color, "App's own color") { k.color = it } } }
         if (cap.live) item { Button({ show() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Try it now", style = MaterialTheme.typography.titleMedium) } }
         looks(k.g) }

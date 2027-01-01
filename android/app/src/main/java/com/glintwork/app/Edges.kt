@@ -112,7 +112,7 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
 /** How the edge light looks. Sizes are in dp. */
 class GlowLook(val g: Group, runs: Boolean) {
     /** Follows Event Horizon's color, glow and glitter, or has its own. Its edge is then only light, or a liquid one. */
-    var match by g.keep("match", true); var edge by g.keep("edge", "soft"); init { g.older["match"] = false }
+    var match by g.keep("match", true); var edge by g.keep("edge", "soft"); /** Glitter like the capsule's. Off leaves only the light. */ var glitter by g.keep("glitter", true); init { g.older["match"] = false }
     /** The color to light up in. [own] came with the notification, or is one you gave its app. */
     fun tone(nav: NavLook, own: Int = 0) = if (match) (if (own != 0) own else nav.capLight) else if (color != 0) color else if (own != 0) own else 0xFFFFC23D.toInt()
     var move by g.keep("move", if (runs) "run" else "breathe"); var color by g.keep("color", 0); var second by g.keep("second", 0)
@@ -164,7 +164,7 @@ class GlowPainter(private val look: GlowLook, private val nav: NavLook, private 
         if (kind != "line") { val r = corner.coerceAtMost(minOf(w, h) / 2)
             // Breathing in also reaches further in, so the light swells instead of only getting brighter.
             val swell = if (still || move != "breathe" && move != "pulse") 1f else .5f + .5f * a.coerceIn(0f, 1f)
-            if (look.match) { val deep = f("deep", look.deep); fill.shader = rim.of(nav, look.edge == "liquid", where, deep, w, h, r, i, if (still) 1f else if (clock >= 0f) clock else t * total / 1000f, d, color, from, to, move == "comet", swell); fill.alpha = (255 * v).toInt()
+            if (look.match) { val deep = f("deep", look.deep); fill.shader = rim.of(nav, look.edge == "liquid", where, deep, w, h, r, i, if (still) 1f else if (clock >= 0f) clock else t * total / 1000f, d, color, from, to, move == "comet", swell, look.glitter); fill.alpha = (255 * v).toInt()
                 val reach = i + (deep * 1.25f * swell + 12) * d + .3f * r; if (reach * 2 >= minOf(w, h)) c.drawRect(0f, 0f, w, h, fill) else { c.drawRect(0f, 0f, w, reach, fill); c.drawRect(0f, h - reach, w, h, fill); c.drawRect(0f, reach, reach, h - reach, fill); c.drawRect(w - reach, reach, w, h - reach, fill) }; return }
             fill.shader = spread.of(kind, where, f("deep", look.deep), f("wide", look.wide), f("much", look.much), f("grain", look.grain), second(color), w, h, r, i, if (still) 1f else if (clock >= 0f) clock else t * total / 1000f, d, color, from, to, move == "comet", swell); fill.alpha = (255 * v).toInt()
             // Only the part that can light up. The middle of the screen costs nothing.
