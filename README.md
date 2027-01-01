@@ -10,17 +10,21 @@
 
 PXLnation puts a live capsule called Event Horizon around your Pixel's camera, lights up the edges of the screen when something arrives, and adds about 40 other small modules. Turn on the ones you like and ignore the rest. It's free, has no ads, and the source is all here.
 
-## Nebula
+## Nebula and Stardust
 
-Play something, and the edges of the capsule move with it. Bass pushes the top edge, voices and high notes move the bottom one.
+**Nebula:** play something, and the edges of the capsule move with it. Bass pushes the top edge, voices and high notes move the bottom one.
 
-Open the capsule and tilt your phone. The glitter around the camera changes color as it catches the light, and turns white again when you hold still.
+**Stardust:** open the capsule and tilt your phone. The glitter around the camera changes color as it catches the light, and turns white again when you hold still.
 
 <p align="center"><img src="docs/nebula.gif" width="600" alt="The open capsule with moving edges, and glitter around the camera that changes color"></p>
 
-There are four edge styles. Colors come from your accent, the camera light or the album cover, and you can set how strong the shimmer is and how far it spreads from the camera. It's off until you turn it on, under **Event Horizon > Nebula**.
+There are four edge styles. Colors come from your accent, the camera light or the album cover, and you can set how strong the shimmer is and how far it spreads from the camera. Both are off until you turn them on. Each has its own page in **Event Horizon**.
 
 <p align="center"><img src="docs/nebula-edges.gif" width="480" alt="Three edge styles on the closed capsule: Tide, Aurora and Echo"></p>
+
+## Themes
+
+Tap Themes to try a whole look at once. Keep it, or undo it and get yours back. There are six to start with, including a white one with a black hole. You can also name your own look and share it as a small file. A theme only holds colors and effects, never your apps, gestures or permissions.
 
 ## Event Horizon
 
@@ -31,6 +35,18 @@ The capsule around the camera. Music, calls and timers show up in it, and you ca
 The light around the camera follows your music. Pick a soft glow or one of three black holes.
 
 <p align="center"><img src="docs/black-holes.gif" width="440" alt="The three black hole styles: fine rings, vortex and bright band"></p>
+
+## Orbit
+
+Brightness, right at your thumb. Orbit puts a slider on the edge of the screen, next to the volume buttons. Slide, and the screen follows your finger, so you don't have to swipe down twice to reach the brightness bar.
+
+<p align="center"><img src="docs/orbit-versus.gif" width="540" alt="Two phones side by side. Without Orbit, a finger swipes down twice, slides the brightness bar and closes the panel. With Orbit, it slides once along the edge."></p>
+
+If your case has a raised edge, turn on **Case friendly** to move the strip inward.
+
+<p align="center"><img src="docs/orbit.png" width="440" alt="A finger slides along the strip at the right edge, and the brightness level shows beside it"></p>
+
+It can also change the volume, and a long press or a double tap can do something you pick. [Try it on the web page](https://bryleepr0510.github.io/PXLnation/#orbit).
 
 ## Skyline
 
@@ -64,7 +80,6 @@ Also in there:
 
 | Name | What it does |
 |---|---|
-| Orbit | Slide or hold along the sides of the screen for volume, brightness or an action you pick |
 | Pulsar | HiLight effects and alerts for the Pixel 11 Pro, Pro XL and Pro Fold |
 | Resonance | Bars along the edge of the screen that follow your music |
 | Cosmos | Live wallpapers with shapes that move as you go home |
@@ -80,7 +95,7 @@ You need a Pixel with Android 16 or newer.
 
 1. On your phone, open the [latest release](https://github.com/bryleepr0510/PXLnation/releases/latest) and download the `.apk`.
 2. Open it. Android may ask you to allow installs from your browser.
-3. Turn on a module. PXLnation walks you through anything it needs.
+3. Follow the setup. You choose what you want, and PXLnation takes you to each Android switch it needs, one at a time. You can also skip it and come back later.
 
 If Android says "Restricted setting" along the way, open PXLnation's App info, tap the three dots and choose **Allow restricted settings**.
 
@@ -92,7 +107,9 @@ Each permission is only asked for when a module needs it.
 |---|---|
 | Accessibility | Drawing the capsule and edge light over other apps, and noticing gestures, button presses and which app is in front |
 | Notification access | Showing music, calls and timers, and knowing when to light the edges |
-| Helper, optional | HiLight, per-app volume, letting the capsule replace Android's pop-ups, and a few others. You start it once through Wireless debugging |
+| Modify system settings | Changing the brightness when you slide along the edge with Orbit |
+| Helper, recommended | HiLight, glitter that moves to music, per-app volume, letting the capsule replace Android's pop-ups, and a few others. You start it once through Wireless debugging |
+| Run in the background | Staying ready for the next song or call while Android saves battery |
 | Phone, optional | Feeling when a call connects or ends |
 | Internet | Looking for updates on this page, and downloading them |
 
