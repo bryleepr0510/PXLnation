@@ -130,10 +130,17 @@ private val motionAbout = listOf("Quick and steady, with almost no bounce.", "Th
         item { SegmentRow(1, 2, "Updates", Updates.get(ctx).let { u -> u.found?.let { "Version ${it.name} is ready" } ?: "Version ${u.name}" }, Modifier.rise(7).growsFrom("updates/row"), { open("updates/row") }) {
             Blob(MaterialShapes.Clover4Leaf, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.grid, 22.dp) } } }
         item { Heading("About", Modifier.rise(8)) }
-        item { SegmentRow(0, 1, "Credits", "$names names behind this app", Modifier.rise(8).growsFrom("credits/row"), { open("credits/row") }) {
+        item { SegmentRow(0, 2, "Share PXLnation", "Send the download link to a friend", Modifier.rise(8).padding(bottom = 3.dp), { shareApp(ctx) }) {
+            Blob(MaterialShapes.Cookie7Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.share, 22.dp) } } }
+        item { SegmentRow(1, 2, "Credits", "$names names behind this app", Modifier.rise(8).growsFrom("credits/row"), { open("credits/row") }) {
             Blob(MaterialShapes.Sunny, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.heart, 22.dp) } } }
     }
 }
+
+/** Only the link and a line of text. The picture in the chat comes from GitHub: it is the repo's social preview, docs/share.png. */
+private fun shareApp(c: android.content.Context) { val say = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+    .putExtra(android.content.Intent.EXTRA_TITLE, "PXLnation").putExtra(android.content.Intent.EXTRA_SUBJECT, "PXLnation").putExtra(android.content.Intent.EXTRA_TEXT, "PXLnation makes your Pixel yours. It's free: https://github.com/${Updates.REPO}")
+    runCatching { c.startActivity(android.content.Intent.createChooser(say, null)) } }
 
 private val Motions = listOf("Calm", "Expressive", "Bouncy")
 
