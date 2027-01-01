@@ -10,6 +10,18 @@
 
 PXLnation puts a live capsule around your Pixel's camera, lights up the edges of the screen when something arrives, and adds about 40 other small modules. Turn on the ones you like and ignore the rest. It's free, has no ads, and the source is all here.
 
+## Nebula
+
+Play something, and the edges of the capsule move with it. Bass pushes the top edge, voices and high notes move the bottom one.
+
+Open the capsule and tilt your phone. The glitter around the camera changes color as it catches the light, and turns white again when you hold still.
+
+<p align="center"><img src="docs/nebula.gif" width="600" alt="The open capsule with moving edges, and glitter around the camera that changes color"></p>
+
+There are four edge styles. Colors come from your accent, the camera light or the album cover, and you can set how strong the shimmer is and how far it spreads from the camera. It's off until you turn it on, under **Capsule > Nebula**.
+
+<p align="center"><img src="docs/nebula-edges.gif" width="480" alt="Three edge styles on the closed capsule: Tide, Aurora and Echo"></p>
+
 ## The capsule
 
 Music, calls and timers show up around the camera, and you can add charging, downloads and more. Tap it for controls. If a timer starts while you're listening to something, it splits off into its own pill.
