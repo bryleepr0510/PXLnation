@@ -75,7 +75,7 @@ import kotlin.concurrent.thread
             }
             Column(Modifier.weight(1f)) {
                 Text(if (on) "Helper is running" else if (paired.value) "Helper is not running" else "Set up the helper", style = MaterialTheme.typography.titleMedium)
-                Text(if (on) (if (light.glowing) "Pulsar is using it" else "Ready when a module needs it") else if (paired.value) "Tap to start it again" else if (light.has == HiLight.Has.No) "Optional. Per-app volume needs it." else "Pulsar and per-app volume need it. Takes about 2 minutes.", style = MaterialTheme.typography.bodyMedium)
+                Text(if (on) (if (light.glowing) "Pulsar is using it" else "Ready when a module needs it") else if (paired.value) "Tap to start it again" else if (light.has == HiLight.Has.No) "Music glitter and per-app volume need it. About 2 minutes" else "Pulsar, music glitter and per-app volume need it. About 2 minutes", style = MaterialTheme.typography.bodyMedium)
             }
             LineIcon(Icons.next, 20.dp)
         }

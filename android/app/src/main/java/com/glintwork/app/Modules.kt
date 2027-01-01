@@ -10,7 +10,7 @@ enum class Access(val label: String) { A("Standard permissions"), B("One-time se
 /** [from] names the project whose code we plan to use, exactly as in CREDITS.md. */
 class Module(val name: String, val access: Access, val from: String?, val route: String? = null) {
     /** The plain name first, for features with a name of their own. */
-    val what get() = Whats[route]?.first?.let { w -> Plain[route]?.takeIf { route != "capsule" && route != "nebula" }?.let { "$it. $w" } ?: w } ?: access.label
+    val what get() = Whats[route]?.first?.let { w -> Plain[route]?.takeIf { route != "capsule" && route != "nebula" && route != "stardust" }?.let { "$it. $w" } ?: w } ?: access.label
     val icon get() = Whats[route]?.second
 }
 /** What each module does, in a few words, and its own icon. */
@@ -20,9 +20,9 @@ private val Whats: Map<String, Pair<String, ImageVector>> by lazy { mapOf(
     "clock" to ("Nine styles, any color" to Icons.timer), "aod" to ("Time and wallpaper while the screen is off" to Icons.moon), "shorts" to ("Your own two buttons" to Icons.swipe), "off" to ("Lock the phone with one tap" to Icons.lock),
     "hilight" to ("Color the lights around the camera" to Icons.light), "glow" to ("Glows for notifications" to Icons.bell), "wave" to ("Bars that follow your music" to Icons.sound), "fx" to ("A short show when you plug in or unlock" to Icons.bolt),
     "pulse" to ("The flashlight glows for notifications" to Icons.light), "calls" to ("Feel when a call connects or ends" to Icons.call), "snooze" to ("Hide Android's own nagging ones" to Icons.mute),
-    "capsule" to ("Music, calls, messages and timers around the camera" to Icons.pill), "nebula" to ("Edges that dance to music, glitter that turns as you tilt" to Icons.drop), "popups" to ("Notifications grow out of the capsule" to Icons.down), "pal" to ("A small pet at the top of the screen" to Icons.heart),
+    "capsule" to ("Music, calls, messages and timers around the camera" to Icons.pill), "nebula" to ("Edges that dance to your music" to Icons.drop), "stardust" to ("Glitter that changes color as you tilt" to Icons.drop), "popups" to ("Notifications grow out of the capsule" to Icons.down), "pal" to ("A small pet at the top of the screen" to Icons.heart),
     "icons" to ("Choose which icons show" to Icons.wifi), "barextras" to ("Battery line, your text, network speed" to Icons.text), "tidy" to ("Icons step aside for the capsule" to Icons.back), "dots" to ("See when the camera or mic is in use" to Icons.mic),
-    "edges" to ("Slide or hold along the sides" to Icons.swipe), "navpill" to ("Your own look for the bottom pill" to Icons.pill), "edgeglass" to ("The sides bend what you scroll" to Icons.drop), "backs" to ("How wide the back swipe is" to Icons.back), "keys" to ("Hold or double press the volume buttons" to Icons.up), "moves" to ("Shake, twist or tap the back" to Icons.loop), "panel" to ("Apps, tools and notes at the side" to Icons.grid),
+    "edges" to ("Brightness or volume at your thumb" to Icons.swipe), "navpill" to ("Your own look for the bottom pill" to Icons.pill), "edgeglass" to ("The sides bend what you scroll" to Icons.drop), "backs" to ("How wide the back swipe is" to Icons.back), "keys" to ("Hold or double press the volume buttons" to Icons.up), "moves" to ("Shake, twist or tap the back" to Icons.loop), "panel" to ("Apps, tools and notes at the side" to Icons.grid),
     "steps" to ("Finer or bigger steps per press" to Icons.up), "volumes" to ("Turn single apps down" to Icons.sound), "volpanel" to ("Your own look for the volume" to Icons.sound), "sounds" to ("Small sounds for charging and more" to Icons.note),
     "rate" to ("Smoother, or longer battery" to Icons.loop), "texts" to ("Size, weight and animation length" to Icons.text), "night" to ("Pauses in the apps you pick" to Icons.moon), "awake" to ("For a while, or in some apps" to Icons.light),
     "lock" to ("Ask before an app opens" to Icons.lock), "freeze" to ("Put apps to sleep until you need them" to Icons.pause), "pause" to ("A short wait before you scroll" to Icons.timer), "pocket" to ("No touches by accident" to Icons.shield), "profiles" to ("Volume, brightness and more per app" to Icons.gear),
@@ -32,7 +32,7 @@ class Section(val id: String, val name: String, val about: String, val icon: Ima
 private const val E = "Essentials"
 val Sections = listOf(
     Section("capsule", "Around the camera", "Live info at the top, and a tidier status bar.", Icons.pill, MaterialShapes.Cookie6Sided, listOf(
-        Module("Event Horizon", Access.A, "Expressive Cutout", "capsule"), Module("Nebula", Access.A, null, "nebula"), Module("Pixel pals", Access.A, null, "pal"), Module("Status bar icons", Access.B, E, "icons"), Module("Status bar extras", Access.A, null, "barextras"))),
+        Module("Event Horizon", Access.A, "Expressive Cutout", "capsule"), Module("Nebula", Access.A, null, "nebula"), Module("Stardust", Access.A, null, "stardust"), Module("Pixel pals", Access.A, null, "pal"), Module("Status bar icons", Access.B, E, "icons"), Module("Status bar extras", Access.A, null, "barextras"))),
     Section("gestures", "Edges and touch", "Swipes and buttons that do what you want.", Icons.swipe, MaterialShapes.Cookie9Sided, listOfNotNull(
         Module("Orbit", Access.A, "Edge Action (formerly EdgeVolume)", "edges"), Module("Skyline", Access.A, null, "navpill"), if (GlassReady) Module("Glass edge", Access.C, null, "edgeglass") else null, Module("Back gesture", Access.B, E, "backs"), Module("Button remap", Access.A, E, "keys"), Module("Gesture Studio", Access.A, null, "moves"), Module("Side panel", Access.A, null, "panel"))),
     Section("lights", "Light and alerts", "Light and vibration when something needs you.", Icons.light, MaterialShapes.Sunny, listOf(
@@ -47,4 +47,4 @@ val Sections = listOf(
 /** Now part of Event Horizon. Anyone who put one on the main screen keeps it there. */
 val Merged = listOf(Module("Pop-ups", Access.A, "Expressive Cutout", "popups"), Module("Hide icons", Access.C, "Expressive Cutout", "tidy"), Module("Camera and mic dots", Access.A, "Expressive Cutout", "dots"))
 /** What a named feature plainly is. Shown under its name wherever the name appears. */
-val Plain = mapOf("capsule" to "The capsule at the camera", "nebula" to "Glitter and light for the capsule", "navpill" to "Navigation pill", "glow" to "Edge lighting", "edges" to "Edge swipes", "hilight" to "HiLight", "wave" to "Music edge", "scenes" to "Live wallpapers", "aod" to "Always-on display", "lock" to "App lock", "freeze" to "App freezing")
+val Plain = mapOf("capsule" to "The capsule at the camera", "nebula" to "Music edges for the capsule", "stardust" to "Tilt shimmer for the capsule", "navpill" to "Navigation pill", "glow" to "Edge lighting", "edges" to "Edge swipes", "hilight" to "HiLight", "wave" to "Music edge", "scenes" to "Live wallpapers", "aod" to "Always-on display", "lock" to "App lock", "freeze" to "App freezing")

@@ -23,7 +23,7 @@ import kotlin.reflect.KProperty
 
 /** A choice that is saved, and that every screen and service sees at once. */
 @Suppress("UNCHECKED_CAST")
-class Kept<T : Any>(private val prefs: SharedPreferences, private val key: String, private val first: T) : ReadWriteProperty<Any?, T> {
+class Kept<T : Any>(private val prefs: SharedPreferences, private val key: String, val first: T) : ReadWriteProperty<Any?, T> {
     private val state = mutableStateOf(runCatching { prefs.all[key] as? T }.getOrNull()?.takeIf { it::class == first::class } ?: first)
     override fun getValue(thisRef: Any?, property: KProperty<*>) = state.value
     override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) { this.value = value }
@@ -40,18 +40,22 @@ class Kept<T : Any>(private val prefs: SharedPreferences, private val key: Strin
 }
 
 /** Edge swipes, edge lighting and buttons. */
-class Extras private constructor(c: Context) {
+class Extras internal constructor(c: Context) {
     private val p = c.getSharedPreferences("extras", Context.MODE_PRIVATE)
+    /** Sliding changed the volume until 0.3.16. Whoever used the strips before then keeps that. */
+    init { if (!p.contains("edges.v17")) p.edit().apply { if (p.contains("edges") && !p.contains("right.to") && p.getBoolean("right.slide", true)) putString("right.to", "volume"); if (p.contains("edges") && !p.contains("strip.match")) putBoolean("strip.match", false); putBoolean("edges.v17", true) }.apply() }
     inner class Side(val id: String, first: Boolean, act: String) {
         var on by Kept(p, "$id.on", first); var place by Kept(p, "$id.place", 450); var tall by Kept(p, "$id.tall", 150)
         var act by Kept(p, "$id.act", act)
         /** What sliding along the strip does: volume, bright, acts or none. */
-        var to by Kept(p, "$id.to", if (p.getBoolean("$id.slide", true)) "volume" else "none")
+        var to by Kept(p, "$id.to", if (!p.getBoolean("$id.slide", true)) "none" else if (id == "right") "bright" else "volume")
         fun extra(what: String) = act("g.$id.$what")
     }
     var edges by Kept(p, "edges", false); var seen by Kept(p, "edges.seen", true)
     val edgeLook = Group(p, "strip"); var thick by edgeLook.keep("thick", 4); var stripColor by edgeLook.keep("color", 0xFF8AD6C2.toInt()); var stripAlpha by edgeLook.keep("alpha", 60); var touchWide by edgeLook.keep("touch", 24)
-    /** The strips as quiet relatives of the navigation pill: its colors and a little glow that stands still. */ var stripMatch by edgeLook.keep("match", false)
+    /** How far the strips stand from the edge of the screen, in dp. For a case whose lip keeps the finger away from it. */ var inset by edgeLook.keep("inset", 0)
+    /** The strips as quiet relatives of the navigation pill: its colors and a little glow that stands still. */ var stripMatch by edgeLook.keep("match", true)
+    /** The strips' own background, or Skyline's. */ var stripBack by edgeLook.keep("back", "same"); fun stripBody(nav: NavLook) = when (stripBack) { "black" -> 0xFF000000.toInt(); "white" -> -1; else -> nav.body }
     private var sparkles by edgeLook.keep("sparkles", "match")
     private var lens by edgeLook.keep("lens", "match")
     /** The capsule's lens: the strip and its light bow around your finger. Comes along with the pill's look, like the glitter. */ var stripLens get() = if (lens == "match") stripMatch else lens == "on"; set(v) { lens = if (v) "on" else "off" }

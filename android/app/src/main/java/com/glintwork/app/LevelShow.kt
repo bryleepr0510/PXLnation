@@ -15,12 +15,14 @@ internal class LevelShow(private val s: AccessibilityService) {
     private val d = s.resources.displayMetrics.density; private val wm = s.getSystemService(WindowManager::class.java); private var view: Bar? = null
 
     /** [at] is 0 to 1, [mid] the middle of the strip on the screen, and [tint] the strip's color. */
-    fun show(at: Float, right: Boolean, mid: Int, tint: Int) {
+    fun show(at: Float, right: Boolean, mid: Int, tint: Int, light: Float = -1f) {
         val v = view ?: Bar().also { b -> val w = (WIDE * d).toInt(); val h = (TALL * d).toInt(); val high = wm.maximumWindowMetrics.bounds.height()
             b.pivotX = if (right) w.toFloat() else 0f; b.pivotY = h / 2f; b.now = at
             // Far enough from the edge that the thumb doesn't hide it.
-            runCatching { float(s, b, w, h, Gravity.TOP or if (right) Gravity.RIGHT else Gravity.LEFT, (56 * d).toInt(), (mid - h / 2).coerceIn((48 * d).toInt(), (high - h - 48 * d).toInt()), false, "brightness level"); view = b }.onFailure { Link.log("no level: $it"); return } }
-        v.tint = tint; v.to(at)
+            runCatching { float(s, b, w, h, Gravity.TOP or if (right) Gravity.RIGHT else Gravity.LEFT, ((56 + Extras.get(s).inset) * d).toInt(), (mid - h / 2).coerceIn((48 * d).toInt(), (high - h - 48 * d).toInt()), false, "brightness level"); view = b }.onFailure { Link.log("no level: $it"); return } }
+        v.tint = tint; v.to(at); val lp = v.layoutParams as? WindowManager.LayoutParams
+        // Android uses this window's brightness for as long as it is there.
+        val x = ((56 + Extras.get(s).inset) * d).toInt(); if (lp != null && (lp.screenBrightness != light || lp.x != x)) { lp.screenBrightness = light; lp.x = x; runCatching { wm.updateViewLayout(v, lp) } }
     }
     fun leave() { view?.leave() }
     fun drop() { view?.let { runCatching { wm.removeViewImmediate(it) } }; view = null }
@@ -44,14 +46,15 @@ internal class LevelShow(private val s: AccessibilityService) {
                 var cut = false; addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationCancel(a: android.animation.Animator) { cut = true }; override fun onAnimationEnd(a: android.animation.Animator) { if (!cut) post(then) } }); start() } }
         override fun onDraw(c: Canvas) { chase()
             val w = width.toFloat(); val h = height.toFloat(); val r = 28 * d
-            ink.style = Paint.Style.FILL; ink.color = 0xF20E1413.toInt(); box.set(0f, 0f, w, h); c.drawRoundRect(box, r, r, ink)
-            word.color = -1; c.drawText("${(aim * 100).roundToInt()}%", w / 2, 34 * d, word)
+            val match = Extras.get(s).stripMatch; ink.style = Paint.Style.FILL; val body = if (match) Extras.get(s).stripBody(NavLook.get(s)) else 0xF20E1413.toInt(); val light = bright(body); ink.color = body; box.set(0f, 0f, w, h); c.drawRoundRect(box, r, r, ink)
+            if (match) { ink.style = Paint.Style.STROKE; ink.strokeWidth = 1.2f * d; ink.color = tint; box.inset(d * .6f, d * .6f); c.drawRoundRect(box, r, r, ink); ink.style = Paint.Style.FILL }
+            word.color = if (light) 0xFF10211D.toInt() else -1; c.drawText("${(aim * 100).roundToInt()}%", w / 2, 34 * d, word)
             // The track, and how much of it is lit, with a knob where the finger's level is.
             box.set(12 * d, 50 * d, w - 12 * d, h - 12 * d); val rr = 20 * d; shape.rewind(); shape.addRoundRect(box, rr, rr, Path.Direction.CW)
-            ink.color = 0xFF2A3835.toInt(); c.drawPath(shape, ink); val y = box.bottom - box.height() * now.coerceIn(0f, 1f)
+            ink.color = if (light) 0xFFD5E4DD.toInt() else 0xFF2A3835.toInt(); c.drawPath(shape, ink); val y = box.bottom - box.height() * now.coerceIn(0f, 1f)
             c.save(); c.clipPath(shape); ink.color = tint or 0xFF000000.toInt(); c.drawRect(box.left, y, box.right, box.bottom, ink); c.restore()
             // A sun whose rays grow with the light.
-            val x = w / 2; val sy = box.bottom - 22 * d; val lit = y < sy; ink.color = if (lit) 0xFF0B1F1A.toInt() else 0xFFDCE8E4.toInt(); c.drawCircle(x, sy, 4.5f * d, ink)
+            val x = w / 2; val sy = box.bottom - 22 * d; val lit = y < sy; ink.color = if (lit || light) 0xFF0B1F1A.toInt() else 0xFFDCE8E4.toInt(); c.drawCircle(x, sy, 4.5f * d, ink)
             ink.style = Paint.Style.STROKE; ink.strokeWidth = 2 * d; ink.strokeCap = Paint.Cap.ROUND; val from = 7.5f * d; val long = from + (1f + 3f * now) * d
             for (i in 0 until 8) { val a = i * PI.toFloat() / 4; c.drawLine(x + cos(a) * from, sy + sin(a) * from, x + cos(a) * long, sy + sin(a) * long, ink) }
         }

@@ -24,16 +24,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.*
 
 /** What the user chose for the pill at the bottom of the screen. */
-class NavLook private constructor(private val c: Context) {
+class NavLook internal constructor(private val c: Context, private val cap: CapLook = CapLook.get(c)) {
     private val p = c.getSharedPreferences("navpill", Context.MODE_PRIVATE)
     var on by Kept(p, "on", false); val look = Group(p, "nav")
     var style by look.keep("style", "grad"); var one by look.keep("one", 0xFF22C7D6.toInt()); var two by look.keep("two", 0xFFB45CF0.toInt()); var three by look.keep("three", 0xFFFF8A4C.toInt())
     var wide by look.keep("wide", 132); var thick by look.keep("thick", 7); var power by look.keep("power", 60); var moves by look.keep("moves", false); var rim by look.keep("rim", true)
     /** Moves the pill up or down, in dp, for a phone that puts its own somewhere else. */ var nudge by look.keep("nudge", 0)
     /** The pill as a part of the capsule: its color, light and glitter, whatever they are right now. */
-    var match by look.keep("match", true); private val cap = CapLook.get(c)
+    var match by look.keep("match", true)
     /** The theme's own color, as the capsule last used it. */ var tint by Kept(p, "cap.tint", 0xFF8AD8C3.toInt())
-    val capLight get() = if (cap.haloColor != 0) cap.haloColor else if (cap.accent != 0) cap.accent else tint; val capBody get() = cap.backColor(c, null)
+    /** On a light capsule the color is a dark one. Outside it, on any wallpaper, a middle tone is easier to see. */
+    val capLight get() = (if (cap.haloColor != 0) cap.haloColor else if (cap.accent != 0) cap.accent else tint).let { if (androidx.core.graphics.ColorUtils.calculateLuminance(it) < .12) androidx.core.graphics.ColorUtils.blendARGB(it, 0xFF8AD6C2.toInt(), .5f) else it }
+    /** The pill's background: the capsule's, or its own. */ var back by look.keep("back", "same"); val capBody get() = when (back) { "black" -> 0xFF000000.toInt(); "white" -> -1; else -> cap.backColor(c, null) }
     /** Everything the pill follows, so a change on either side shows at once. */
     val follows get() = if (!match) emptyList<Any>() else listOf(capLight, capBody, cap.halo, cap.haloLevel, cap.glitter, cap.glitterSize, cap.haloStyle, cap.holeSpin)
     /** The pill's main color, for anything that should look like it. */ val hue get() = if (match) capLight else one; val body get() = if (match) capBody else 0xFF000000.toInt()
@@ -81,8 +83,8 @@ half4 main(float2 p) {
 
 /** The capsule's own light, with the camera's round hole stretched into a pill. The numbers are the same as in [HALO], so both look like one set. */
 internal const val KIN = """
-uniform float2 mid; uniform float half_; uniform float r; uniform float hole; uniform float far; uniform float power; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float spin; layout(color) uniform half4 tint;
-float rnd(float2 v) { return fract(sin(dot(v, float2(127.1, 311.7))) * 43758.5453); }
+uniform float2 mid; uniform float half_; uniform float r; uniform float hole; uniform float far; uniform float power; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float spin; uniform float2 ball; uniform float cut; uniform float pale; layout(color) uniform half4 tint;
+${MELT}float rnd(float2 v) { return fract(sin(dot(v, float2(127.1, 311.7))) * 43758.5453); }
 float specks(float2 q, float len, float wide, float ring, float speed, float seed, float small) {
     float mean = r + 10.0 * dp; float bend = 1.0; float side = q.x; if (abs(q.x) > half_) { side = sign(q.x) * (half_ + atan(abs(q.x) - half_, max(abs(q.y), 0.001)) * mean); bend = (r + len) / mean; }
     side += (q.y > 0.0 ? 4096.0 : 0.0) * dp + spin * time * 9.0 * dp; float way = spin > 0.0 ? -1.0 : 1.0; float out1 = len / ring - way * time * speed; float2 cell = float2(floor(side / wide), floor(out1));
@@ -93,12 +95,12 @@ float specks(float2 q, float len, float wide, float ring, float speed, float see
     return on * (spot * (0.18 + wink) + ray * 0.55 * wink * wink);
 }
 half4 main(float2 p) {
-    float2 q = p - mid; float2 e = float2(max(abs(q.x) - half_, 0.0), q.y); float len = max(length(e) - r, 0.0);
+    float2 q = p - mid; float2 e = float2(max(abs(q.x) - half_, 0.0), q.y); float off = melt(q, half_, r, ball); if (cut > 0.5 && off < -0.5) return half4(0.0); float len = max(off, 0.0);
     float reach = far * (1.0 - 0.45 * smoothstep(0.0, 1.0, max(q.y, 0.0) / max(length(e), 0.001))); float t = clamp(len / reach, 0.0, 1.0); float ease = 1.0 - t; ease = ease * ease * (3.0 - 2.0 * ease);
     float d = len / hole; float light = (0.60 * exp(-0.75 * d) + 0.50 * exp(-8.0 * d)) * ease * power;
     float3 c = mix(float3(tint.rgb), float3(1.0), 0.6 * exp(-11.0 * d) * min(power, 1.0));
     if (glit > 0.0) { float s = specks(q, len, 6.5 * dp, 7.0 * dp, 0.34, 3.0, 1.0) + specks(q, len, 3.4 * dp, 3.6 * dp, 0.42, 71.0, 0.6) + specks(q, len, 2.4 * dp, 2.4 * dp, 0.5, 143.0, 0.42) * 0.85;
-        s *= smoothstep(0.0, 0.45, ease) * min(power * 1.25, 1.3); c = mix(c, mix(float3(1.0), float3(tint.rgb), 0.35 * rnd(float2(floor(q.x / (6.5 * dp)), 5.0))), clamp(s * 1.4, 0.0, 1.0)); light = max(light, min(s, 1.0)); }
+        s *= smoothstep(0.0, 0.45, ease) * min(power * 1.25, 1.3); c = mix(c, mix(float3(1.0), float3(tint.rgb), mix(0.35, 0.95, pale) * rnd(float2(floor(q.x / (6.5 * dp)), 5.0))), clamp(s * 1.4, 0.0, 1.0)); light = max(light, min(s, 1.0)); }
     float grain = (fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0; float a = clamp(light + grain * step(0.004, light), 0.0, 1.0); return half4(half3(c * a), half(a));
 }"""
 
@@ -165,7 +167,7 @@ class PillView(c: Context, private val k: NavLook, private val fake: Boolean = f
                 beat += (to - beat) * (1 - exp(-dt * if (to > beat) 34f else 7f)); val follow = rings || music && cap.haloBeats
                 if (big > .05f) { kin.setFloatUniform("mid", box.centerX(), box.centerY()); kin.setFloatUniform("half_", box.width() / 2 - box.height() / 2); kin.setFloatUniform("r", box.height() / 2); kin.setFloatUniform("hole", 9f * d); kin.setFloatUniform("far", (10f + big * .34f) * d * (1 + beat * .25f))
                     kin.setFloatUniform("power", glide.num("level", cap.haloLevel.toFloat()) / 100f * (big / 3f).coerceIn(0f, 1f) * (if (follow) .75f + .6f * beat else 1f) * lit); kin.setFloatUniform("time", if (still) 1f else t % 600f); kin.setFloatUniform("glit", glide.num("glit", cap.glitter.toFloat()).coerceIn(0f, 100f) / 100f * lit)
-                    kin.setFloatUniform("grit", glide.num("grit", cap.glitterSize.toFloat()).coerceAtLeast(1f) / 100f); kin.setFloatUniform("dp", d); kin.setFloatUniform("spin", if (cap.haloStyle == "hole") cap.holeSpin / 100f else 0f); kin.setColorUniform("tint", c)
+                    kin.setFloatUniform("grit", glide.num("grit", cap.glitterSize.toFloat()).coerceAtLeast(1f) / 100f); kin.setFloatUniform("dp", d); kin.setFloatUniform("spin", if (cap.haloStyle == "hole") cap.holeSpin / 100f else 0f); kin.setColorUniform("tint", c); kin.setFloatUniform("pale", if (bright(body)) 1f else 0f)
                     p.shader = kin; p.color = Color.BLACK; g.drawRect(box.left - 46 * d, max(0f, box.top - 62 * d), box.right + 46 * d, height.toFloat(), p); p.shader = null }
                 p.color = body; g.drawRoundRect(box, box.height() / 2, box.height() / 2, p); val i = .5f * d; rim.strokeWidth = d; rim.color = androidx.core.graphics.ColorUtils.setAlphaComponent(c, ((if (big > .05f) 150 else 90) * lit).toInt()); g.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, box.height() / 2, box.height() / 2, rim) }
             "glow" -> { light(g, one, 12f + 22f * strong, (.35f + .75f * strong) * if (k.moves && !(saver && !fake)) .8f + .2f * sin(t * 1.4f) else 1f); bar(g, one) }
@@ -238,7 +240,7 @@ internal class NavPill(private val s: AccessibilityService, private val run: (St
 
 @Composable fun NavPillScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = NavLook.get(c); val x = Extras.get(c)
     LaunchedEffect(Unit) { k.measure(c) }
-    val app = LookChoice.get(c); PXLnationTheme(app, dark = !bright(k.capBody)) { val own = androidx.compose.material3.MaterialTheme.colorScheme.primary; SideEffect { own.toArgb().let { if (k.tint != it) k.tint = it } } }
+    val app = LookChoice.get(c); PXLnationTheme(app, dark = !bright(CapLook.get(c).backColor(c, null))) { val own = androidx.compose.material3.MaterialTheme.colorScheme.primary; SideEffect { own.toArgb().let { if (k.tint != it) k.tint = it } } }
     val tabs = rememberTabs("Look", "Touch", "When")
     Page("Skyline", back, Modifier.growsFrom(route), flip = main(k.on, "navpill", open) { k.on = it }, sub = "Navigation pill", tabs = tabs, group = k.look, pin = {
         // Half on a dark and half on a light screen, because the pill can't know what is behind it.
@@ -249,6 +251,7 @@ internal class NavPill(private val s: AccessibilityService, private val run: (St
         if (!k.gestures) item { Note("Your phone uses three buttons, which have no pill. Switch to Gesture navigation in Android's settings to use this.", whole = true) }
         item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, if (k.match) 2 else 1, "Match Event Horizon", if (k.match) "Same color, light and glitter" else "Off, so the pill has its own look", Icons.heart, k.match) { k.match = it }
             if (k.match) Pick(1, 2, "Change the look", "Changes Event Horizon and Skyline together", Icons.drop) { open("cap/look") } } }
+        if (k.match) item { Column { Heading("Background"); Choices(listOf("same" to "Same as Event Horizon", "black" to "Black", "white" to "White"), k.back) { k.back = it } } }
         if (!k.match) item { Column { Heading("Style"); Choices(NavStyles, k.style) { k.style = it } } }
         if (k.drawn == "music" && !Capsule.get(c).hears) item { androidx.compose.material3.Button({ open("capsetup/card") }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = androidx.compose.material3.ButtonDefaults.shapes()) { androidx.compose.material3.Text("Allow notification access", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) }; Note("That is how it knows a song is playing. Until then it stays a plain pill.", whole = true) }
         if (k.drawn == "music" && Link.helper == null) item { Note("Music needs the helper to hear how loud it is. Until then it stays a plain pill.", whole = true) }

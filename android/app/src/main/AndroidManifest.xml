@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Call vibrations. Asked for only when you turn them on. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Orbit's brightness without the helper. Android asks with its own switch. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- Only our own helper can give this one. It is for the display and lock screen modules. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <queries>
@@ -35,7 +37,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A theme file someone sent. -->
+            <intent-filter android:label="Open theme">
+                <action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><data android:scheme="content" android:mimeType="application/json" />
+            </intent-filter>
+            <intent-filter android:label="Open theme">
+                <action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="application/json" />
+            </intent-filter>
         </activity>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" /></provider>
         <!-- Receives the helper's connection. Only the shell user holds this permission. -->
         <provider android:name=".HelperProvider" android:authorities="${applicationId}.helper" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <receiver android:name=".StartReceiver" android:exported="false">

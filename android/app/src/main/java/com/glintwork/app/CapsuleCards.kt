@@ -126,6 +126,9 @@ object Bright {
     private val next = java.util.concurrent.atomic.AtomicReference<Float?>(null); private val line = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(); private var stay: java.util.concurrent.ScheduledFuture<*>? = null
     /** Changes the screen at once, and makes the level stay a moment after the last change. */
     fun set(v: Float) { if (next.getAndSet(v) == null) line.execute { next.getAndSet(null)?.let { send(it, false); stay?.cancel(false); stay = line.schedule({ send(it, true) }, 250, java.util.concurrent.TimeUnit.MILLISECONDS) } } }
+    /** Without the helper, a window of ours carries the light while the finger moves, and Android gets the value to keep. This is the part of full light for that window. */
+    fun part(v: Float) = down(v).coerceIn(.002f, 1f)
+    fun keep(c: Context, v: Float) { line.execute { runCatching { android.provider.Settings.System.putInt(c.contentResolver, "screen_brightness", (down(v) * 254f + 1.5f).toInt().coerceIn(1, 255)) }.onFailure { Link.log("brightness not saved: ${it.javaClass.simpleName}") } } }
     private fun send(v: Float, keep: Boolean) { val h = Link.helper ?: return; val r = range
         val ok = r != null && runCatching { h.setBrightness(r[1] + (r[2] - r[1]) * down(v), keep) }.getOrDefault(false)
         if (!ok && keep) runCatching { h.setDisplay("screen_brightness", "${(down(v) * 254f + 1.5f).toInt().coerceIn(1, 255)}") } } }

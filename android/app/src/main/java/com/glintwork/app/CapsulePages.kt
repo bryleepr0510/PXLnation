@@ -70,12 +70,12 @@ private val first = mutableStateOf<List<Any>?>(null)
     // Looked up again each time you come back from Android's settings.
     var deaf by remember { mutableStateOf(!cap.hears && !cap.hearAllowed()) }
     androidx.lifecycle.compose.LifecycleResumeEffect(cap.hears) { deaf = !cap.hears && !cap.hearAllowed(); onPauseOrDispose { } }
-    val tabs = rememberTabs(*CapTabs.map { it.second }.toTypedArray(), start = CapTabs.firstOrNull { it.first == route.substringAfter("cap/", if (route.startsWith("nebula/")) "edges" else if (route.startsWith("popups/")) "shows" else "") }?.second)
+    val tabs = rememberTabs(*CapTabs.map { it.second }.toTypedArray(), start = CapTabs.firstOrNull { it.first == route.substringAfter("cap/", if (route.startsWith("nebula/")) "edges" else if (route.startsWith("stardust/")) "tilt" else if (route.startsWith("popups/")) "shows" else "") }?.second)
     val flip = Flip(cap.showing, if (!cap.live) "Needs a quick setup first" else if (cap.on && deaf) "One step left. It can't show music or messages yet" else "") { if (!cap.live) { cap.on = true; open("capsetup/card") } else cap.on = it }
     Page("Event Horizon", back, Modifier.growsFrom(route), flip = flip, sub = "The capsule at the camera", tabs = tabs, group = k.whole, pin = { Stage(k) }) {
         if (cap.showing && deaf) item { Button({ open("capsetup/card") }, modifier = Modifier.padding(bottom = 4.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Allow notification access", style = MaterialTheme.typography.titleMedium) } }
-        CapTabs.forEach { (id, name) -> if (tabs.on(name)) { if (id != "more") capPart(id, x, k, cap, emptyList(), emptyList(), open)
-            if (id == "light") item { NebulaCard(k, Modifier.padding(top = 4.dp)) { tabs.now = CapTabs.indexOfFirst { it.first == "edges" } } }
+        CapTabs.forEach { (id, name) -> if (tabs.on(name)) { if (id == "light") item { FeatureCards(k, Modifier.padding(top = 2.dp)) { to -> tabs.now = CapTabs.indexOfFirst { it.first == to } } }
+            if (id != "more") capPart(id, x, k, cap, emptyList(), emptyList(), open)
             if (id == "shows") { item { Heading("More to show") }; item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Pick(0, 5, "Short pop-ups", k.moments.lines().count { it.isNotEmpty() }.let { if (it == 0) "Headphones, Wi-Fi, low battery and more" else "$it on" }, Icons.bell) { open("cap/moments") }
                 Pick(1, 5, "Your cards", cards.all.size.let { if (it == 0) "Shortcuts, sliders, QR codes and more" else "$it in the capsule" }, Icons.heart) { open("cap/cards") }
@@ -96,7 +96,7 @@ private val first = mutableStateOf<List<Any>?>(null)
     }
 }
 /** The parts of the page, in the order most people look for them. */
-val CapTabs = listOf("light" to "Light", "look" to "Colors", "edges" to "Nebula", "size" to "Size", "sides" to "Sides", "shows" to "Shows", "touch" to "Touch", "more" to "More")
+val CapTabs = listOf("light" to "Light", "look" to "Colors", "edges" to "Nebula", "tilt" to "Stardust", "size" to "Size", "sides" to "Sides", "shows" to "Shows", "touch" to "Touch", "more" to "More")
 
 @Composable private fun Stack(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp), content = content)
 
@@ -162,7 +162,8 @@ fun LazyListScope.capPart(which: String, x: android.content.Context, k: CapLook,
                     item { Note("Swipe your finger over the capsule in the preview to see it.") } }
             }
             "look" -> {
-                item { Column { Heading("Background"); Choices(listOf("black" to "Black", "wall" to "Wallpaper", "cover" to "Album cover", "own" to "Your color"), k.back) { k.back = it } } }
+                item { Column { Heading("Background"); Choices(listOf("black" to "Black", "white" to "White", "wall" to "Wallpaper", "cover" to "Album cover", "own" to "Your color"), k.back) { k.back = it } } }
+                if (k.back == "white") item { Note("Text, icons and glitter inside turn dark. The camera stays black, like a black hole.") }
                 if (k.back == "own") item { ColorPick("Your background", k.own, null) { k.own = it } }
                 item { ColorPick("Accent", k.accent, "Same as the app") { k.accent = it } }
                 item { Heading("Details") }
@@ -177,10 +178,14 @@ fun LazyListScope.capPart(which: String, x: android.content.Context, k: CapLook,
                     Note(when (k.edges) { "off" -> "Bass moves the top edge, and voices and highs move the bottom."; "tide" -> "Waves of color, one behind the other. Each holds the beat a little longer."; "aurora" -> "Soft light, where each color drifts at its own pace."; "echo" -> "Every beat sends out a ring that fades."; else -> "Only the capsule itself moves." } + if (Link.helper == null) " It needs the helper to hear the music." else "") } }
                 if (k.edges != "off") { item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Strength", k.edgeForce, 20..150, "${k.edgeForce}%") { k.edgeForce = it } } } }
                     item { Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Glitter outside", if (k.halo == 0 || k.glitter == 0) "Turn on Glitter under Light first" else "The capsule's glitter carries on past the edge", Icons.drop, k.edgeGlitter) { k.edgeGlitter = it } } } }
+                if (k.edges != "off") item { Column { Heading("Colors from"); Choices(EdgePaints, k.edgePaint) { k.edgePaint = it } } }
+                item { Note("Rests in Battery Saver and when Android's animations are off.") }
+            }
+            "tilt" -> {
                 item { Column { Heading("Tilt shimmer"); Choices(Shimmers, k.shimmer) { k.shimmer = it }; Note(if (k.shimmer == "off") "The open capsule's glitter changes color as the phone moves. Held still, it turns white again." else "Turns white again when you hold still. The preview sways by itself.") } }
                 if (k.shimmer != "off") item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Shimmer strength", k.shimmerForce, 20..200, "${k.shimmerForce}%") { k.shimmerForce = it }
                     Amount("Reach", k.shimmerReach, 0..200, if (k.shimmerReach == 0) "At the camera" else if (k.shimmerReach == 200) "Whole capsule" else "${k.shimmerReach}%") { k.shimmerReach = it } } } }
-                if (k.edges != "off" || k.shimmer == "ours") item { Column { Heading("Colors from"); Choices(EdgePaints, k.edgePaint) { k.edgePaint = it } } }
+                if (k.shimmer == "ours") item { Column { Heading("Colors from"); Choices(EdgePaints, k.shimmerPaint) { k.shimmerPaint = it } } }
                 item { Note("Rests in Battery Saver and when Android's animations are off.") }
             }
             "sides" -> {

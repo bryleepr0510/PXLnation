@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -268,7 +269,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
             .layout { m, _ -> val it = m.measure(Constraints.fixed(wideNow().roundToPx(), highNow().roundToPx())); layout(it.width, it.height) { it.place(0, 0) } }
             .drawBehind { drawRect(back.value) }
             .drawWithContent { drawContent(); if (part != null || edging.value < .99f) capLine(lineWide.value * (if (part != null) 1f else 1f - edging.value), lineInk.value, roundNow().toPx(), part?.invoke(), c.primary) }
-            .touchLight(k, if (k.lightColor != 0) Color(k.lightColor) else Color.White) { with(density) { roundNow().toPx() } }
+            .touchLight(k, if (k.lightColor != 0) Color(k.lightColor) else if (bright(back.value.toArgb())) c.primary else Color.White) { with(density) { roundNow().toPx() } }
             .pointerInput(open) { if (open) cardTouch(height, ::push, ::let) { now.close() } else pillTouch(k, { down = it }, ::push, ::let) { key ->
                 if (key == "up") now.away() else now.act(k.act(key)); if (key != "down") Buzz.play(ctx, k.buzz) } }) {
             // On a layer of its own, so the rest of the capsule isn't drawn again each time it moves.
@@ -381,13 +382,13 @@ private fun shape(i: Item): String = if (i is NetItem) "00.0 MB/s" else i.short.
 }
 /** An app's flat sign, small on a badge in its own color. */
 @Composable fun Sign(i: NoteItem, size: Dp) { val c = MaterialTheme.colorScheme; val p = i.picture ?: return
-    Blob(MaterialShapes.Cookie7Sided, size, if (i.color != 0) Color(onBlack(i.color)) else c.primary, Color(0xFF10211D)) { Image(p, null, Modifier.size(size * .56f), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFF10211D))) } }
+    Blob(MaterialShapes.Cookie7Sided, size, if (i.color != 0) Color(onBlack(i.color)) else c.primary, if (i.color != 0) Color(0xFF10211D) else c.onPrimary) { Image(p, null, Modifier.size(size * .56f), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(if (i.color != 0) Color(0xFF10211D) else c.onPrimary)) } }
 /** Camera or microphone in use. */
 @Composable private fun Dot(show: Show, at: Modifier) { val d = Displays.get(LocalContext.current)
     Box(at.size(d.dotSize.dp).border(1.5.dp, Color.Black, CircleShape).padding(1.dp).background(Color(if (show.cam) d.camColor else d.micColor), CircleShape)) }
 val SideKinds = listOf("auto" to "Automatic", "icon" to "Picture", "bars" to "Music bars", "text" to "Main text", "name" to "Name", "ring" to "Progress ring", "clock" to "Clock", "battery" to "Battery", "none" to "Nothing")
 @Composable private fun Side(what: String, i: Item, k: CapLook, size: Dp, room: Dp) { val c = MaterialTheme.colorScheme; val amber = i is PowerItem
-    val tint = if (i.color != 0) Color(onBlack(i.color)) else if (amber) Amber else c.primary
+    val tint = if (i.color != 0) Color(if (bright(c.surface.toArgb())) onWhite(i.color) else onBlack(i.color)) else if (amber) Amber else c.primary
     @Composable fun Say(t: String) = Text(t, Modifier.widthIn(max = room), tint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
     when (what) {
         "none" -> Spacer(Modifier.size(size)); "icon" -> Face(i, k, size)

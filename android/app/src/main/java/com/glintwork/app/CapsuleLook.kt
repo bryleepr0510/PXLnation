@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
 /** Everything about how the capsule looks, moves and behaves. Sizes are in dp or percent of the usual size. */
-class CapLook private constructor(c: Context) {
+class CapLook internal constructor(c: Context) {
     private val p = c.getSharedPreferences("capsule", Context.MODE_PRIVATE)
     // Size and place
     val size = Group(p, "size")
@@ -43,6 +43,9 @@ class CapLook private constructor(c: Context) {
         set(v) { if (haloStyle != "hole") glowGlitter = v else when (holeKind) { "rings" -> ringsGlitter = v; "band" -> bandGlitter = v; else -> vortexGlitter = v } }
     var glitterSize by paint.keep("halo.glitter.size", 100); var haloBeats by paint.keep("halo.beats", true); var haloCalls by paint.keep("halo.calls", true); var haloColor by paint.keep("halo.color", 0); var lightEdge by paint.keep("light.edge", 70)
     // The edge moves with the music, and the open card's glitter with the phone. All of it starts off.
+    private var dustPaint by paint.keep("shimmer.paint", "edges")
+    /** Where Stardust takes its colors from. Nebula's, until you choose. */
+    var shimmerPaint get() = if (dustPaint == "edges") edgePaint else dustPaint; set(v) { dustPaint = v }
     var edges by paint.keep("edge", "off"); var edgeForce by paint.keep("edge.force", 75); var edgePaint by paint.keep("edge.paint", "wall"); var edgeGlitter by paint.keep("edge.glitter", true); var shimmer by paint.keep("shimmer", "off"); /** How bright the shimmer is, and how far it spreads from the camera. */ var shimmerForce by paint.keep("shimmer.force", 100); var shimmerReach by paint.keep("shimmer.reach", 100)
     // Motion. Bounce -1 follows the choice for the whole app.
     val motion = Group(p, "motion")
@@ -85,7 +88,7 @@ class CapLook private constructor(c: Context) {
     fun rank(kind: String) = order.split(',').indexOf(kind).let { if (it < 0) 99 else it }
 
     fun backColor(c: Context, song: Song?): Int = when (back) {
-        "wall" -> c.getColor(android.R.color.system_accent1_800); "cover" -> song?.tone ?: 0xFF000000.toInt(); "own" -> own; else -> 0xFF000000.toInt() }
+        "wall" -> c.getColor(android.R.color.system_accent1_800); "cover" -> song?.tone ?: 0xFF000000.toInt(); "own" -> own; "white" -> -1; else -> 0xFF000000.toInt() }
 
     companion object { @Volatile private var one: CapLook? = null; fun get(c: Context) = one ?: synchronized(this) { one ?: CapLook(c.applicationContext).also { one = it } } }
 }
@@ -104,10 +107,11 @@ private class CapMotion(val speed: Float, val bounce: Int) : MotionScheme {
 }
 
 /** The app's theme with the capsule's own colors, text size and motion on top. */
-@Composable fun CapTheme(k: CapLook, song: Song?, content: @Composable () -> Unit) {
+/** [dark] forces a dark or light look, for pictures that stand on a card of their own. */
+@Composable fun CapTheme(k: CapLook, song: Song?, dark: Boolean? = null, content: @Composable () -> Unit) {
     val c = LocalContext.current; val app = LookChoice.get(c)
-    PXLnationTheme(app, dark = !bright(k.backColor(c, song))) {
-        val s = MaterialTheme.colorScheme; val own = k.accent; val nav = NavLook.get(c); SideEffect { s.primary.toArgb().let { if (nav.tint != it) nav.tint = it } }
+    PXLnationTheme(app, dark = dark ?: !bright(k.backColor(c, song))) {
+        val s = MaterialTheme.colorScheme; val own = k.accent; val nav = NavLook.get(c); SideEffect { if (dark == null) s.primary.toArgb().let { if (nav.tint != it) nav.tint = it } }
         val tint by androidx.compose.animation.animateColorAsState(if (own == 0) s.primary else Color(own), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "accent")
         val colors = s.copy(primary = tint, onPrimary = if (own == 0) s.onPrimary else if (bright(own)) Color(0xFF10211D) else Color.White)
         val motion = if (k.speed == 100 && k.bounce < 0) MaterialTheme.motionScheme else remember(k.speed, k.bounce) { CapMotion(k.speed / 100f, k.bounce) }

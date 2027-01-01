@@ -7,10 +7,13 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
@@ -39,7 +42,7 @@ private fun tides(c: Int, calm: Boolean) = Hue(c).run { val a = if (calm) 0f els
     listOf(ink(h + a, .72f * strong, .5f), ink(h + b, .54f * strong, .78f), ink(h, s.coerceIn(.36f * strong, .6f), .9f), ink(h, .1f * strong, 1f)) }
 /** The colors a tilt runs through, like mother-of-pearl. They form a loop, and the shader adds a nearly white glint to it. */
 private fun pearls(c: Int, calm: Boolean) = Hue(c).run { val l = if (calm) listOf(0f, 12f, -55f, 24f) else if (cool) listOf(0f, 20f, 50f, 84f) else listOf(0f, 24f, -35f, -85f); l.mapIndexed { i, d -> ink(h + d, (.44f + .07f * i).coerceAtMost(.62f) * strong, 1f) } }
-private fun source(k: CapLook, accent: Color, song: Song?) = when (k.edgePaint) { "cover" -> song?.vivid ?: accent.toArgb(); "glow" -> if (k.haloColor != 0) k.haloColor else accent.toArgb(); else -> accent.toArgb() }
+private fun source(k: CapLook, accent: Color, song: Song?, from: String = k.edgePaint) = when (from) { "cover" -> song?.vivid ?: accent.toArgb(); "glow" -> if (k.haloColor != 0) k.haloColor else accent.toArgb(); else -> accent.toArgb() }
 
 /** The music as three springs, and what it did in the last second. */
 class Tune {
@@ -182,7 +185,7 @@ class Lean { val x = mutableFloatStateOf(0f); val y = mutableFloatStateOf(0f); v
  * Glitter with depth. Three layers shift against each other as the phone tilts, one light moves over the card, and each speck is a tiny mirror
  * that flashes only when it throws that light at you, and a glint runs along the rim. The black itself stays black.
  */
-private val SHINE = "uniform float2 at; uniform float r; uniform float2 size; uniform float corner; uniform float2 lean; uniform float e; uniform float level; uniform float2 reach; uniform float4 words; uniform float quiet; uniform float rainbow; uniform float time; uniform float glit; uniform float grit; uniform float dp;\nlayout(color) uniform half4 c0; layout(color) uniform half4 c1; layout(color) uniform half4 c2; layout(color) uniform half4 c3;\n" + RND + """
+private val SHINE = "uniform float2 at; uniform float r; uniform float2 size; uniform float corner; uniform float2 lean; uniform float e; uniform float level; uniform float2 reach; uniform float4 words; uniform float quiet; uniform float rainbow; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float pale;\nlayout(color) uniform half4 c0; layout(color) uniform half4 c1; layout(color) uniform half4 c2; layout(color) uniform half4 c3;\n" + RND + """
 float near1(float q, float i, float n) { float d = abs(q - i); d = min(d, n - d); d = clamp(1.0 - d, 0.0, 1.0); return d * d * (3.0 - 2.0 * d); }
 float3 pearl(float h, float w, float n) { h = fract(h / 360.0); float3 white = float3(0.94, 1.0, 0.98);
     if (rainbow > 0.5) return mix(white, 0.62 + 0.38 * cos(6.2831853 * (h + float3(0.0, 0.67, 0.33))), w);
@@ -212,7 +215,8 @@ half4 main(float2 p) {
         float4 s = mirrors(q, 22.0, 7.0 * dp, 0.34, 3.0, 1.0, 1.0, 0.0, lamp) + mirrors(q, 22.0, 7.0 * dp, 0.34, 3.0, 1.0, 1.0, -1.0, lamp) + mirrors(q, 22.0, 7.0 * dp, 0.34, 3.0, 1.0, 1.0, 1.0, lamp) + mirrors(q, 47.0, 3.6 * dp, 0.42, 71.0, 0.6, 0.5, 0.0, lamp) + mirrors(q, 71.0, 2.4 * dp, 0.5, 143.0, 0.42, 0.18, 0.0, lamp) * 0.85;
         c += s.rgb * see * calm * level * min(1.0, e * 1.5) * 1.4; }
     c /= max(1.0, max(c.r, max(c.g, c.b))); // Brighter must not mean whiter.
-    float a = max(c.r, max(c.g, c.b)); return half4(half3(c), half(a));
+    float a = max(c.r, max(c.g, c.b)); if (pale > 0.5) { float3 h = c / max(a, 0.001); c = h * h * h * 0.62 * a; } // On white, color shows by being deeper.
+    return half4(half3(c), half(a));
 }
 """
 
@@ -221,31 +225,35 @@ fun reachOf(k: CapLook, e: Float, r: Float, dp: Float): Offset { val f = k.shimm
 
 /** The shimmer of the open card. [words] is where its text is, in dp, and stays calmer. */
 @Composable fun Modifier.shimmer(k: CapLook, lean: Lean, drift: Drift, open: () -> Float, at: Place, cam: RectF, words: Rect, quiet: Float, song: Song?): Modifier {
-    val c = MaterialTheme.colorScheme; val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>(); val inks = pearls(source(k, c.primary, song), k.edgePaint == "glow").mapIndexed { i, it -> animateColorAsState(it, spec, label = "pearl$i") }
+    val c = MaterialTheme.colorScheme; val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>(); val inks = pearls(source(k, c.primary, song, k.shimmerPaint), k.shimmerPaint == "glow").mapIndexed { i, it -> animateColorAsState(it, spec, label = "pearl$i") }
     val shader = remember { RuntimeShader(SHINE) }
-    return drawBehind { val e = (lean.e.floatValue * (open() * 2 - 1).coerceIn(0f, 1f)); if (e < .01f) return@drawBehind
+    val pale = bright(c.surface.toArgb()); return drawBehind { shader.setFloatUniform("pale", if (pale) 1f else 0f); val e = (lean.e.floatValue * (open() * 2 - 1).coerceIn(0f, 1f)); if (e < .01f) return@drawBehind
         shader.setFloatUniform("at", cam.centerX() - at.left(), cam.centerY() - at.top()); shader.setFloatUniform("r", cam.width() / 2 * k.haloFit / 100f); shader.setFloatUniform("size", size.width, size.height); shader.setFloatUniform("corner", at.round())
         shader.setFloatUniform("lean", lean.x.floatValue, lean.y.floatValue); shader.setFloatUniform("e", e); shader.setFloatUniform("level", k.shimmerForce / 100f); reachOf(k, e, cam.width() / 2, density).let { shader.setFloatUniform("reach", it.x, it.y) }; shader.setFloatUniform("words", words.left * density, words.top * density, min(words.right * density, size.width), words.bottom * density); shader.setFloatUniform("quiet", quiet); shader.setFloatUniform("rainbow", if (k.shimmer == "rainbow") 1f else 0f)
         shader.setFloatUniform("time", drift.time.floatValue); shader.setFloatUniform("glit", (if (k.halo > 0) k.glitter else 45) / 100f); shader.setFloatUniform("grit", k.glitterSize / 100f); shader.setFloatUniform("dp", density); inks.forEachIndexed { i, it -> shader.setColorUniform("c$i", it.value.toArgb()) }
         drawRect(ShaderBrush(shader)) }
 }
 
-/** The way into Nebula. It shows what it does: its edge moves, and its dust shimmers. */
-@Composable fun NebulaCard(k: CapLook, modifier: Modifier, open: () -> Unit) = CapTheme(k, null) {
+/** Event Horizon's two big effects, as live pictures of themselves. Everything else on the page is a plain setting. */
+@Composable fun FeatureCards(k: CapLook, modifier: Modifier, open: (String) -> Unit) { val tall = LocalDensity.current.fontScale > 1.3f
+    val nebula = EdgeStyles.firstOrNull { it.first == k.edges && it.first != "off" }?.second; val dust = Shimmers.firstOrNull { it.first == k.shimmer && it.first != "off" }?.second
+    @Composable fun one(tilt: Boolean, m: Modifier) = FeatureCard(k, tilt, if (tilt) "Stardust" else "Nebula", if (tilt) "Glitter that changes color as you tilt" else "Edges that dance to your music", (if (tilt) dust else nebula)?.let { "On. $it" } ?: "Off. Tap to try it", m) { open(if (tilt) "tilt" else "edges") }
+    if (tall) Column(modifier) { one(false, Modifier.fillMaxWidth()); one(true, Modifier.fillMaxWidth()) } else Row(modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(14.dp)) { one(false, Modifier.weight(1f).fillMaxHeight()); one(true, Modifier.weight(1f).fillMaxHeight()) } }
+
+@Composable private fun FeatureCard(k: CapLook, tilt: Boolean, name: String, what: String, says: String, modifier: Modifier, open: () -> Unit) = CapTheme(k, null, dark = true) {
     val d = LocalDensity.current.density; val c = MaterialTheme.colorScheme; val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }
-    val tune = rememberTune(moves, false); val drift = remember { Drift() }; val lean = rememberLean(moves, true); val round = 32.dp; val eye = 15.dp
-    val says = listOfNotNull(EdgeStyles.firstOrNull { it.first == k.edges && it.first != "off" }?.let { if (it.first == "plain") it.second else it.second + " edges" }, "tilt shimmer".takeIf { k.shimmer != "off" }).joinToString(" and ").replaceFirstChar { it.uppercase() }
-    BoxWithConstraints(modifier.padding(vertical = 18.dp).fillMaxWidth()) {
-        var high by remember { mutableFloatStateOf(1f) }; val wide = constraints.maxWidth.toFloat(); val x = wide - 78 * d
-        val at = remember(wide, d) { Place({ 0f }, { 18 * d }, { wide }, { high }, { round.value * d }) }; val cam = RectF(x - eye.value * d, (18 + 46 - eye.value) * d, x + eye.value * d, (18 + 46 + eye.value) * d)
-        if (moves) Edges(k, tune, drift, at, cam, { Color.Black }, null, Modifier.matchParentSize().layout { m, _ -> val it = m.measure(androidx.compose.ui.unit.Constraints.fixed(wide.toInt() + PadX.roundToPx() * 2, high.toInt() + PadY.roundToPx() * 2)); layout(wide.toInt(), high.toInt()) { it.place(-PadX.roundToPx(), -PadY.roundToPx()) } }, if (k.edges == "off") "tide" else k.edges)
-        androidx.compose.material3.Surface(open, Modifier.fillMaxWidth().onSizeChanged { high = it.height.toFloat() }, shape = androidx.compose.foundation.shape.RoundedCornerShape(round), color = Color.Black) { Box {
-            Box(Modifier.matchParentSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, cam, at.left, at.top, false, false, drift = drift, hush = { lean.e.floatValue.let { e -> val r = reachOf(k, e, eye.value * d, d); Triple(e, r.x, r.y) } }))
-            Box(Modifier.matchParentSize().shimmer(k, lean, drift, { 1f }, at, cam, Rect(16f, 40f, wide / d * .62f, 400f), .6f, null))
-            Column(Modifier.padding(24.dp, 28.dp, 24.dp, 24.dp)) {
-                androidx.compose.material3.Text("Nebula", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-                androidx.compose.material3.Text("Edges that dance to your music. Glitter that changes color as you tilt.", Modifier.padding(top = 4.dp).fillMaxWidth(.72f), color = Color(0xFFC4D3CD), style = MaterialTheme.typography.bodyMedium)
-                androidx.compose.material3.Text(says.ifEmpty { "Tap to turn it on" }, Modifier.padding(top = 16.dp), color = c.primary, style = MaterialTheme.typography.labelLarge)
+    val tune = rememberTune(moves && !tilt, false); val drift = remember { Drift() }; val lean = rememberLean(moves && tilt, true); val round = 28.dp; val eye = if (tilt) 15.dp else 11.dp; val spill = 8.dp
+    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize(1, 1)) }; val pill = 124f; val at = remember(d, tilt) { if (tilt) Place({ 0f }, { spill.value * d }, { size.width.toFloat() }, { size.height.toFloat() }, { round.value * d }) else Place({ size.width / 2f - pill / 2 * d }, { (spill.value + 24) * d }, { pill * d }, { 40 * d }, { 20 * d }) }
+    val x = size.width / 2f; val y = (spill.value + 44) * d; val cam = RectF(x - eye.value * d, y - eye.value * d, x + eye.value * d, y + eye.value * d)
+    Box(modifier.padding(vertical = spill)) {
+        androidx.compose.material3.Surface(open, Modifier.fillMaxSize().onSizeChanged { size = it }, shape = androidx.compose.foundation.shape.RoundedCornerShape(round), color = if (tilt) Color.Black else Night) { Box {
+            if (moves && !tilt) Edges(k, tune, drift, at, cam, { Color.Black }, null, Modifier.align(Alignment.TopCenter).offset(y = 24.dp).layout { m, _ -> val w = (pill * d).toInt(); val h = (40 * d).toInt(); val it = m.measure(androidx.compose.ui.unit.Constraints.fixed(w + PadX.roundToPx() * 2, h + PadY.roundToPx() * 2)); layout(w, h) { it.place(-PadX.roundToPx(), -PadY.roundToPx()) } }, if (k.edges == "off") "tide" else k.edges)
+            Box((if (tilt) Modifier.matchParentSize() else Modifier.align(Alignment.TopCenter).padding(top = 24.dp).size(pill.dp, 40.dp).background(Color.Black, androidx.compose.foundation.shape.CircleShape).clip(androidx.compose.foundation.shape.CircleShape)).cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, cam, at.left, at.top, false, false, drift = drift, hush = { lean.e.floatValue.let { e -> val r = reachOf(k, e, eye.value * d, d); Triple(e, r.x, r.y) } }))
+            if (tilt) Box(Modifier.matchParentSize().shimmer(k, lean, drift, { 1f }, at, cam, Rect(0f, 88f, 2000f, 2000f), .6f, null))
+            Column(Modifier.padding(16.dp, 88.dp, 12.dp, 14.dp)) {
+                androidx.compose.material3.Text(name, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                androidx.compose.material3.Text(what, Modifier.padding(top = 2.dp), color = Color(0xFFC4D3CD), style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.Text(says, Modifier.padding(top = 8.dp), color = c.primary, style = MaterialTheme.typography.labelLarge)
             } } }
     }
 }

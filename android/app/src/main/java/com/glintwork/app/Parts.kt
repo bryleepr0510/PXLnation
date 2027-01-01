@@ -178,7 +178,8 @@ private fun Typography.small() = copy(headlineMedium = headlineMedium.copy(fontS
         val r = android.graphics.RectF(); cut.cutoutPath?.computeBounds(r, true); if (r.isEmpty) r.set(cut.boundingRectTop); if (r.isEmpty || kotlin.math.abs(r.centerX() - ctx.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds.width() / 2f) > with(dens) { 40.dp.toPx() }) null else with(dens) { r.centerY().toDp() to r.height().toDp() } } }
     // Ends where the capsule ends: around the camera, or at its fixed spot on a phone without one in the middle. See CapsuleService.spot().
     val top = if (Capsule.get(ctx).showing) CapLook.get(ctx).let { maxOf(bar, (if (eye != null) eye.first + (eye.second + 16.dp).coerceIn(36.dp, 54.dp) * (it.tall / 200f) else 4.dp + 40.dp * (it.tall / 100f)) + it.dy.dp + 2.dp) } else bar
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // The three main pages have the bar at the bottom, and nothing to go back to.
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (back == null) 72.dp else 0.dp
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize; val low = with(dens) { window.height.toDp() } < 480.dp
     val bg = MaterialTheme.colorScheme.background; val type = MaterialTheme.typography; val m = MaterialTheme.motionScheme
     val lists = List(tabs?.names?.size ?: 1) { key(it) { rememberLazyListState() } }

@@ -56,6 +56,9 @@ class Updates private constructor(private val c: Context) {
     private fun fail(why: String, log: String = why) { Link.log("update: $log"); problem = why; stage = Stage.Problem }
 
     /** Asks the release page for the newest version. Runs on a background thread. */
+    /** The list of themes people shared. Null when there is none yet. */
+    fun themes(): String? = open("$FILES/$REPO/main/themes/index.json") { s, _ -> s.readNBytes(1_000_000).decodeToString() }
+
     fun look(): Boolean = synchronized(lock) {
         stage = Stage.Checking
         try {
@@ -74,6 +77,11 @@ class Updates private constructor(private val c: Context) {
         val url = a.getString("browser_download_url").takeIf { u -> HOMES.any { u.startsWith("$SITE/$it/releases/download/") } } ?: return null
         return Release(code, tag.removePrefix("v"), url, a.getLong("size"), sha, j.optString("body").take(4000))
     }
+
+    /** Looks again first. What was found this morning may not be the newest anymore, and then one update would lead to the next. */
+    fun newest() { if (look()) get() }
+    /** When the page opens, unless it was told never to look by itself. */
+    fun opened() { if (mode != "off" && stage !in listOf(Stage.Checking, Stage.Loading, Stage.Installing) && System.currentTimeMillis() - last > 60_000) thread { look() } }
 
     /** Downloads the found version, checks it and gives it to Android. */
     fun get(): Boolean = synchronized(lock) {
@@ -156,6 +164,7 @@ class Updates private constructor(private val c: Context) {
     @Volatile var onScreen = false
     companion object {
         /** The project's address, and the one it had before it was renamed. A download from anywhere else is refused. */
+        private val FILES get() = if (BuildConfig.DEBUG && SITE.isNotEmpty()) "$SITE/raw" else "https://raw.githubusercontent.com"
         const val REPO = "bryleepr0510/PXLnation"; private val HOMES = listOf(REPO, "bryleepr0510/pixelation"); const val PAGE = "pixelation.updates"
         // Test builds ask a pretend release page on the computer that runs the virtual phone.
         private val API = if (BuildConfig.DEBUG) "http://10.0.2.2:8787" else "https://api.github.com"

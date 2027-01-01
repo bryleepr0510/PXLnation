@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
     LaunchedEffect(Unit) { while (true) { draws = cap.live || cap.drawAllowed(); hears = cap.hears || cap.hearAllowed(); delay(400) } }
     var skip by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableIntStateOf(-1) }
+    val waits = waitsForLight()
     val what = route.substringAfter('/'); val music = what == "card"; val n = if (music || what == "glow") 2 else 1
     val lone = what == "pulse" || what == "snooze"
     val at = if (lone) (if (hears) 2 else 1) else if (!draws) 0 else if (n == 2 && !hears && !skip) 1 else 2
@@ -80,14 +81,7 @@ import kotlinx.coroutines.launch
         val see = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && tried >= 0) stuck = tried }
         life.lifecycle.addObserver(see); onDispose { life.lifecycle.removeObserver(see) }
     }
-    fun go(i: Intent) { cap.expect(at); runCatching { x.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }.onFailure { Link.log("cannot open $i") } }
-    fun act() {
-        tried = at; stuck = -1
-        if (at == 0) { // Scrolls to PXLnation and lights it up.
-            val me = Capsule.draws(x).flattenToString()
-            go(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).putExtra(":settings:fragment_args_key", me).putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", me) }))
-        } else go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, Capsule.hearer(x).flattenToString()))
-    }
+    fun act() { tried = at; stuck = -1; if (at == 0) askDraw(x) else askHear(x) }
     val steps = listOf(if (music) "Let it draw around the camera" else if (n == 2) "Let it draw on the screen's edge" else "Let it work over other apps", if (music) "Let it see music, timers and calls" else "Let it see notifications arrive").let { if (lone) it.drop(1) else it.take(n) }
     val (title, text) = when (at) {
         0 -> steps[0] to "On the next page, tap PXLnation, turn on the top switch, then tap Allow. Android's warning is the same for every app that asks for this. PXLnation can't read your screen."
@@ -113,17 +107,10 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        if (at < 2 && stuck == at) item {
-            Surface(Modifier.padding(bottom = 16.dp).fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, RoundedCornerShape(28.dp), c.secondaryContainer, c.onSecondaryContainer) {
-                Column(Modifier.padding(20.dp, 16.dp)) {
-                    Text("Switch gray, or \"Restricted setting\"?", style = MaterialTheme.typography.titleMedium)
-                    Text("Android blocks this for apps from outside the Play Store. On the next page, tap the three dots at the top right, then Allow restricted settings. Then come back and try again.", Modifier.padding(top = 4.dp, bottom = 12.dp), style = MaterialTheme.typography.bodyMedium)
-                    FilledTonalButton({ go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", x.packageName, null))) }, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.buttonColors()) { Text("Open PXLnation's app info") }
-                }
-            }
-        }
+        if (at < 2 && stuck == at) item { BlockedCard() }
         if (at < 2) itemsIndexed(steps) { i, s -> Step(i, n, i + 1, i < at && !lone, s, "", lone || i == at, null, Modifier.padding(bottom = 3.dp)) }
         else {
+            if (what == "edges" && waits) item { LightRow(Modifier.padding(bottom = 12.dp)) }
             if (music && hears) item { val k = CapLook.get(x); Column(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(3.dp)) { Heading("What else it may show")
                 Toggle(0, 3, "Calls", "Who is calling, answer and hang up", Icons.call, k.calls) { k.calls = it }
                 Toggle(1, 3, "Notifications", "Read and reply from the capsule", Icons.bell, k.notes) { k.notes = it }

@@ -38,6 +38,7 @@ class Group(private val prefs: SharedPreferences, val id: String) {
     private var saved by Kept(prefs, "$id.looks", "{}")
     private var before by mutableStateOf<String?>(null)
 
+    operator fun get(key: String) = all[key]
     /** One look for several groups at once. */
     fun adopt(vararg parts: Group) = apply { parts.forEach { g -> g.all.forEach { (k, v) -> all["${g.id}.$k"] = v } } }
 

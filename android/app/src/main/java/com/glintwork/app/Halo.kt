@@ -52,7 +52,7 @@ float specks(float2 q, float len, float ang, float n, float ring, float fall, fl
  * by the time it reaches the capsule's own edge, so there is neither a gap around the camera nor a cut at the border.
  */
 private const val HALO = """
-uniform float2 at; uniform float r; uniform float3 far; uniform float power; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float spill; uniform float3 hush; layout(color) uniform half4 tint;
+uniform float2 at; uniform float r; uniform float3 far; uniform float power; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float spill; uniform float3 hush; uniform float pale; layout(color) uniform half4 tint;
 ${RND}${WHEEL}half4 main(float2 p) {
     float2 q = p - at; float len = max(length(q), 0.001); float2 n = q / len;
     // How far the light reaches this way: wide to the sides, only as far as the capsule goes up and down.
@@ -64,11 +64,12 @@ ${RND}${WHEEL}half4 main(float2 p) {
     float d = max(len - r, 0.0) / r;
     float light = (0.60 * exp(-0.75 * d) + 0.50 * exp(-8.0 * d)) * ease * power;
     // Hotter close to the source, the way real light looks.
-    float3 c = mix(float3(tint.rgb), float3(1.0), 0.6 * exp(-11.0 * d) * min(power, 1.0));
+    // On a light capsule bright can only mean darker.
+    float3 ink = mix(float3(1.0), float3(tint.rgb) * 0.25, pale); float3 c = mix(float3(tint.rgb), ink, 0.6 * exp(-11.0 * d) * min(power, 1.0));
     if (glit > 0.0) { float turn = fract(atan(q.y, q.x) / 6.2831853 + 1.0);
         float s = specks(q, len, turn, 22.0, 7.0 * dp, 0.34, 3.0, 1.0) + specks(q, len, turn, 47.0, 3.6 * dp, 0.42, 71.0, 0.6) + specks(q, len, turn, 71.0, 2.4 * dp, 0.5, 143.0, 0.42) * 0.85;
         float past = 1.0 - clamp((len - r) / max(edge + spill - r, 1.0), 0.0, 1.0); past = past * past * (3.0 - 2.0 * past); s *= 1.0 - hush.x * smoothstep(0.0, 0.45, 1.0 - length(q / hush.yz)); s *= smoothstep(0.0, 0.45, past) * step(r, len) * min(power * 1.25, 1.3); float hue = rnd(float2(floor(turn * 22.0), 5.0));
-        c = mix(c, mix(float3(1.0), float3(tint.rgb), 0.35 * hue), clamp(s * 1.4, 0.0, 1.0)); light = max(light, min(s, 1.0)) ; }
+        float3 dust = mix(ink, float3(1.0), pale * smoothstep(0.96, 1.04, len / edge)); c = mix(c, mix(dust, float3(tint.rgb), 0.35 * hue), clamp(s * 1.4, 0.0, 1.0)); light = max(light, min(s, 1.0)) ; }
     // A touch of noise hides the steps dark gradients would show.
     float grain = (fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
     float a = clamp(light + grain * step(0.004, light), 0.0, 1.0);
@@ -81,7 +82,7 @@ ${RND}${WHEEL}half4 main(float2 p) {
  * The camera is the hole. Light climbs softly out of the black around it, so there is no outline and nothing lies over the lens.
  */
 private const val HOLE = """
-uniform float2 at; uniform float r; uniform float3 far; uniform float power; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float spill; uniform float3 hush; uniform float beat; uniform float3 part; uniform float now; layout(color) uniform half4 tint;
+uniform float2 at; uniform float r; uniform float3 far; uniform float power; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float spill; uniform float3 hush; uniform float pale; uniform float beat; uniform float3 part; uniform float now; layout(color) uniform half4 tint;
 const float TURN = 6.2831853;
 ${RND}float smo(float f) { return f * f * (3.0 - 2.0 * f); }
 // A thin lane of light. Each goes around at its own speed, faster close to the hole. All speeds fit into the 600 seconds after which time starts over.
@@ -105,9 +106,9 @@ ${FALL}half4 main(float2 p) {
     // Short streaks of light on their way in.
     { float o = d * 7.0 + time * 0.55; float row = floor(o); float turn = fract(a / TURN - floor(51.0 + 40.0 * rnd(float2(row, 6.0))) * time / 600.0 + 1000.0) * 7.0; float c = floor(turn); float u = turn - c; float y = (o - row - 0.5) * 5.5;
         k = step(0.82, rnd(float2(c, row))) * smoothstep(0.0, 0.7, u) * (1.0 - smoothstep(0.7, 1.0, u)) * exp(-y * y); light = max(light, k * rise * 0.3 * exp(-0.35 * d)); }
-    light *= power; hot = clamp(hot + 0.45 * k, 0.0, 1.0); float3 c = mix(float3(tint.rgb) * (1.0 - 0.45 * clamp(d / 3.5, 0.0, 1.0)), float3(1.0), hot);
+    light *= power; hot = clamp(hot + 0.45 * k, 0.0, 1.0); float3 ink = mix(float3(1.0), float3(tint.rgb) * 0.25, pale); float3 c = mix(float3(tint.rgb) * (1.0 - 0.45 * clamp(d / 3.5, 0.0, 1.0) * (1.0 - pale)), ink, hot);
     if (glit > 0.0) { float g = specks(q, len, a, 22.0, 7.0 * dp, 0.2, 3.0, 1.0) + specks(q, len, a, 47.0, 3.6 * dp, 0.28, 71.0, 0.6) + specks(q, len, a, 71.0, 2.4 * dp, 0.34, 143.0, 0.42) * 0.85;
-        float past = smo(1.0 - clamp((len - r) / max(edge + spill - r, 1.0), 0.0, 1.0)); g *= 1.0 - hush.x * smoothstep(0.0, 0.45, 1.0 - length(q / hush.yz)); g *= smoothstep(0.0, 0.45, past) * smoothstep(0.0, 0.05, d) * min(power * 1.25, 1.3); c = mix(c, mix(float3(1.0), float3(tint.rgb), 0.2), clamp(g * 1.4, 0.0, 1.0)); light = max(light, min(g, 1.0)); }
+        float past = smo(1.0 - clamp((len - r) / max(edge + spill - r, 1.0), 0.0, 1.0)); g *= 1.0 - hush.x * smoothstep(0.0, 0.45, 1.0 - length(q / hush.yz)); g *= smoothstep(0.0, 0.45, past) * smoothstep(0.0, 0.05, d) * min(power * 1.25, 1.3); c = mix(c, mix(mix(ink, float3(1.0), pale * smoothstep(0.96, 1.04, len / edge)), float3(tint.rgb), 0.2), clamp(g * 1.4, 0.0, 1.0)); light = max(light, min(g, 1.0)); }
     float grain = (fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
     float al = clamp(light + grain * step(0.004, light), 0.0, 1.0);
     return half4(half3(c * al), half(al));
@@ -142,7 +143,7 @@ enum class Pulse { None, Ring, Talk, End;
             beat.floatValue += (to - beat.floatValue) * toward(if (to > beat.floatValue) .5f else .09f, dt); if (!glitter) swell.floatValue = beat.floatValue }
         paced(1, saver, 4) { val dt = if (last == 0L) .025f else ((it - last) / 1e9f).coerceAtMost(.1f); last = it
             val to = max(Sound.level(0), Sound.level(1) * .7f); beat.floatValue += (to - beat.floatValue) * toward(if (to > beat.floatValue) .64f else .19f, dt); if (!glitter) swell.floatValue = beat.floatValue } }
-    val dp = LocalDensity.current.density
+    val dp = LocalDensity.current.density; val pale = androidx.compose.animation.core.animateFloatAsState(if (androidx.compose.material3.MaterialTheme.colorScheme.surface.toArgb().let(::bright)) 1f else 0f, m.defaultEffectsSpec(), label = "pale")
     // The imagined camera of a preview covers the light, and stays black whatever the bass does.
     return drawWithContent { drawContent(); if (!real) drawCircle(Color.Black, cam.width() / 2 * fit.value / 100f, Offset(cam.centerX() - left(), cam.centerY() - top())) }.graphicsLayer { if (follow) { alpha = ((.7f + .6f * beat.floatValue) / 1.3f).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha } }.drawBehind {
         val b = if (follow) swell.floatValue else 0f; val r = cam.width() / 2 * fit.value / 100f; val at = Offset(cam.centerX() - left(), cam.centerY() - top())
@@ -150,7 +151,7 @@ enum class Pulse { None, Ring, Talk, End;
         fun light(shader: RuntimeShader, share: Float, t: Float) {
         shader.setFloatUniform("at", at.x, at.y); shader.setFloatUniform("r", r)
         shader.setFloatUniform("far", wide.coerceAtMost(max(at.x, size.width - at.x)).coerceAtLeast(r + 1), at.y.coerceIn(r + 1, wide.coerceAtLeast(r + 1)), (size.height - at.y).coerceIn(r + 1, wide.coerceAtLeast(r + 1)))
-        shader.setFloatUniform("power", level.value / 100f * (big.value / 3f).coerceIn(0f, 1f) * (if (follow) 1.3f else 1f) * share); shader.setFloatUniform("time", t); shader.setFloatUniform("glit", specks.value / 100f); hush().let { shader.setFloatUniform("hush", it.first, it.second, it.third) }; shader.setFloatUniform("spill", spill()); shader.setFloatUniform("grit", grain.value / 100f); shader.setFloatUniform("dp", dp); shader.setColorUniform("tint", ink.value.toArgb())
+        shader.setFloatUniform("power", level.value / 100f * (big.value / 3f).coerceIn(0f, 1f) * (if (follow) 1.3f else 1f) * share); shader.setFloatUniform("time", t); shader.setFloatUniform("glit", specks.value / 100f); hush().let { shader.setFloatUniform("hush", it.first, it.second, it.third) }; shader.setFloatUniform("spill", spill()); shader.setFloatUniform("pale", pale.value.coerceIn(0f, 1f)); shader.setFloatUniform("grit", grain.value / 100f); shader.setFloatUniform("dp", dp); shader.setColorUniform("tint", ink.value.toArgb())
         // A new brush each time, because Compose keeps the old picture when it sees the same one.
         drawRect(ShaderBrush(shader)) }
         if (dark < .99f) light(shader, 1 - dark, time.floatValue)

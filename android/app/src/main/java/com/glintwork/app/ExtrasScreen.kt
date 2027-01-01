@@ -72,19 +72,24 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
 
 @Composable fun EdgesScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val x = Extras.get(ctx); val m = MaterialTheme.motionScheme
-    val tabs = rememberTabs("Right side", "Left side", "Look", "How and when")
-    Page("Orbit", back, Modifier.growsFrom(route), flip = main(x.edges, "edges", open) { x.edges = it }, sub = "Edge swipes", tabs = tabs, group = x.edgeLook, pin = {
-            Surface(Modifier.rise(0).fillMaxWidth().height(sized(136.dp, 200.dp)).semantics { contentDescription = "Preview of where the strips are" }, RoundedCornerShape(30.dp), EdgeStage) {
-                Box(contentAlignment = Alignment.Center) { BoxWithConstraints(Modifier.padding(vertical = 10.dp).fillMaxHeight().aspectRatio(.6f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0C2A25)).border(2.dp, EdgeMint.copy(.5f), RoundedCornerShape(18.dp))) {
+    val tabs = rememberTabs("Right side", "Left side", "Look", "How and when"); val waits = waitsForLight()
+    Page("Orbit", back, Modifier.growsFrom(route), flip = main(x.edges, "edges", open, alert = if (waits) "One step left for brightness" else "") { x.edges = it }, sub = "Edge swipes", tabs = tabs, group = x.edgeLook, pin = {
+            // Where the strips are, and beside it how one looks while you slide.
+            Surface(Modifier.rise(0).fillMaxWidth().height(sized(136.dp, 200.dp)).semantics { contentDescription = "Preview of where the strips are, and of the strip while you slide" }, RoundedCornerShape(30.dp), Night) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(.42f), Alignment.Center) { BoxWithConstraints(Modifier.padding(vertical = 10.dp).fillMaxHeight().aspectRatio(.6f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF050B0A)).border(2.dp, EdgeMint.copy(.35f), RoundedCornerShape(18.dp))) {
                     listOf(x.left, x.right).forEach { s ->
                         val h by animateDpAsState(maxHeight * (s.tall / 860f), m.fastSpatialSpec(), label = "h"); val w by animateDpAsState(if (s.on) 8.dp else 0.dp, m.fastSpatialSpec(), label = "w")
                         val y by animateDpAsState((maxHeight * (s.place / 1000f) - maxHeight * (s.tall / 1720f)), m.fastSpatialSpec(), label = "y")
-                        Box(Modifier.align(if (s.id == "right") Alignment.TopEnd else Alignment.TopStart).offset(y = y).padding(horizontal = 5.dp).size(w.coerceAtLeast(0.dp), h.coerceAtLeast(0.dp)).then(if (x.stripMatch) Modifier.background(Color(NavLook.get(ctx).body), CircleShape).border(1.5.dp, Color(NavLook.get(ctx).hue), CircleShape) else Modifier.background(Amber, CircleShape)))
+                        Box(Modifier.align(if (s.id == "right") Alignment.TopEnd else Alignment.TopStart).offset(y = y).padding(horizontal = 5.dp + (x.inset / 4f).dp).size(w.coerceAtLeast(0.dp), h.coerceAtLeast(0.dp)).then(if (x.stripMatch) Modifier.background(Color(x.stripBody(NavLook.get(ctx))), CircleShape).border(1.5.dp, Color(NavLook.get(ctx).hue), CircleShape) else Modifier.background(Amber, CircleShape)))
                     }
                 } }
+                OrbitArt(Modifier.weight(.58f).fillMaxHeight(), true) }
             }
     }) {
+        if (waits) item { LightRow(Modifier.padding(bottom = 8.dp)) }
         listOf(x.right to "Right side", x.left to "Left side").forEach { (s, name) -> if (tabs.on(name)) {
+            // What the strip is for comes first.
+            if (s.on && s.to == "bright") item { Note("Slide your finger along the strip to change the brightness. No need to pull down the shade.", whole = true) }
             item { Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Toggle(0, if (s.on) 6 else 1, "Use this side", if (s.on) "A strip near the edge" else "Off", if (s === x.left) Icons.swipeLeft else Icons.swipe, s.on) { s.on = it }
                 if (s.on) {
@@ -96,13 +101,14 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
                     Amount("Length", s.tall, 80..200, "${(s.tall - 80) * 100 / 120}%") { s.tall = it }
                 }
             } }
-            if (s.on) item { Column { Heading("Slide along it"); Choices(listOf("volume" to "Volume", "bright" to "Brightness", "acts" to "Two actions", "none" to "Nothing"), s.to) { s.to = it }; if (s.to == "bright" && Link.helper == null) Note("Brightness needs the helper. Start it from Settings in PXLnation.") } }
+            if (s.on) item { Column { Heading("Slide along it"); Choices(listOf("bright" to "Brightness", "volume" to "Volume", "acts" to "Two actions", "none" to "Nothing"), s.to) { s.to = it } } }
         } }
         if (tabs.on("Look")) {
         item { Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 4, "Show the strips", if (x.seen) "A thin line on the edge" else "Hidden until you touch them", Icons.light, x.seen) { x.seen = it }
             Toggle(1, 4, "Match Skyline", if (x.stripMatch) "Its color and a soft glow" else "Off, so the strips have their own color", Icons.heart, x.stripMatch) { x.stripMatch = it }
             Toggle(2, 4, "Glitter", "The same as on the capsule and the pill. Uses a little more battery", Icons.light, x.stripSparkle) { x.stripSparkle = it }
             Toggle(3, 4, "Lens", "The strip bulges around your finger while you use it", Icons.search, x.stripLens) { x.stripLens = it } } }
+        if (x.stripMatch) item { Column { Heading("Background"); Choices(listOf("same" to "Same as Skyline", "black" to "Black", "white" to "White"), x.stripBack) { x.stripBack = it } } }
         if (x.seen && !x.stripMatch) item { ColorPick("Color", x.stripColor, null) { x.stripColor = it } }
         if (x.stripLens || x.seen) item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
             if (x.stripLens) Amount("Lens strength", x.lensForce, 0..100, if (x.lensForce < 34) "Soft" else if (x.lensForce > 84) "Strong" else "Normal") { x.lensForce = it }
@@ -110,6 +116,9 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
              } }
         looks(x.edgeLook) }
         if (tabs.on("How and when")) {
+        item { Column(Modifier.padding(top = 4.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
+            Toggle(0, if (x.inset > 0) 2 else 1, "Case friendly", "Moves the strips inward, for a case with a raised edge", Icons.shield, x.inset > 0) { x.inset = if (it) 14 else 0 }
+            if (x.inset > 0) Amount("Distance from the edge", x.inset, 4..32, "${x.inset}") { x.inset = it } } }
         item { Column { Heading("How to use a strip"); Choices(listOf("hold" to "Press and hold", "swipe" to "Swipe in"), x.stripBy) { x.stripBy = it }
             Note(if (x.stripBy == "hold") "A quick swipe still goes back, just like everywhere else." else "On a strip, your swipe replaces Android's back swipe. Back still works above and below it.", whole = true) } }
         item { Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {

@@ -42,15 +42,19 @@ import androidx.graphics.shapes.toPath
     var missing by remember { mutableStateOf(cap.missing()) }; androidx.lifecycle.compose.LifecycleResumeEffect(cap.live, cap.hears, cap.on) { missing = cap.missing(); onPauseOrDispose { } }; val ctx = LocalContext.current; Page("PXLnation", null, action = {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     FilledTonalIconButton({ shareApp(ctx) }, IconButtonDefaults.shapes(), Modifier.size(sized(48.dp, 56.dp), sized(40.dp, 48.dp))) { Icon(Icons.share, "Share PXLnation") }
-    FilledTonalIconButton({ open("settings/gear") }, IconButtonDefaults.shapes(), Modifier.size(sized(48.dp, 56.dp), sized(40.dp, 48.dp)).growsFrom("settings/gear")) { Icon(Icons.gear, "Settings") } }
+    }
 }) {
     // Only while it needs you. Once it runs, it lives in Settings.
-    if (Link.helper == null) item("helper") { HelperCard(Modifier.animateItem().rise(0).growsFrom("setup/card")) { open("setup/card") } }
-    missing?.let { what -> item("missing") { MissingCard(what, if (cap.on) "Event Horizon" else "Flare", Modifier.animateItem().padding(top = if (Link.helper == null) 8.dp else 0.dp).rise(0).growsFrom(if (cap.on) "capsetup/card" else "capsetup/glow")) { open(if (cap.on) "capsetup/card" else "capsetup/glow") } } }
+    val unset = Welcome.get(ctx).state == "skipped"
+    if (Themes.get(ctx).trying.isNotEmpty()) item("try") { TryCard(Modifier.animateItem().padding(bottom = 8.dp)) }
+    if (unset) item("welcome") { WelcomeCard(Modifier.animateItem().rise(0).growsFrom("welcome/card")) { open("welcome/card") } }
+    if (!unset && Link.helper == null) item("helper") { HelperCard(Modifier.animateItem().rise(0).growsFrom("setup/card")) { open("setup/card") } }
+    missing?.takeIf { !unset }?.let { what -> item("missing") { MissingCard(what, if (cap.on) "Event Horizon" else "Flare", Modifier.animateItem().padding(top = if (Link.helper == null) 8.dp else 0.dp).rise(0).growsFrom(if (cap.on) "capsetup/card" else "capsetup/glow")) { open(if (cap.on) "capsetup/card" else "capsetup/glow") } } }
     val top = home.routes.mapNotNull { r -> Findable.firstOrNull { it.first.route == r } }; val hero = top.any { it.first.route == "capsule" }
     if (hero) item("hero") { CapsuleHero(Modifier.animateItem().padding(top = 8.dp).rise(1), open) }
     // Two cards to a row, or one with very large text. The tight corners of four neighbors meet in the middle, like a clover.
-    itemsIndexed(top.filter { it.first.route != "capsule" }.chunked(across), { _, r -> r[0].first.route!! }) { row, pair ->
+    if (top.any { it.first.route == "edges" }) item("orbit") { OrbitHero(isOn("edges"), Modifier.animateItem().padding(top = if (hero) 6.dp else 8.dp).rise(2), open) }
+    itemsIndexed(top.filter { it.first.route != "capsule" && it.first.route != "edges" }.chunked(across), { _, r -> r[0].first.route!! }) { row, pair ->
         Row(Modifier.animateItem().padding(top = if (row == 0 && !hero) 8.dp else 6.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(6.dp)) {
             pair.forEachIndexed { col, (m, s) -> TopCard(m, s, (row % 2 == 0) to (col == 0), Modifier.weight(1f).rise(row * 2 + col + 2), open) }
         }
@@ -101,15 +105,17 @@ private val motionAbout = listOf("Quick and steady, with almost no bounce.", "Th
 @Composable fun SettingsScreen(route: String, look: LookChoice, open: (String) -> Unit, back: () -> Unit) {
     val c = MaterialTheme.colorScheme; val ctx = LocalContext.current; val names = Credits.get(ctx).total
     // Each row shows what is chosen now, so most visits end here.
-    Page("Settings", back, Modifier.growsFrom(route)) {
+    Page("Settings", null) {
         item { Heading("Appearance", Modifier.rise(0)) }
         item { SegmentRow(0, 1, "App look", "${Motions[look.motion]} motion, ${if (look.wallpaper) "wallpaper" else "PXLnation"} colors, ${if (look.roomy) "comfortable" else "compact"}", Modifier.rise(1).growsFrom("look/row"), { open("look/row") }) {
             Blob(MaterialShapes.Cookie9Sided, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.drop, 22.dp) } } }
         item { Heading("Access", Modifier.rise(2)) }
-        item { SegmentRow(0, 3, "Helper", if (Link.helper != null) "Running" else "Not running. Some modules need it", Modifier.rise(3).padding(bottom = 3.dp).growsFrom("setup/row"), { open("setup/row") }) {
+        item { SegmentRow(0, 4, "Setup", "Go through every step again", Modifier.rise(2).padding(bottom = 3.dp).growsFrom("welcome/row"), { open("welcome/row") }) {
+            Blob(MaterialShapes.Cookie7Sided, 48.dp, c.tertiaryContainer, c.onTertiaryContainer, it) { LineIcon(Icons.check, 22.dp) } } }
+        item { SegmentRow(1, 4, "Helper", if (Link.helper != null) "Running" else "Not running. Some modules need it", Modifier.rise(3).padding(bottom = 3.dp).growsFrom("setup/row"), { open("setup/row") }) {
             Blob(MaterialShapes.Cookie7Sided, 48.dp, c.tertiaryContainer, c.onTertiaryContainer, it) { LineIcon(if (Link.helper != null) Icons.check else Icons.wifi, 22.dp) } } }
-        item { BackgroundRow(1, 3, Modifier.rise(4).padding(bottom = 3.dp)) }
-        item { SegmentRow(2, 3, "Android permissions", "Opens Android's page for PXLnation", Modifier.rise(4), { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } }) {
+        item { BackgroundRow(2, 4, Modifier.rise(4).padding(bottom = 3.dp)) }
+        item { SegmentRow(3, 4, "Android permissions", "Opens Android's page for PXLnation", Modifier.rise(4), { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } }) {
             Blob(MaterialShapes.Cookie6Sided, 48.dp, c.tertiaryContainer, c.onTertiaryContainer, it) { LineIcon(Icons.shield, 22.dp) } } }
         item { Heading("Your setup", Modifier.rise(5)) }
         item { SegmentRow(0, 2, "Backup", "Save or restore how you set things up", Modifier.rise(6).padding(bottom = 3.dp).growsFrom("backup/row"), { open("backup/row") }) {

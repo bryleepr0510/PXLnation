@@ -144,6 +144,7 @@ class Moments(private val s: AccessibilityService, private val scope: CoroutineS
 }
 
 /** The same color, light enough to read on the black capsule. Some apps use one that is nearly black. */
+fun onWhite(v: Int): Int { val full = v or 0xFF000000.toInt(); for (i in 0..10) { val it = androidx.core.graphics.ColorUtils.blendARGB(full, 0xFF000000.toInt(), i / 10f); if (androidx.core.graphics.ColorUtils.calculateContrast(it, -1) >= 5.0) return it }; return 0xFF10211D.toInt() }
 fun onBlack(v: Int): Int { val full = v or 0xFF000000.toInt(); for (i in 0..10) { val it = androidx.core.graphics.ColorUtils.blendARGB(full, -1, i / 10f); if (androidx.core.graphics.ColorUtils.calculateContrast(it, 0xFF000000.toInt()) >= 10.0) return it }; return -1 }
 
 /** Reads a notification into something the capsule can show. */

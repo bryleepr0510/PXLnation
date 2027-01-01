@@ -30,11 +30,15 @@ class MainActivity : ComponentActivity() {
         HiLight.get(this)
         val look = LookChoice.get(this)
         // Test builds can open a page directly.
-        val first = if (intent.action == Updates.PAGE) "updates/row" else intent.getStringExtra("go").takeIf { BuildConfig.DEBUG }
+        val first = if (intent.action == Updates.PAGE) "updates/row" else intent.getStringExtra("go").takeIf { BuildConfig.DEBUG } ?: taken() ?: "welcome/first".takeIf { Welcome.get(this).state == "new" }
         Updates.get(this).plan()
         setContent { PXLnationTheme(look) { App(look, first) } }
     }
 }
+
+/** A theme file that another app opened or shared with us. It is only shown, and read no further than a theme can be long. */
+private fun MainActivity.taken(): String? { val u = when (intent.action) { android.content.Intent.ACTION_VIEW -> intent.data; android.content.Intent.ACTION_SEND -> intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java); else -> null } ?: return null
+    return if (u.scheme == "content" && u.authority?.startsWith(packageName) != true && Themes.get(this).take(u)) "theme/open:" else { Themes.get(this).refused = true; "themes/root" } }
 
 @Composable private fun App(look: LookChoice, first: String?) {
     // The screens you came through, newest last. Home is always first.
@@ -61,16 +65,19 @@ class MainActivity : ComponentActivity() {
 
     val m = MaterialTheme.motionScheme
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        SharedTransitionLayout {
+        Box(Modifier.fillMaxSize()) { SharedTransitionLayout {
             transition.AnimatedContent(transitionSpec = { fadeIn(m.defaultEffectsSpec()) togetherWith fadeOut(m.defaultEffectsSpec()) }, contentKey = { it }) { r ->
                 CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this@AnimatedContent) {
                     saved.SaveableStateProvider(r) {
                         when {
+                            r.startsWith("themes/") -> ThemesScreen(r, open)
+                            r.startsWith("theme/") -> ThemeScreen(r, back)
+                            r.startsWith("maketheme/") -> MakeThemeScreen(r, back)
                             r.startsWith("settings/") -> SettingsScreen(r, look, open, back)
                             r.startsWith("look/") -> LookScreen(r, look, back)
                             r.startsWith("credits/") -> CreditsScreen(r, open, back)
                             r.startsWith("hilight/") -> HiLightScreen(r, open, back)
-                            r.startsWith("capsule/") || r.startsWith("nebula/") || r.startsWith("popups/") || r.startsWith("cap/") && CapTabs.any { it.first == r.substringAfter('/') } -> CapsuleScreen(r, open, back)
+                            r.startsWith("capsule/") || r.startsWith("nebula/") || r.startsWith("stardust/") || r.startsWith("popups/") || r.startsWith("cap/") && CapTabs.any { it.first == r.substringAfter('/') } -> CapsuleScreen(r, open, back)
                             r.startsWith("edges/") -> EdgesScreen(r, open, back)
                             r.startsWith("edgeglass/") -> GlassScreen(r, open, back)
                             r.startsWith("navpill/") -> NavPillScreen(r, open, back)
@@ -127,6 +134,7 @@ class MainActivity : ComponentActivity() {
                             r.startsWith("cap/") -> CapPage(r, open, back)
                             r.startsWith("capcard/") -> CapCardPage(r, open, back)
                             r.startsWith("capsetup/") -> CapsuleSetup(r, back)
+                            r.startsWith("welcome/") -> WelcomeScreen(r, open, back)
                             r.startsWith("setup/") -> SetupScreen(r, back)
                             r.startsWith("more/") -> MoreScreen(r, open, back)
                             r.startsWith("topset/") -> TopPickScreen(r, back)
@@ -137,6 +145,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+            // Slides away as soon as you go deeper, so a feature has the whole screen.
+            androidx.compose.animation.AnimatedVisibility(now == "home" || now.endsWith("/root"), Modifier.align(androidx.compose.ui.Alignment.BottomCenter), enter = androidx.compose.animation.slideInVertically(m.defaultSpatialSpec()) { it } + fadeIn(m.defaultEffectsSpec()), exit = androidx.compose.animation.slideOutVertically(m.defaultSpatialSpec()) { it } + fadeOut(m.fastEffectsSpec())) {
+                BottomBar(now) { r -> if (r != now) { saved.removeState(r); stack = if (r == "home") arrayListOf("home") else arrayListOf("home", r) } } }
         }
     }
 }
