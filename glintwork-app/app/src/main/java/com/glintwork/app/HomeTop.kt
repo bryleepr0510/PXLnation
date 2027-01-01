@@ -35,6 +35,9 @@ class HomeTop private constructor(private val c: Context) {
     private var picked by Kept(c.getSharedPreferences("look", Context.MODE_PRIVATE), "home.top", "")
     /** Pixel pals stand in on phones without the lights. */
     private val first get() = listOf("capsule", "glow", "edges", "navpill", if (HiLight.get(c).has == HiLight.Has.No) "pal" else "hilight")
+    /** A switch flipped off and on again saved the first cards of that time, which wasn't a choice. Cleared once, so anyone can still pick exactly those cards later. */
+    private var tidied by Kept(c.getSharedPreferences("look", Context.MODE_PRIVATE), "home.tidied", false)
+    init { if (!tidied) { val old = setOf("capsule", "glow", "edges", "scenes"); if (picked.split(',').toSet().let { it == old + "hilight" || it == old + "pal" }) picked = ""; tidied = true } }
     val routes: List<String> get() = if (picked.isEmpty()) first else picked.split(',').filter { r -> Everything.any { it.first.route == r } }
     fun set(route: String, on: Boolean) { picked = (routes - route + listOfNotNull(route.takeIf { on })).joinToString(",").ifEmpty { "none" } }
     companion object { @Volatile private var one: HomeTop? = null; fun get(c: Context) = one ?: HomeTop(c.applicationContext).also { one = it } }
