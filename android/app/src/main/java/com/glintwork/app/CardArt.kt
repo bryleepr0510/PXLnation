@@ -30,7 +30,7 @@ import kotlin.math.sin
 @Composable fun CardArt(route: String, ink: Color, paper: Color, modifier: Modifier = Modifier) { val x = LocalContext.current; val high = sized(52.dp, 76.dp); val m = modifier.fillMaxWidth().height(high).clearAndSetSemantics {}
     when (route) {
         "pal" -> { val k = More.get(x); Box(m) { key(k.who) { AndroidView({ Pal(it, k, "idle", k.who) }, Modifier.size(high)) } } }
-        "wave" -> { val k = More.get(x); Box(m) { key(k.shape) { AndroidView({ Wave(it, k, true, k.shape to "bottom") }, Modifier.fillMaxSize()) } } }
+        "wave" -> { val k = More.get(x); Box(m) { key(k.shape, k.waveMatch) { AndroidView({ Wave(it, k, true, k.shape to "bottom") }, Modifier.fillMaxSize()) } } }
         "stardust" -> { val k = CapLook.get(x); CapTheme(k, null, dark = true) { BoxWithConstraints(m) { val d = LocalDensity.current.density; val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat(); val cam = RectF(w / 2 - 11 * d, h / 2 - 11 * d, w / 2 + 11 * d, h / 2 + 11 * d); val lean = rememberLean(ValueAnimator.areAnimatorsEnabled(), true); val drift = remember { Drift() }; val at = remember(w, h) { Place({ 0f }, { 0f }, { w }, { h }, { 0f }) }
             Box(Modifier.fillMaxSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else MaterialTheme.colorScheme.primary, cam, { 0f }, { 0f }, false, false, drift = drift).shimmer(k, lean, drift, { 1f }, at, cam, androidx.compose.ui.geometry.Rect(0f, 900f, 1f, 901f), 0f, null)) } } }
         "nebula" -> { val k = CapLook.get(x); Box(m, Alignment.Center) { CapTheme(k, Example.song) { Island(Example, k, true, false, 24.dp, high / 2, Hands({}, {}, {}, {}), out0 = true) } } }

@@ -111,6 +111,10 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
 
 /** How the edge light looks. Sizes are in dp. */
 class GlowLook(val g: Group, runs: Boolean) {
+    /** Follows Event Horizon's color, glow and glitter, or has its own. Its edge is then only light, or a liquid one. */
+    var match by g.keep("match", true); var edge by g.keep("edge", "soft"); init { g.older["match"] = false }
+    /** The color to light up in. [own] came with the notification, or is one you gave its app. */
+    fun tone(nav: NavLook, own: Int = 0) = if (match) (if (own != 0) own else nav.capLight) else if (color != 0) color else if (own != 0) own else 0xFFFFC23D.toInt()
     var move by g.keep("move", if (runs) "run" else "breathe"); var color by g.keep("color", 0); var second by g.keep("second", 0)
     var wide by g.keep("wide", 4); var soft by g.keep("soft", 50); var speed by g.keep("speed", 100); var level by g.keep("level", 100)
     var long by g.keep("long", 50); var times by g.keep("times", 1); var where by g.keep("where", "all"); var inset by g.keep("inset", 0); var round by g.keep("round", 0)
@@ -123,8 +127,8 @@ class GlowLook(val g: Group, runs: Boolean) {
 val GlowMoves = listOf("run" to "Run", "breathe" to "Breathe", "pulse" to "Pulse", "comet" to "Comet", "ripple" to "Ripple")
 
 /** Draws one moment of the edge light. The real edge and the preview both use it. */
-class GlowPainter(private val look: GlowLook, private val d: Float, /** Only in a preview. */ private val glide: Glide? = null, private val fixed: Triple<String, String, String>? = null) {
-    private val kind get() = fixed?.first ?: look.kind; private val moves get() = fixed?.second ?: look.move; private val where get() = fixed?.third ?: look.where
+class GlowPainter(private val look: GlowLook, private val nav: NavLook, private val d: Float, /** Only in a preview. */ private val glide: Glide? = null, private val fixed: Triple<String, String, String>? = null) {
+    private val kind get() = if (look.match) "match" else fixed?.first ?: look.kind; private val rim by lazy { Rim() }; private val moves get() = fixed?.second ?: look.move; private val where get() = fixed?.third ?: look.where
     private fun f(key: String, v: Int) = glide?.num(key, v.toFloat()) ?: v.toFloat()
     /** Seconds since the preview began, so changing the speed doesn't make the sparkles jump. */ var clock = -1f
     /** Its own length in milliseconds and brightness, for the dark screen. Rounds only ever get longer, so nothing flashes faster. */
@@ -160,6 +164,8 @@ class GlowPainter(private val look: GlowLook, private val d: Float, /** Only in 
         if (kind != "line") { val r = corner.coerceAtMost(minOf(w, h) / 2)
             // Breathing in also reaches further in, so the light swells instead of only getting brighter.
             val swell = if (still || move != "breathe" && move != "pulse") 1f else .5f + .5f * a.coerceIn(0f, 1f)
+            if (look.match) { val deep = f("deep", look.deep); fill.shader = rim.of(nav, look.edge == "liquid", where, deep, w, h, r, i, if (still) 1f else if (clock >= 0f) clock else t * total / 1000f, d, color, from, to, move == "comet", swell); fill.alpha = (255 * v).toInt()
+                val reach = i + (deep * 1.25f * swell + 12) * d + .3f * r; if (reach * 2 >= minOf(w, h)) c.drawRect(0f, 0f, w, h, fill) else { c.drawRect(0f, 0f, w, reach, fill); c.drawRect(0f, h - reach, w, h, fill); c.drawRect(0f, reach, reach, h - reach, fill); c.drawRect(w - reach, reach, w, h - reach, fill) }; return }
             fill.shader = spread.of(kind, where, f("deep", look.deep), f("wide", look.wide), f("much", look.much), f("grain", look.grain), second(color), w, h, r, i, if (still) 1f else if (clock >= 0f) clock else t * total / 1000f, d, color, from, to, move == "comet", swell); fill.alpha = (255 * v).toInt()
             // Only the part that can light up. The middle of the screen costs nothing.
             val reach = i + 2 * f("deep", look.deep) * d * swell + .3f * r
@@ -188,14 +194,14 @@ class Glow(private val s: AccessibilityService) {
     /** [own] is the color that came with the notification, or 0. */
     fun light(look: GlowLook, own: Int) {
         stop()
-        val v = Ring(s, look, look.color.takeIf { it != 0 } ?: own.takeIf { it != 0 } ?: 0xFFFFC23D.toInt())
+        val v = Ring(s, look, look.tone(NavLook.get(s), own))
         val lp = LP(LP.MATCH_PARENT, LP.MATCH_PARENT, LP.TYPE_ACCESSIBILITY_OVERLAY, LP.FLAG_NOT_FOCUSABLE or LP.FLAG_NOT_TOUCHABLE or LP.FLAG_LAYOUT_IN_SCREEN or LP.FLAG_LAYOUT_NO_LIMITS or LP.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply { title = "PXLnation edge light"; fitInsetsTypes = 0; layoutInDisplayCutoutMode = LP.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
         runCatching { v.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH; wm.addView(v, lp); now = v; v.go { if (now === v) stop() } }.onFailure { Link.log("no edge light: $it") }
     }
     fun stop() { now?.let { v -> now = null; v.end(); runCatching { wm.removeViewImmediate(v) } } }
 
     internal class Ring(c: Context, val look: GlowLook, val color: Int) : View(c) {
-        val d = resources.displayMetrics.density; var t = 0f; var anim: ValueAnimator? = null; val painter = GlowPainter(look, d)
+        val d = resources.displayMetrics.density; var t = 0f; var anim: ValueAnimator? = null; val painter = GlowPainter(look, NavLook.get(c), d)
         fun go(done: () -> Unit) {
             if (!ValueAnimator.areAnimatorsEnabled()) { postDelayed({ done() }, if (painter.span > 0) painter.span else 2500); return }
             anim = ValueAnimator.ofFloat(0f, 1f).apply { duration = painter.total; interpolator = null; addUpdateListener { t = it.animatedValue as Float; invalidate() }

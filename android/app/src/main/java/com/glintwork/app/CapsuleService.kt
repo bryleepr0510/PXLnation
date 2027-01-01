@@ -64,7 +64,7 @@ class CapsuleService : AccessibilityService() {
     private val alerts by lazy { Alerts.get(this) }; private val awake by lazy { Awake(this) }; private val pocket by lazy { Pocket(this, scope) }
     private val disp by lazy { Displays.get(this) }; private val shorts by lazy { Shorts(this, doer) }
     private val mics = object : android.media.AudioManager.AudioRecordingCallback() { override fun onRecordingConfigChanged(l: List<android.media.AudioRecordingConfiguration>) { capsule.mic = l.isNotEmpty() } }
-    private val extra by lazy { Extra(this, scope, doer, { lit }, { locked }, { sideways }) }
+    private val extra by lazy { Extra(this, scope, doer, { lit }, { locked }, { sideways }, { navPill.lift() }, { navPill.covered() }) }
     private val extra2 by lazy { Extra2(this, scope, { lit }, { locked }) }
     private val nav by lazy { NavLook.get(this) }; private val navPill by lazy { NavPill(this) { doer.run(it) } }
     private val homeApp by lazy { packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName }; private var screen = ""

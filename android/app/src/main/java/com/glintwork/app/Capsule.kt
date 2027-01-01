@@ -147,7 +147,7 @@ class CapsuleListener : NotificationListenerService() {
     override fun onDestroy() { forget(); super.onDestroy() }
     private fun forget() {
         runCatching { sessions.removeOnActiveSessionsChangedListener(changed) }
-        watched.forEach { (c, cb) -> c.unregisterCallback(cb) }; watched.clear(); timings.clear(); art = null
+        watched.forEach { (c, cb) -> c.unregisterCallback(cb) }; watched.clear(); timings.clear(); art = null; main.removeCallbacks(gapOver); gapSince = 0
         capsule.hears = false; capsule.song = null; capsule.timer = null; capsule.note = null; capsule.call = null; capsule.record = null; loads.clear(); capsule.loads = emptyList()
     }
 
@@ -165,7 +165,17 @@ class CapsuleListener : NotificationListenerService() {
         sync()
     }
     private fun MediaMetadata.first(vararg keys: String) = keys.firstNotNullOfOrNull { getText(it)?.toString()?.takeIf(String::isNotBlank) }
+    /** Between two songs a player is neither playing nor paused, or has no title yet. The last song stays that long, so an open card doesn't close under your finger. */
+    private var gapSince = 0L; private val gapOver = Runnable { sync() }
+    private val between = setOf(PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING)
     private fun sync() {
+        main.removeCallbacks(gapOver); val last = capsule.song; val same = last?.control?.sessionToken?.let { t -> watched.keys.firstOrNull { it.sessionToken == t } }
+        if (same != null && watched.keys.none { it !== same && it.playbackState?.state == PlaybackState.STATE_PLAYING }) {
+            val now = same.playbackState?.state; val settled = (now == PlaybackState.STATE_PLAYING || now == PlaybackState.STATE_PAUSED) && same.metadata?.first(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE) != null
+            val t = SystemClock.elapsedRealtime(); if (settled) gapSince = 0 else { if (gapSince == 0L) gapSince = t
+                // A slow connection may take longer than a player that simply stopped.
+                val left = gapSince + (if (now in between) 15_000 else 3_000) - t; if (left > 0) { main.postDelayed(gapOver, left); return } }
+        } else gapSince = 0
         val c = watched.keys.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: watched.keys.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
         val m = c?.metadata
         val title = m?.first(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
@@ -194,7 +204,7 @@ class CapsuleListener : NotificationListenerService() {
         val f = n.notification.flags; val now = SystemClock.elapsedRealtime(); val before = lit[n.key]
         if (f and Notification.FLAG_GROUP_SUMMARY != 0 || before != null && (f and Notification.FLAG_ONLY_ALERT_ONCE != 0 || now - before < 5_000)) return
         val r = Ranking(); if (!currentRanking.getRanking(n.key, r) || r.importance < NotificationManager.IMPORTANCE_DEFAULT || !r.matchesInterruptionFilter()) return
-        lit[n.key] = now; tone?.let { h.flash(it) }; if (light && Alerts.get(this).pulseApps.allows(n.packageName)) Alerts.get(this).flash(); if (!x.glow || !x.glowApps.allows(n.packageName)) return; x.flashColor = x.glowApps.colors.color(n.packageName) ?: n.notification.color.let { if (it == 0) 0 else it or 0xFF000000.toInt() }; x.flashFrom = n.packageName; x.flashes++
+        lit[n.key] = now; tone?.let { h.flash(it) }; if (light && Alerts.get(this).pulseApps.allows(n.packageName)) Alerts.get(this).flash(); if (!x.glow || !x.glowApps.allows(n.packageName)) return; x.flashColor = x.glowApps.colors.color(n.packageName) ?: n.notification.color.let { if (it == 0 || x.glowLook.match) 0 else it or 0xFF000000.toInt() }; x.flashFrom = n.packageName; x.flashes++
     }
     private fun hush(n: StatusBarNotification): Boolean {
         if (!runCatching { Alerts.get(this).sort(n) { runCatching { val r = Ranking(); currentRanking.getRanking(n.key, r); r.channel?.name?.toString() }.getOrNull() } }.getOrDefault(false)) return false

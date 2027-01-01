@@ -39,6 +39,7 @@ class Group(private val prefs: SharedPreferences, val id: String) {
     private var before by mutableStateOf<String?>(null)
 
     operator fun get(key: String) = all[key]
+    /** What a look means that was saved before a setting existed. */ internal val older = mutableMapOf<String, Any>()
     /** One look for several groups at once. */
     fun adopt(vararg parts: Group) = apply { parts.forEach { g -> g.all.forEach { (k, v) -> all["${g.id}.$k"] = v } } }
 
@@ -49,7 +50,7 @@ class Group(private val prefs: SharedPreferences, val id: String) {
 
     fun write() = JSONObject().apply { all.forEach { (k, v) -> put(k, v.value) } }
     /** Anything missing or of the wrong kind is left out, so a damaged file can't break a module. */
-    fun read(j: JSONObject) = all.forEach { (k, v) -> if (j.has(k)) v.offer(j.get(k)) else v.reset() }
+    fun read(j: JSONObject) = all.forEach { (k, v) -> if (j.has(k)) v.offer(j.get(k)) else { v.reset(); older[k]?.let(v::offer) } }
 
     private fun looks() = runCatching { JSONObject(saved) }.getOrElse { JSONObject() }
     val names: List<String> get() = looks().keys().asSequence().toList()

@@ -74,9 +74,9 @@ val Night @Composable get() = if (MaterialTheme.colorScheme.background.luminance
     val (upper, left) = place; val tight = if (upper) (if (left) 2 else 3) else (if (left) 1 else 0)
     val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }; val t = remember { mutableFloatStateOf(0f) }
     if ((r == "glow" || r == "hilight") && moves) LaunchedEffect(Unit) { val from = withFrameNanos { it }; while (true) withFrameNanos { t.floatValue = (it - from) / 1e9f } }
-    val d = LocalDensity.current.density; val look = Extras.get(x).glowLook; val painter = remember(d) { GlowPainter(look, d * .55f) }
+    val d = LocalDensity.current.density; val look = Extras.get(x).glowLook; val painter = remember(d) { GlowPainter(look, NavLook.get(x), d * .55f) }
     val art = if (r == "scenes") cosmos(moves) else if (r != "glow") Modifier else Modifier.drawBehind { val span = look.total / 1000f + .6f; val at = if (moves) (t.floatValue % span) / (span - .6f) else .5f; painter.clock = t.floatValue
-        drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, 30.dp.toPx(), at.coerceAtMost(1f), if (look.color != 0) look.color else 0xFFFFC23D.toInt(), !moves) } }
+        drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, 30.dp.toPx(), at.coerceAtMost(1f), look.tone(NavLook.get(x)), !moves) } }
     SpringCard(List(4) { if (it == tight) 10.dp else 30.dp }, bg, modifier.fillMaxHeight().growsFrom(route), fg, { open(route) }) { pressed ->
         // The box keeps the card from stretching the picture, so the pill stays above the name.
         if (r == "navpill") Box { PillArt() }

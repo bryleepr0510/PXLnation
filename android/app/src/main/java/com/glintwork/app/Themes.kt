@@ -29,7 +29,7 @@ class Themes private constructor(private val c: Context) {
 
     private fun group(id: String): Group = when (id) { "cap" -> CapLook.get(c).paint; "nav" -> NavLook.get(c).look; "strip" -> Extras.get(c).edgeLook; "glow" -> Extras.get(c).glowLook.g; else -> More.get(c).waveLook }
     /** Your look now, only what a theme may hold and only what differs from how the app starts. */
-    fun now() = JSONObject().apply { Modules.forEach { (id, _) -> val g = group(id); put(id, JSONObject().apply { Rules.getValue(id).keys.forEach { k -> g[k]?.takeIf { it.changed }?.let { put(k, it.value) } } }) } }
+    fun now() = JSONObject().apply { Modules.forEach { (id, _) -> val g = group(id); put(id, JSONObject().apply { Rules.getValue(id).keys.forEach { k -> g[k]?.takeIf { it.changed || k == "match" }?.let { put(k, it.value) } } }) } }
     private fun put(looks: JSONObject) = Modules.forEach { (id, _) -> val j = looks.optJSONObject(id) ?: return@forEach; val g = group(id); Rules.getValue(id).keys.forEach { k -> g[k]?.let { if (j.has(k)) it.offer(j.get(k)) else it.reset() } } }
     fun tryOut(t: Theme) { if (before.isEmpty()) before = now().toString(); put(t.looks); trying = t.name; Link.log("trying a theme") }
     fun keep() { before = ""; trying = "" }
@@ -54,24 +54,26 @@ class Themes private constructor(private val c: Context) {
                 "edge" to of(EdgeStyles), "edge.force" to 20..150, "edge.paint" to of(EdgePaints), "edge.glitter" to Switch, "shimmer" to of(Shimmers), "shimmer.force" to 20..200, "shimmer.reach" to 0..200, "shimmer.paint" to of(EdgePaints) + "edges"),
             "nav" to mapOf("style" to of(NavStyles), "one" to Color, "two" to Color, "three" to Color, "thick" to 5..14, "power" to 10..100, "moves" to Switch, "rim" to Switch, "match" to Switch, "back" to setOf("same", "black", "white")),
             "strip" to mapOf("thick" to 2..12, "color" to Color, "alpha" to 10..100, "match" to Switch, "back" to setOf("same", "black", "white"), "sparkles" to setOf("match", "on", "off"), "lens" to setOf("match", "on", "off"), "lens.force" to 0..100),
-            "glow" to mapOf("move" to of(GlowMoves), "color" to Color, "second" to Color, "wide" to 1..16, "soft" to 0..100, "speed" to 50..200, "level" to 20..100, "long" to 0..100, "where" to setOf("all", "sides", "top", "bottom"), "kind" to of(Surfaces), "deep" to 12..120, "much" to 10..100, "grain" to 8..50),
-            "wave" to mapOf("color" to Color, "second" to Color, "clear" to 10..100))
+            "glow" to mapOf("match" to Switch, "edge" to setOf("soft", "liquid"), "move" to of(GlowMoves), "color" to Color, "second" to Color, "wide" to 1..16, "soft" to 0..100, "speed" to 50..200, "level" to 20..100, "long" to 0..100, "where" to setOf("all", "sides", "top", "bottom"), "kind" to of(Surfaces), "deep" to 12..120, "much" to 10..100, "grain" to 8..50),
+            "wave" to mapOf("match" to Switch, "color" to Color, "second" to Color, "clear" to 10..100))
         private fun fits(rule: Any, v: Any) = when { rule === Color -> v is Int; rule === Switch -> v is Boolean; rule is IntRange -> v is Int && v in rule; rule is Set<*> -> v is String && v in rule; else -> false }
         private fun words(j: JSONObject, key: String, most: Int) = (j.opt(key) as? String).orEmpty().filter { !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }.trim().take(most)
         /** Null unless it is a theme with a name. Every value is checked on its own, so a wrong one can't get through. */
         fun read(j: JSONObject, from: String): Theme? { if (j.optString("kind") != KIND || j.optInt("version") != 1) return null; val name = words(j, "name", 30).ifEmpty { return null }; val all = j.optJSONObject("looks") ?: return null
-            val looks = JSONObject(); Modules.forEach { (id, _) -> val m = all.optJSONObject(id) ?: return@forEach; looks.put(id, JSONObject().apply { Rules.getValue(id).forEach { (k, rule) -> m.opt(k)?.takeIf { fits(rule, it) }?.let { put(k, it) } } }) }
+            val looks = JSONObject(); Modules.forEach { (id, _) -> val m = all.optJSONObject(id) ?: return@forEach; looks.put(id, JSONObject().apply { Rules.getValue(id).forEach { (k, rule) -> m.opt(k)?.takeIf { fits(rule, it) }?.let { put(k, it) } }
+                // Made before there was a choice, so these colors were meant to be seen.
+                if ((id == "glow" || id == "wave") && length() > 0 && !has("match")) put("match", false) }) }
             return if (looks.length() == 0) null else Theme(name, words(j, "about", 140), words(j, "by", 30), words(j, "made", 60), looks, from) }
 
-        private fun ours(name: String, about: String, cap: String, nav: String = "", strip: String = "", glow: String = "") = Theme(name, about, "PXLnation", "Pixel 11 Pro, Android 17", JSONObject("""{"cap":{$cap},"nav":{$nav},"strip":{$strip},"glow":{$glow}}"""), "ours")
+        private fun ours(name: String, about: String, cap: String, nav: String = "", strip: String = "", glow: String = "") = Theme(name, about, "PXLnation", "Pixel 11 Pro, Android 17", JSONObject("""{"cap":{$cap},"nav":{$nav},"strip":{$strip},"glow":{"match":true$glow},"wave":{"match":true}}"""), "ours")
         private const val AMBER = -19397; private const val BLUE = -6441729; private const val CORAL = -28794; private const val MINT = -12593482; private const val PALE = -2497313
         val Ours = listOf(
             ours("Event Horizon", "Black, mint glow and white glitter. How PXLnation starts.", ""),
-            ours("Whiteout", "A white capsule around a black hole, with dark dust.", """"back":"white","halo.style":"hole","halo.hole":"rings","halo":55""", glow = """"color":-1"""),
-            ours("Solar Flare", "Black with a warm amber ring.", """"halo.color":$AMBER,"accent":$AMBER,"halo.style":"hole","halo.hole":"band","halo":55,"shimmer":"ours"""", glow = """"color":$AMBER,"kind":"soft""""),
-            ours("Deep Field", "A cool blue vortex with fine dust.", """"halo.color":$BLUE,"accent":$BLUE,"halo.style":"hole","halo.hole":"vortex","halo":60,"halo.glitter.vortex":90,"halo.glitter.size":80,"shimmer":"ours"""", glow = """"color":$BLUE,"kind":"sparkle""""),
-            ours("Supernova", "Coral light, lots of glitter and edges that dance.", """"halo.color":$CORAL,"accent":$CORAL,"halo":65,"halo.glitter":100,"edge":"tide","shimmer":"rainbow"""", glow = """"color":$CORAL,"kind":"sparkle","much":90"""),
-            ours("Quiet", "Almost no light and no glitter.", """"accent":$PALE,"halo.color":$PALE,"halo":14,"halo.level":45,"halo.glitter":0""", strip = """"sparkles":"off"""", glow = """"color":$PALE,"level":50"""))
+            ours("Whiteout", "A white capsule around a black hole, with dark dust.", """"back":"white","halo.style":"hole","halo.hole":"rings","halo":55"""),
+            ours("Solar Flare", "Black with a warm amber ring.", """"halo.color":$AMBER,"accent":$AMBER,"halo.style":"hole","halo.hole":"band","halo":55,"shimmer":"ours""""),
+            ours("Deep Field", "A cool blue vortex with fine dust.", """"halo.color":$BLUE,"accent":$BLUE,"halo.style":"hole","halo.hole":"vortex","halo":60,"halo.glitter.vortex":90,"halo.glitter.size":80,"shimmer":"ours""""),
+            ours("Supernova", "Coral light, lots of glitter and edges that dance.", """"halo.color":$CORAL,"accent":$CORAL,"halo":65,"halo.glitter":100,"edge":"tide","shimmer":"rainbow"""", glow = ""","edge":"liquid""""),
+            ours("Quiet", "Almost no light and no glitter.", """"accent":$PALE,"halo.color":$PALE,"halo":14,"halo.level":45,"halo.glitter":0""", strip = """"sparkles":"off"""", glow = ""","level":50"""))
     }
 }
 
@@ -80,7 +82,7 @@ class ThemeLooks(c: Context, looks: JSONObject) {
     private val box = Box(c, looks); val cap = CapLook(box); val nav = NavLook(box, cap); val x = Extras(box)
     private class Box(c: Context, looks: JSONObject) : ContextWrapper(c) { private val files = mutableMapOf<String, SharedPreferences>()
         init { fun fill(file: String, vararg from: Pair<String, String>) { files[file] = Loose(from.flatMap { (id, at) -> looks.optJSONObject(id)?.let { j -> j.keys().asSequence().map { "$at.$it" to j.get(it) }.toList() }.orEmpty() }.toMap().toMutableMap()) }
-            fill("capsule", "cap" to "paint"); fill("navpill", "nav" to "nav"); fill("extras", "strip" to "strip", "glow" to "glow") }
+            fill("capsule", "cap" to "paint"); fill("navpill", "nav" to "nav"); fill("extras", "strip" to "strip", "glow" to "glow"); files.getValue("extras").edit().putBoolean("glow.v18", true) }
         override fun getSharedPreferences(name: String, mode: Int) = files.getOrPut(name) { Loose(mutableMapOf()) } }
     /** Settings that live only as long as the picture. */
     private class Loose(private val m: MutableMap<String, Any>) : SharedPreferences, SharedPreferences.Editor {

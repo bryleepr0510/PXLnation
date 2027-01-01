@@ -120,13 +120,14 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
         ours("The phone's movement, only while the screen is on and unlocked and a movement has an action. Nothing is saved.") } }
 
 @Composable fun WaveScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = More.get(c)
-    Page("Resonance", back, Modifier.growsFrom(route), flip = main(k.wave, "wave", open, false, alert = if (Link.helper == null) "Needs the helper to hear the music" else "") { k.wave = it }, sub = "Music edge", group = k.waveLook, pin = { Stand(128) { Blend(k.shape to k.place, Modifier.fillMaxSize()) { now -> AndroidView({ Wave(it, k, true, now) }, Modifier.fillMaxSize().semantics { contentDescription = "Preview" }) } } }) {
+    Page("Resonance", back, Modifier.growsFrom(route), flip = main(k.wave, "wave", open, false, alert = if (Link.helper == null) "Needs the helper to hear the music" else "") { k.wave = it }, sub = "Music edge", group = k.waveLook, pin = { Stand(128) { Blend((if (k.waveMatch) "match" else k.shape) to k.place, Modifier.fillMaxSize()) { now -> AndroidView({ Wave(it, k, true, now) }, Modifier.fillMaxSize().semantics { contentDescription = "Preview" }) } } }) {
         gate(Link.helper != null, false, "wave", open)
-        item { Column { Heading("Shape"); Choices(listOf("bars" to "Bars", "wave" to "Wave", "dots" to "Dots", "pixels" to "Pixels"), k.shape) { k.shape = it } } }
+        item { Column { Heading("Look"); Choices(listOf(true to "Match Event Horizon", false to "Its own look"), k.waveMatch) { k.waveMatch = it }; if (k.waveMatch) Note("Nebula's liquid in Event Horizon's color, with its glow and glitter. Bass is in the middle.") } }
+        if (!k.waveMatch) item { Column { Heading("Shape"); Choices(listOf("bars" to "Bars", "wave" to "Wave", "dots" to "Dots", "pixels" to "Pixels"), k.shape) { k.shape = it } } }
         item { Column { Heading("Where"); Choices(listOf("bottom" to "Bottom", "top" to "Top", "sides" to "Both sides", "all" to "All around"), k.place) { k.place = it } } }
-        item { ColorPick("Bass color", k.waveColor, null) { k.waveColor = it } }
-        item { ColorPick("Highs color", k.second, "Same as the bass") { k.second = it } }
-        item { Sliders { Amount("Height", k.tall, 12..200, "${k.tall}") { k.tall = it }; Amount("How many", k.many, 6..64, "${k.many}") { k.many = it }; Amount("How strongly it moves", k.react, 40..200, "${k.react}%") { k.react = it }; Amount("Opacity", k.clear, 10..100, "${k.clear}%") { k.clear = it } } }
+        if (!k.waveMatch) item { ColorPick("Bass color", k.waveColor, null) { k.waveColor = it } }
+        if (!k.waveMatch) item { ColorPick("Highs color", k.second, "Same as the bass") { k.second = it } }
+        item { Sliders { Amount("Height", k.tall, 12..200, "${k.tall}") { k.tall = it }; if (!k.waveMatch) Amount("How many", k.many, 6..64, "${k.many}") { k.many = it }; Amount("Strength", k.react, 0..200, if (k.react == 0) "Calm" else "${k.react}%") { k.react = it }; if (k.waveMatch && k.place == "bottom") Amount("Stretch around", k.bend, 0..100, if (k.bend == 0) "Bottom only" else "${k.bend}%") { k.bend = it }; if (!k.waveMatch) Amount("Opacity", k.clear, 10..100, "${k.clear}%") { k.clear = it } } }
         looks(k.waveLook)
         ours("How loud the playing music app is, from bass to highs. Never what is said or sung, and nothing is recorded.") } }
 

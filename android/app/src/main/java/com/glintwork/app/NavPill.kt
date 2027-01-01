@@ -25,6 +25,7 @@ import kotlin.math.*
 
 /** What the user chose for the pill at the bottom of the screen. */
 class NavLook internal constructor(private val c: Context, private val cap: CapLook = CapLook.get(c)) {
+    /** The capsule this pill belongs to. */ internal val source get() = cap
     private val p = c.getSharedPreferences("navpill", Context.MODE_PRIVATE)
     var on by Kept(p, "on", false); val look = Group(p, "nav")
     var style by look.keep("style", "grad"); var one by look.keep("one", 0xFF22C7D6.toInt()); var two by look.keep("two", 0xFFB45CF0.toInt()); var three by look.keep("three", 0xFFFF8A4C.toInt())
@@ -216,6 +217,8 @@ internal class NavPill(private val s: AccessibilityService, private val run: (St
     /** True while the home screen is in front. There Android's pill stays where it is. */ var atHome = { false }
     /** Whether a full screen app has sent Android's own pill away. Windows above the navigation bar are never told, so someone has to ask. */
     fun covered() = runCatching { !wm.maximumWindowMetrics.windowInsets.isVisible(android.view.WindowInsets.Type.navigationBars()) }.getOrDefault(false)
+    /** Back on top, after another window of ours came up at the bottom. Same view, so it keeps its shape. */
+    fun lift() { val v = pill ?: return; val lp = v.layoutParams; runCatching { wm.removeViewImmediate(v); wm.addView(v, lp) }.onFailure { Link.log("no pill: $it"); pill = null } }
     fun stop(now: Boolean = false) { touch?.let { runCatching { wm.removeViewImmediate(it) } }; touch = null; val v = pill ?: return; pill = null
         fun gone() { runCatching { wm.removeViewImmediate(v) } }; if (now) gone() else v.end { v.post { gone() } } }
 

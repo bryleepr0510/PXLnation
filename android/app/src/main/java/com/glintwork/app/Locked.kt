@@ -65,7 +65,7 @@ class DarkLight : Activity() {
     private var over = false; private var up = false; private var seen: BroadcastReceiver? = null; private var ring: Glow.Ring? = null
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); val x = Extras.get(this)
-        val v = Glow.Ring(this, x.glowLook, x.glowLook.color.takeIf { it != 0 } ?: x.flashColor.takeIf { it != 0 } ?: 0xFFFFC23D.toInt())
+        val v = Glow.Ring(this, x.glowLook, x.glowLook.tone(NavLook.get(this), x.flashColor))
         v.painter.span = x.darkFor * 1000L; v.painter.dim = x.darkLevel / 100f
         ring = v; v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         setContentView(FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(v) })

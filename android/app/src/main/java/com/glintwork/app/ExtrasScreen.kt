@@ -158,19 +158,21 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
     LaunchedEffect(Unit) { snapshotFlow { k.g.write().toString() }.drop(1).collectLatest { kotlinx.coroutines.delay(350); show() } }
     Page("Flare", back, Modifier.growsFrom(route), flip = main(x.glow, "glow", open, false) { x.glow = it }, sub = "Edge lighting", tabs = tabs, group = k.g, pin = { GlowPreview(k) }) {
         if (tabs.on("Look")) {
+        item { Column(Modifier.rise(3)) { Heading("Look"); Choices(listOf(true to "Match Event Horizon", false to "Its own look"), k.match) { k.match = it }; if (k.match) Note("The same color, glow and glitter. Change them in Event Horizon, and Flare follows.") } }
         item { Column(Modifier.rise(3)) { Heading("Movement"); Choices(GlowMoves, k.move) { k.move = it } } }
-        item { Column(Modifier.rise(3)) { Heading("Surface"); Choices(Surfaces, k.kind) { k.kind = it } } }
-        if (k.kind != "line") item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("How far it reaches in", k.deep, 12..120, "${k.deep}") { k.deep = it }; if (k.kind == "sparkle") { Amount("How many sparkles", k.much, 10..100, "${k.much}%") { k.much = it }; Amount("Sparkle size", k.grain, 8..50, "${k.grain / 10f}") { k.grain = it } } } }
-        item { Box(Modifier.rise(4)) { ColorPick("Color", k.color, "App's own color") { k.color = it } } }
+        if (k.match) item { Column(Modifier.rise(3)) { Heading("Edge"); Choices(listOf("soft" to "Soft", "liquid" to "Liquid"), k.edge) { k.edge = it } } }
+        else item { Column(Modifier.rise(3)) { Heading("Surface"); Choices(Surfaces, k.kind) { k.kind = it } } }
+        if (k.match || k.kind != "line") item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("How far it reaches in", k.deep, 12..120, "${k.deep}") { k.deep = it }; if (!k.match && k.kind == "sparkle") { Amount("How many sparkles", k.much, 10..100, "${k.much}%") { k.much = it }; Amount("Sparkle size", k.grain, 8..50, "${k.grain / 10f}") { k.grain = it } } } }
+        if (!k.match) item { Box(Modifier.rise(4)) { ColorPick("Color", k.color, "App's own color") { k.color = it } } }
         if (cap.live) item { Button({ show() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Try it now", style = MaterialTheme.typography.titleMedium) } }
         looks(k.g) }
         if (tabs.on("Shape")) {
         item { Heading("Size and speed", Modifier.rise(5)) }
         item { Column(Modifier.rise(6).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
-            if (k.kind != "soft") Amount(if (k.kind == "line") "Width" else "Bright edge", k.wide, 1..16, "${k.wide}") { k.wide = it }; if (k.kind == "line") Amount("Glow", k.soft, 0..100, if (k.soft == 0) "None" else "${k.soft}%") { k.soft = it }
+            if (!k.match && k.kind != "soft") Amount(if (k.kind == "line") "Width" else "Bright edge", k.wide, 1..16, "${k.wide}") { k.wide = it }; if (!k.match && k.kind == "line") Amount("Glow", k.soft, 0..100, if (k.soft == 0) "None" else "${k.soft}%") { k.soft = it }
             Amount("Brightness", k.level, 20..100, "${k.level}%") { k.level = it }; Amount("Speed", k.speed, 50..200, "${k.speed}%") { k.speed = it } } }
             item { Column { Heading("Where"); Choices(listOf("all" to "All around", "sides" to "Sides", "top" to "Top", "bottom" to "Bottom"), k.where) { k.where = it } } }
-            item { ColorPick("Blend into", k.second, "One color only") { k.second = it } }
+            if (!k.match) item { ColorPick("Blend into", k.second, "One color only") { k.second = it } }
             item { Heading("Fine tuning") }
             item { Column(Modifier.clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
                 if (k.move == "run" || k.move == "comet") Amount("Length of the light", k.long, 0..100, "${k.long}%") { k.long = it }
@@ -214,9 +216,10 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
     LaunchedEffect(k.move) { if (moves) { var rest = 0f; t.floatValue = 0f; while (true) withFrameNanos { val dt = glide.tick(it); clock.floatValue = (clock.floatValue + dt) % 600f; if (rest > 0f) { rest -= dt; if (rest <= 0f) t.floatValue = 0f } else { t.floatValue = (t.floatValue + dt * 1000f / k.total).coerceAtMost(1f); if (t.floatValue >= 1f) rest = .5f } } } }
     val d = androidx.compose.ui.platform.LocalDensity.current.density
     Surface(Modifier.rise(0).fillMaxWidth().height(sized(136.dp, 200.dp)).semantics { contentDescription = "Preview of the edge light" }, RoundedCornerShape(30.dp), EdgeStage) { Box(contentAlignment = Alignment.Center) {
-        Blend(Triple(k.kind, k.move, k.where), Modifier.padding(vertical = 8.dp).fillMaxHeight().aspectRatio(1.9f).clip(RoundedCornerShape(24.dp)).background(Color(0xFF07120F))) { now -> val painter = remember(d) { GlowPainter(k, d * .5f, glide, now) }
+        val nav = NavLook.get(LocalContext.current)
+        Blend(Triple(if (k.match) "match ${k.edge}" else k.kind, k.move, k.where), Modifier.padding(vertical = 8.dp).fillMaxHeight().aspectRatio(1.9f).clip(RoundedCornerShape(24.dp)).background(Color(0xFF07120F))) { now -> val painter = remember(d) { GlowPainter(k, nav, d * .5f, glide, now) }
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { val at = t.floatValue; painter.clock = clock.floatValue
-                drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, glide.num("round", (if (k.round > 0) k.round.dp * .5f else 28.dp).toPx()).coerceAtLeast(0f), at, glide.color("color", if (k.color != 0) k.color else 0xFFFFC23D.toInt()), !moves) } } }
+                drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, glide.num("round", (if (k.round > 0) k.round.dp * .5f else 28.dp).toPx()).coerceAtLeast(0f), at, glide.color("color", k.tone(nav)), !moves) } } }
     } }
 }
 

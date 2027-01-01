@@ -68,6 +68,8 @@ class Extras internal constructor(c: Context) {
     fun tileName(n: Int) = more("tile$n.name").value.takeIf { it != "none" }.orEmpty(); fun tileName(n: Int, v: String) { more("tile$n.name").value = v.ifEmpty { "none" } }
     private fun more(key: String) = synchronized(more) { more.getOrPut(key) { Kept(p, key, "none") } }
     val left = Side("left", false, "flash"); val right = Side("right", true, "volume")
+    /** Flare matches Event Horizon since 0.3.18. Whoever had set it up before keeps their own look. */
+    init { if (!p.contains("glow.v18")) p.edit().apply { if (!p.contains("glow.match") && p.all.keys.any { it == "glow" || it.startsWith("glow.") }) putBoolean("glow.match", false); putBoolean("glow.v18", true) }.apply() }
     var glow by Kept(p, "glow", false); val glowLook = GlowLook(Group(p, "glow"), p.getBoolean("glow.runs", true)); val glowApps = AppRule(p, "glow", "Apps that light the edge")
     var keys by Kept(p, "keys", false); var up by Kept(p, "keys.up", "flash"); var down by Kept(p, "keys.down", "play")
     var steps by Kept(p, "steps", false); var stepSize by Kept(p, "steps.size", 3)

@@ -27,8 +27,8 @@ class More private constructor(private val c: Context) {
     // Motion gestures
     private val g = file("gestures"); var moves by Kept(g, "on", false); val feel = Group(g, "feel"); var ease by feel.keep("ease", 50); var moveBuzz by feel.keep("buzz", 2); var corner by feel.keep("corner", 40)
     // Music edge
-    private val w = file("wave"); var wave by Kept(w, "on", false); val waveLook = Group(w, "wave"); var shape by waveLook.keep("shape", "bars"); var place by waveLook.keep("place", "bottom"); var tall by waveLook.keep("tall", 60); var many by waveLook.keep("many", 28)
-    var waveColor by waveLook.keep("color", 0xFF3FD6B4.toInt()); var second by waveLook.keep("second", 0); var clear by waveLook.keep("clear", 70); var react by waveLook.keep("react", 100)
+    private val w = file("wave"); init { if (!w.contains("v18")) w.edit().apply { if (!w.contains("wave.match") && w.all.isNotEmpty()) putBoolean("wave.match", false); putBoolean("v18", true) }.apply() }; var wave by Kept(w, "on", false); val waveLook = Group(w, "wave"); /** Nebula's liquid in Event Horizon's color, or its own shapes and colors. */ var waveMatch by waveLook.keep("match", true); init { waveLook.older["match"] = false }; var shape by waveLook.keep("shape", "bars"); var place by waveLook.keep("place", "bottom"); var tall by waveLook.keep("tall", 60); var many by waveLook.keep("many", 28)
+    var waveColor by waveLook.keep("color", 0xFF3FD6B4.toInt()); var second by waveLook.keep("second", 0); var clear by waveLook.keep("clear", 70); /** How strongly everything moves, glows and glitters. */ var react by waveLook.keep("react", 100); /** How far it climbs around the corners. */ var bend by waveLook.keep("bend", 40)
     // Charging and unlock effects
     private val f = file("fx"); var plug by Kept(f, "plug", false); var unlock by Kept(f, "unlock", false); val fxLook = Group(f, "fx"); var fx by fxLook.keep("kind", "ripple"); var fxColor by fxLook.keep("color", 0xFFFFC23D.toInt()); var fxFor by fxLook.keep("for", 16); var fxSize by fxLook.keep("size", 100); var fxClear by fxLook.keep("clear", 80)
     // Pals
@@ -52,7 +52,7 @@ private fun drop(s: Context, v: View?) { v?.let { runCatching { s.getSystemServi
 private fun still() = !ValueAnimator.areAnimatorsEnabled()
 
 /** Runs our own modules inside the Accessibility service. */
-class Extra(private val s: AccessibilityService, private val scope: CoroutineScope, private val doer: Doer, private val awake: () -> Boolean, private val locked: () -> Boolean, private val sideways: () -> Boolean) {
+class Extra(private val s: AccessibilityService, private val scope: CoroutineScope, private val doer: Doer, private val awake: () -> Boolean, private val locked: () -> Boolean, private val sideways: () -> Boolean, private val lift: () -> Unit, private val full: () -> Boolean) {
     val k = More.get(s); private val x = Extras.get(s); private val cap = Capsule.get(s); private val d = s.resources.displayMetrics.density
     private val moves = Moves(s, k) { id -> val a = x.act("g.move.$id"); if (a != "none") { Buzz.play(s, k.moveBuzz); Link.log("move $id"); doer.run(a) } }
     private var wave: Wave? = null; private var pal: Pal? = null; private var fx: Fx? = null; private var handle: View? = null; private val corners = mutableListOf<View>(); val panel = Panel(s, k, doer)
@@ -61,7 +61,9 @@ class Extra(private val s: AccessibilityService, private val scope: CoroutineSco
     val music get() = k.wave && awake() && !locked() && cap.song?.playing == true && !saver
     fun start() {
         scope.launch { snapshotFlow { if (awake() && !locked()) MoveKinds.map { it.first }.filter(::has) else emptyList() }.collect { l -> moves.listen(l.filter { !it.startsWith("corner") }.toSet()); corners(l) } }
-        scope.launch { snapshotFlow { music }.collect { on -> drop(s, wave); wave = null; if (on) wave = Wave(s, k).also { runCatching { float(s, it, LP.MATCH_PARENT, LP.MATCH_PARENT, Gravity.FILL, 0, 0, false, "music edge") } } } }
+        scope.launch { snapshotFlow { music }.collectLatest { on -> drop(s, wave); wave = null; if (on) { val v = Wave(s, k); wave = v; runCatching { float(s, v, LP.MATCH_PARENT, LP.MATCH_PARENT, Gravity.FILL, 0, 0, false, "music edge") }; lift()
+            // The liquid is solid, so it would hide Android's own pill. Full screen apps have none.
+            while (true) { v.pill = NavLook.get(s).run { !this.on && gestures } && !kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { full() }; kotlinx.coroutines.delay(500) } } } }
         scope.launch { snapshotFlow { listOf(k.pal && awake() && !locked() && !sideways(), k.palSize, k.palX, k.palY, k.pet) }.collect { l -> drop(s, pal); pal = null; if (l[0] as Boolean) pal = Pal(s, k).also { v -> val px = (k.palSize * d).toInt()
             runCatching { float(s, v, px, px, Gravity.TOP or Gravity.LEFT, (s.resources.displayMetrics.widthPixels - px) * k.palX / 100, (k.palY * d).toInt(), k.pet, "pal") } } } }
         scope.launch { snapshotFlow { listOf(k.panel && k.handle && awake() && !locked(), k.right, k.handleAt, k.handleTall, k.handleColor, k.handleClear) }.collect { l -> drop(s, handle); handle = null; if (l[0] as Boolean) handle = Handle(s, k) { panel.show() }.also { v ->
@@ -107,6 +109,8 @@ private class Moves(s: Context, private val k: More, private val run: (String) -
 class Wave(c: Context, private val k: More, private val fake: Boolean = false, private val fixed: Pair<String, String>? = null) : View(c) {
     private val glide = if (fake) Glide() else null; private fun f(key: String, v: Int) = glide?.num(key, v.toFloat()) ?: v.toFloat(); private fun hue(key: String, c: Int) = glide?.color(key, c) ?: c
     private val d = resources.displayMetrics.density; private val p = Paint(1); private val path = Path(); private var at = FloatArray(0); private var last = 0L; private val start = SystemClock.uptimeMillis()
+    private val surf by lazy { Surf() }; private val nav = NavLook.get(c)
+    /** Whether Android's own pill is under here and has to be drawn again on top. */ var pill = false
     init { requestedFrameRate = 60f }
     override fun onDraw(g: Canvas) { val now = SystemClock.uptimeMillis(); val dt = if (last == 0L) .016f else min((now - last) / 1000f, .05f); last = now; val t = (now - start) / 1000f; glide?.tick(now * 1_000_000)
         // More or fewer bars take over the shape the old ones had.
@@ -114,14 +118,21 @@ class Wave(c: Context, private val k: More, private val fake: Boolean = false, p
         repeat(n) { i -> val f = i * 3f / (n - 1); val b = f.toInt().coerceAtMost(2); fun lv(j: Int) = if (fake) (.45f + .4f * sin(t * (2.2f + j) + j * 2)) else Sound.level(j)
             // Bass sits on the left and highs on the right. Neighbours differ a little, so it doesn't move as one block.
             val v = (lv(b) + (lv(b + 1) - lv(b)) * (f - b)) * (.72f + .28f * sin(i * 2.4f + t * 5f)) * f("react", k.react) / 100f; val goal = v.coerceIn(0f, 1f); at[i] += (goal - at[i]) * (1 - exp(-dt * if (goal > at[i]) 26f else 9f)) }
+        if (k.waveMatch) surf.hear(dt) { i -> (if (fake) .45f + .4f * sin(t * (2.2f + i) + i * 2) else Sound.level(i)) }
         val spots = when (fixed?.second ?: k.place) { "top" -> listOf(0); "sides" -> listOf(2, 3); "all" -> listOf(0, 1, 2, 3); else -> listOf(1) }
         spots.forEach { e -> g.save(); val long = if (e < 2) width.toFloat() else height.toFloat()
             val h = height.toFloat()
             when (e) { 0 -> g.scale(1f, -1f, 0f, h / 2); 2 -> { g.rotate(90f); g.translate(0f, -h) }; 3 -> { g.translate(width.toFloat(), h); g.rotate(-90f); g.translate(0f, -h) } }
-            edge(g, long, height.toFloat(), t); g.restore() }
+            edge(g, long, height.toFloat(), t, e); g.restore() }
         if (!still()) postInvalidateOnAnimation() }
+    /** The camera, and the capsule with it, is at the top only while the phone is upright. */
+    private fun sideways() = !fake && width > height
     /** Draws along the bottom of a strip that is [w] long. */
-    private fun edge(g: Canvas, w: Float, h: Float, t: Float) { val n = at.size; val top = f("tall", k.tall).coerceAtLeast(1f) * d; val step = w / n; val one = hue("one", k.waveColor); val two = hue("two", if (k.second == 0) k.waveColor else k.second)
+    private fun edge(g: Canvas, w: Float, h: Float, t: Float, e: Int) { // Only the bottom has space for tall waves. Elsewhere they would cover the capsule and what you read.
+        if (k.waveMatch) { surf.draw(g, nav, w, h, f("tall", k.tall).coerceAtLeast(1f) * d * (if (e == 1) 1f else .32f), t, d, f("react", k.react) / 100f, if (e == 0 && !sideways()) 84 * d else 0f,
+                if ((fixed?.second ?: k.place) == "bottom") f("bend", k.bend) / 100f else -1f, if (fake) 28 * d else rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)?.radius?.toFloat() ?: 0f)
+            if (pill && e == 1) { val (wide, thick, up) = nav.below; val x = w / 2; val y = h - up * d; p.shader = null; p.style = Paint.Style.FILL; p.color = if (bright(nav.capBody)) 0xD9101413.toInt() else 0xE6FFFFFF.toInt(); g.drawRoundRect(x - wide * d / 2, y - thick * d / 2, x + wide * d / 2, y + thick * d / 2, thick * d / 2, thick * d / 2, p) }
+            return }; val n = at.size; val top = f("tall", k.tall).coerceAtLeast(1f) * d; val step = w / n; val one = hue("one", k.waveColor); val two = hue("two", if (k.second == 0) k.waveColor else k.second)
         p.shader = LinearGradient(0f, 0f, w, 0f, one, two, Shader.TileMode.CLAMP); p.alpha = (f("clear", k.clear) * 2.55f).toInt().coerceIn(0, 255); p.style = Paint.Style.FILL
         when (fixed?.first ?: k.shape) {
             "wave" -> { path.rewind(); path.moveTo(0f, h); path.lineTo(0f, h - at[0] * top); for (i in 0 until n - 1) { val x0 = i * w / (n - 1); val x1 = (i + 1) * w / (n - 1); val m = (x0 + x1) / 2; path.cubicTo(m, h - at[i] * top, m, h - at[i + 1] * top, x1, h - at[i + 1] * top) }; path.lineTo(w, h); path.close(); g.drawPath(path, p) }
