@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 package com.glintwork.app
 
+import androidx.compose.ui.unit.sp
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -37,9 +38,10 @@ import kotlinx.coroutines.withContext
 private val EdgeStage = Color(0xFF17483F); private val EdgeMint = Color(0xFF8AD6C2)
 
 /** On and off for modules that need Accessibility. Off and not set up yet leads to the guide. */
-@Composable fun Main(on: Boolean, why: String, guide: String, open: (String) -> Unit, hears: Boolean = true, change: (Boolean) -> Unit) {
+/** The switch of a module that needs the quick setup once. */
+@Composable fun main(on: Boolean, guide: String, open: (String) -> Unit, hears: Boolean = true, alert: String = "", change: (Boolean) -> Unit): Flip {
     val cap = Capsule.get(LocalContext.current); val ready = cap.live && (hears || cap.hears)
-    SwitchCard(on && ready, if (on && ready) "On" else "Off", if (!ready) "Needs a quick setup first" else if (on) why else "", Modifier.rise(1)) { if (!ready) { change(true); open("capsetup/$guide") } else change(it) }
+    return Flip(on && ready, if (!ready) "Needs a quick setup first" else alert) { if (!ready) { change(true); open("capsetup/$guide") } else change(it) }
 }
 fun LazyListScope.about(can: String, project: String, by: String, open: (String) -> Unit) {
     item { Heading("About this module") }
@@ -56,33 +58,34 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
 @Composable fun Amount(title: String, value: Int, range: IntRange, say: String, set: (Int) -> Unit) {
     // A soft tick at both ends and at the value the app came with, so you can feel where it was.
     val buzz = androidx.compose.ui.platform.LocalHapticFeedback.current; var last by remember { mutableStateOf<Int?>(null) }
-    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(6.dp), MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(20.dp, 12.dp)) {
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(title, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleMedium); Text(say, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-        Slider(value.toFloat(), { val v = it.toInt(); if (v != last) { val moved = v != value; last = v; Kept.home = false; set(v)
-            if (moved && (v == range.first || v == range.last || Kept.home)) buzz.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick) } }, Modifier.semantics { contentDescription = title; stateDescription = say }, valueRange = range.first.toFloat()..range.last.toFloat(), onValueChangeFinished = { last = null })
-    } }
+    val c = MaterialTheme.colorScheme
+    val bar: @Composable (Modifier) -> Unit = { mod -> Slider(value.toFloat(), { val v = it.toInt(); if (v != last) { val moved = v != value; last = v; Kept.home = false; set(v)
+            if (moved && (v == range.first || v == range.last || Kept.home)) buzz.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick) } }, mod.semantics { contentDescription = title; stateDescription = say }, valueRange = range.first.toFloat()..range.last.toFloat(), onValueChangeFinished = { last = null }) }
+    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(6.dp), c.surfaceContainer) {
+        // One line: what it is and its value on the left, the slider beside it. With large text the slider goes below.
+        if (!LocalRoomy.current) Row(Modifier.heightIn(min = 56.dp).padding(14.dp, 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Column(Modifier.width(118.dp).clearAndSetSemantics {}) { Text(title, style = MaterialTheme.typography.titleMedium.copy(lineHeight = 18.sp)); Text(say, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            bar(Modifier.weight(1f)) }
+        else Column(Modifier.padding(20.dp, 12.dp)) { FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(title, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleMedium); Text(say, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            bar(Modifier) } }
 }
 
 @Composable fun EdgesScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val x = Extras.get(ctx); val m = MaterialTheme.motionScheme
-    Page("Edge swipes", back, Modifier.growsFrom(route)) {
-        item { // A small phone with the strips where they really are.
-            Surface(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(280.dp).semantics { contentDescription = "Preview of where the strips are" }, RoundedCornerShape(48.dp), EdgeStage) {
-                Box(contentAlignment = Alignment.Center) { BoxWithConstraints(Modifier.size(116.dp, 248.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF0C2A25)).border(2.dp, EdgeMint.copy(.5f), RoundedCornerShape(24.dp))) {
+    val tabs = rememberTabs("Right side", "Left side", "Look", "How and when")
+    Page("Orbit", back, Modifier.growsFrom(route), flip = main(x.edges, "edges", open) { x.edges = it }, sub = "Edge swipes", tabs = tabs, group = x.edgeLook, pin = {
+            Surface(Modifier.rise(0).fillMaxWidth().height(sized(136.dp, 200.dp)).semantics { contentDescription = "Preview of where the strips are" }, RoundedCornerShape(30.dp), EdgeStage) {
+                Box(contentAlignment = Alignment.Center) { BoxWithConstraints(Modifier.padding(vertical = 10.dp).fillMaxHeight().aspectRatio(.6f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0C2A25)).border(2.dp, EdgeMint.copy(.5f), RoundedCornerShape(18.dp))) {
                     listOf(x.left, x.right).forEach { s ->
-                        val h by animateDpAsState(maxHeight * (s.tall / 860f), m.fastSpatialSpec(), label = "h"); val w by animateDpAsState(if (s.on) 9.dp else 0.dp, m.fastSpatialSpec(), label = "w")
+                        val h by animateDpAsState(maxHeight * (s.tall / 860f), m.fastSpatialSpec(), label = "h"); val w by animateDpAsState(if (s.on) 8.dp else 0.dp, m.fastSpatialSpec(), label = "w")
                         val y by animateDpAsState((maxHeight * (s.place / 1000f) - maxHeight * (s.tall / 1720f)), m.fastSpatialSpec(), label = "y")
                         Box(Modifier.align(if (s.id == "right") Alignment.TopEnd else Alignment.TopStart).offset(y = y).padding(horizontal = 5.dp).size(w.coerceAtLeast(0.dp), h.coerceAtLeast(0.dp)).then(if (x.stripMatch) Modifier.background(Color(NavLook.get(ctx).body), CircleShape).border(1.5.dp, Color(NavLook.get(ctx).hue), CircleShape) else Modifier.background(Amber, CircleShape)))
                     }
                 } }
             }
-        }
-        item { Main(x.edges, if (x.stripBy == "hold") "Hold a strip, or slide along it" else "Swipe in from a strip, or slide along it", "edges", open) { x.edges = it } }
-        item { Column { Heading("How to use a strip"); Choices(listOf("hold" to "Press and hold", "swipe" to "Swipe in"), x.stripBy) { x.stripBy = it }
-            Note(if (x.stripBy == "hold") "A quick swipe still goes back, just like everywhere else." else "On a strip, your swipe replaces Android's back swipe. Back still works above and below it.", whole = true) } }
-        listOf(x.right to "Right side", x.left to "Left side").forEach { (s, name) ->
-            item { Heading(name) }
-            item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    }) {
+        listOf(x.right to "Right side", x.left to "Left side").forEach { (s, name) -> if (tabs.on(name)) {
+            item { Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Toggle(0, if (s.on) 6 else 1, "Use this side", if (s.on) "A strip near the edge" else "Off", if (s === x.left) Icons.swipeLeft else Icons.swipe, s.on) { s.on = it }
                 if (s.on) {
                     Pick(1, 6, if (x.stripBy == "hold") "Press and hold" else "Swipe in", actName(ctx, s.act), Icons.next) { open("act/${s.id}") }
@@ -93,25 +96,30 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
                     Amount("Length", s.tall, 80..200, "${(s.tall - 80) * 100 / 120}%") { s.tall = it }
                 }
             } }
-            if (s.on) item { Column { Heading("$name: slide along it"); Choices(listOf("volume" to "Volume", "bright" to "Brightness", "acts" to "Two actions", "none" to "Nothing"), s.to) { s.to = it }; if (s.to == "bright" && Link.helper == null) Note("Brightness needs the helper. Start it from Settings in PXLnation.") } }
-        }
-        item { Heading("How it looks") }
-        item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 4, "Show the strips", if (x.seen) "A thin line on the edge" else "Hidden until you touch them", Icons.light, x.seen) { x.seen = it }
-            Toggle(1, 4, "Match the navigation pill", if (x.stripMatch) "Its color and a soft glow" else "Off, so the strips have their own color", Icons.heart, x.stripMatch) { x.stripMatch = it }
+            if (s.on) item { Column { Heading("Slide along it"); Choices(listOf("volume" to "Volume", "bright" to "Brightness", "acts" to "Two actions", "none" to "Nothing"), s.to) { s.to = it }; if (s.to == "bright" && Link.helper == null) Note("Brightness needs the helper. Start it from Settings in PXLnation.") } }
+        } }
+        if (tabs.on("Look")) {
+        item { Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 4, "Show the strips", if (x.seen) "A thin line on the edge" else "Hidden until you touch them", Icons.light, x.seen) { x.seen = it }
+            Toggle(1, 4, "Match Skyline", if (x.stripMatch) "Its color and a soft glow" else "Off, so the strips have their own color", Icons.heart, x.stripMatch) { x.stripMatch = it }
             Toggle(2, 4, "Glitter", "The same as on the capsule and the pill. Uses a little more battery", Icons.light, x.stripSparkle) { x.stripSparkle = it }
             Toggle(3, 4, "Lens", "The strip bulges around your finger while you use it", Icons.search, x.stripLens) { x.stripLens = it } } }
         if (x.seen && !x.stripMatch) item { ColorPick("Color", x.stripColor, null) { x.stripColor = it } }
-        item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
+        if (x.stripLens || x.seen) item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
             if (x.stripLens) Amount("Lens strength", x.lensForce, 0..100, if (x.lensForce < 34) "Soft" else if (x.lensForce > 84) "Strong" else "Normal") { x.lensForce = it }
             if (x.seen) { Amount("Thickness", x.thick, 2..12, "${x.thick}") { x.thick = it }; Amount("Opacity", x.stripAlpha, 10..100, "${x.stripAlpha}%") { x.stripAlpha = it } }
+             } }
+        looks(x.edgeLook) }
+        if (tabs.on("How and when")) {
+        item { Column { Heading("How to use a strip"); Choices(listOf("hold" to "Press and hold", "swipe" to "Swipe in"), x.stripBy) { x.stripBy = it }
+            Note(if (x.stripBy == "hold") "A quick swipe still goes back, just like everywhere else." else "On a strip, your swipe replaces Android's back swipe. Back still works above and below it.", whole = true) } }
+        item { Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
             Amount("Touch area", x.touchWide, 12..48, "${x.touchWide}") { x.touchWide = it }
             if (x.stripBy != "hold") Amount("Swipe distance", x.reach, 12..70, if (x.reach < 22) "Short" else if (x.reach > 45) "Long" else "Normal") { x.reach = it } } }
         item { VibePick("Vibration", x.stripBuzz) { x.stripBuzz = it } }
         item { Heading("When") }
         item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "When the phone is sideways", "", Icons.loop, x.stripSide) { x.stripSide = it }; Pick(1, 2, "Which apps", x.stripApps.say, Icons.grid) { open("rules/strip") } } }
-        looks(x.edgeLook)
         item { Text("Strips hide on the lock screen.", Modifier.padding(8.dp, 16.dp, 8.dp, 0.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-        about("Only touches on the strips. It can't read your screen.", "Edge Action (formerly EdgeVolume)", "By sudoflash01, GPLv3", open)
+        about("Only touches on the strips. It can't read your screen.", "Edge Action (formerly EdgeVolume)", "By sudoflash01, GPLv3", open) }
     }
 }
 
@@ -135,27 +143,23 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
 
 val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0xFF3FD6B4.toInt() to "Mint", 0xFF6FA8FF.toInt() to "Blue", 0xFFFF7A66.toInt() to "Coral", 0xFFC58BFF.toInt() to "Violet", -1 to "White")
 @Composable fun GlowScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
-    val x = Extras.get(LocalContext.current); val cap = Capsule.get(LocalContext.current); val k = x.glowLook; val more = rememberMore()
+    val x = Extras.get(LocalContext.current); val cap = Capsule.get(LocalContext.current); val k = x.glowLook; val tabs = rememberTabs("Look", "Shape", "When")
     fun show() { if (cap.live) { x.flashColor = 0; x.flashes++ } }
     // The real edge shows each change, once you pause.
     LaunchedEffect(Unit) { snapshotFlow { k.g.write().toString() }.drop(1).collectLatest { kotlinx.coroutines.delay(350); show() } }
-    Page("Edge lighting", back, Modifier.growsFrom(route)) {
-        item { GlowPreview(k) }
-        item { Main(x.glow, "The edge lights up when a notification arrives", "glow", open, false) { x.glow = it } }
-        if (x.glow) item { Column(Modifier.rise(2).padding(top = 12.dp), Arrangement.spacedBy(3.dp)) { val n = if (x.glowDark) 3 else 2
-            Toggle(0, n, "Light on the lock screen", "While the screen is on but still locked", Icons.lock, x.glowLocked) { x.glowLocked = it }
-            Toggle(1, n, "Light a dark screen", "When the screen is off, only the light shows, then it goes dark again", Icons.moon, x.glowDark) { x.glowDark = it }
-            if (x.glowDark) Pick(2, 3, "Dark screen options", "How long, how bright, and when it stays dark", Icons.gear) { open("dark/row") } } }
-        if (cap.live) item { Button({ show() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Try it now", style = MaterialTheme.typography.titleMedium) } }
+    Page("Flare", back, Modifier.growsFrom(route), flip = main(x.glow, "glow", open, false) { x.glow = it }, sub = "Edge lighting", tabs = tabs, group = k.g, pin = { GlowPreview(k) }) {
+        if (tabs.on("Look")) {
         item { Column(Modifier.rise(3)) { Heading("Movement"); Choices(GlowMoves, k.move) { k.move = it } } }
         item { Column(Modifier.rise(3)) { Heading("Surface"); Choices(Surfaces, k.kind) { k.kind = it } } }
         if (k.kind != "line") item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("How far it reaches in", k.deep, 12..120, "${k.deep}") { k.deep = it }; if (k.kind == "sparkle") { Amount("How many sparkles", k.much, 10..100, "${k.much}%") { k.much = it }; Amount("Sparkle size", k.grain, 8..50, "${k.grain / 10f}") { k.grain = it } } } }
         item { Box(Modifier.rise(4)) { ColorPick("Color", k.color, "App's own color") { k.color = it } } }
+        if (cap.live) item { Button({ show() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Try it now", style = MaterialTheme.typography.titleMedium) } }
+        looks(k.g) }
+        if (tabs.on("Shape")) {
         item { Heading("Size and speed", Modifier.rise(5)) }
         item { Column(Modifier.rise(6).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
             if (k.kind != "soft") Amount(if (k.kind == "line") "Width" else "Bright edge", k.wide, 1..16, "${k.wide}") { k.wide = it }; if (k.kind == "line") Amount("Glow", k.soft, 0..100, if (k.soft == 0) "None" else "${k.soft}%") { k.soft = it }
             Amount("Brightness", k.level, 20..100, "${k.level}%") { k.level = it }; Amount("Speed", k.speed, 50..200, "${k.speed}%") { k.speed = it } } }
-        more(more) {
             item { Column { Heading("Where"); Choices(listOf("all" to "All around", "sides" to "Sides", "top" to "Top", "bottom" to "Bottom"), k.where) { k.where = it } } }
             item { ColorPick("Blend into", k.second, "One color only") { k.second = it } }
             item { Heading("Fine tuning") }
@@ -163,20 +167,22 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
                 if (k.move == "run" || k.move == "comet") Amount("Length of the light", k.long, 0..100, "${k.long}%") { k.long = it }
                 Amount("Times", k.times, 1..5, "${k.times}") { k.times = it }; Amount("Distance from the edge", k.inset, 0..24, "${k.inset}") { k.inset = it }
                 Amount("Corners", k.round, 0..80, if (k.round == 0) "Match the screen" else "${k.round}") { k.round = it } } }
-            item { Heading("Apps") }
-            item { Pick(0, 1, "Which apps", x.glowApps.say, Icons.grid) { open("rules/glow") } }
         }
-        looks(k.g)
+        if (tabs.on("When")) {
+        item { Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(3.dp)) { val n = if (x.glowDark) 3 else 2
+            Toggle(0, n, "Light on the lock screen", "While the screen is on but still locked", Icons.lock, x.glowLocked) { x.glowLocked = it }
+            Toggle(1, n, "Light a dark screen", "When the screen is off, only the light shows, then it goes dark again", Icons.moon, x.glowDark) { x.glowDark = it }
+            if (x.glowDark) Pick(2, 3, "Dark screen options", "How long, how bright, and when it stays dark", Icons.gear) { open("dark/row") } } }
+            item { Column(Modifier.padding(top = 3.dp)) { Pick(0, 1, "Which apps", x.glowApps.say, Icons.grid) { open("rules/glow") } } }
         item { Text("It lights only for notifications that make a sound or pop up. Do Not Disturb keeps it dark.", Modifier.padding(8.dp, 16.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-        about("That a notification arrived, and its app's color. Nothing is saved or sent.", "Essentials", "By Sameera Sandakelum and contributors, MIT", open)
+        about("That a notification arrived, and its app's color. Nothing is saved or sent.", "Essentials", "By Sameera Sandakelum and contributors, MIT", open) }
     }
 }
 /** The edge light while the screen is off. */
 @Composable fun DarkScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val c = LocalContext.current; val x = Extras.get(c); val live = Capsule.get(c).live
-    Page("Dark screen options", back, Modifier.growsFrom(route)) {
-        item { SwitchCard(x.glowDark, if (x.glowDark) "On" else "Off", if (x.glow) "" else "Edge lighting is off, so nothing lights up", Modifier.rise(1)) { x.glowDark = it } }
-        if (live) item { Column(Modifier.rise(2).padding(top = 12.dp)) { Button({ DarkLight.preview(c) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Try it with the screen off", style = MaterialTheme.typography.titleMedium) }; Note("This locks your phone. The light follows a moment later.") } }
+    Page("Dark screen options", back, Modifier.growsFrom(route), sub = "Flare", flip = Flip(x.glowDark, if (x.glow) "" else "Flare is off, so nothing lights up") { x.glowDark = it }) {
+        if (live) item { Column(Modifier.rise(2).padding(top = 12.dp)) { Button({ DarkLight.preview(c) }, modifier = Modifier.fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Try it with the screen off", style = MaterialTheme.typography.titleMedium) }; Note("This locks your phone. The light follows a moment later.") } }
         item { Heading("The light", Modifier.rise(3)) }
         item { Column(Modifier.rise(4).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
             Amount("How long", x.darkFor, 0..15, if (x.darkFor == 0) "As usual" else "${x.darkFor} s") { x.darkFor = it }
@@ -188,7 +194,7 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
             Toggle(1, 3, "Without a charger", "Lights only while the phone is charging", Icons.bolt, x.darkPlugged) { x.darkPlugged = it }
             Pick(2, 3, "Apps that may light it", x.darkApps.say, Icons.grid) { open("rules/dark") } } }
         item { Box(Modifier.padding(top = 12.dp)) { Hours("While you sleep", if (x.darkQuiet) "The screen stays dark between these times" else "", x.darkQuiet, x.darkFrom, x.darkUntil, { x.darkQuiet = it }, { x.darkFrom = it }, { x.darkUntil = it }) } }
-        item { Note("It also stays dark in Battery Saver, during calls and alarms, and for anything Do Not Disturb hides. Movement, color and width come from the Edge lighting page. A touch ends the light.") }
+        item { Note("It also stays dark in Battery Saver, during calls and alarms, and for anything Do Not Disturb hides. Movement, color and width come from the Flare page. A touch ends the light.") }
         looks(x.darkLook)
     }
 }
@@ -198,8 +204,8 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
     // Each new movement starts from its beginning. A new speed carries on from where the light is.
     LaunchedEffect(k.move) { if (moves) { var rest = 0f; t.floatValue = 0f; while (true) withFrameNanos { val dt = glide.tick(it); clock.floatValue = (clock.floatValue + dt) % 600f; if (rest > 0f) { rest -= dt; if (rest <= 0f) t.floatValue = 0f } else { t.floatValue = (t.floatValue + dt * 1000f / k.total).coerceAtMost(1f); if (t.floatValue >= 1f) rest = .5f } } } }
     val d = androidx.compose.ui.platform.LocalDensity.current.density
-    Surface(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(280.dp).semantics { contentDescription = "Preview of the edge light" }, RoundedCornerShape(48.dp), EdgeStage) { Box(contentAlignment = Alignment.Center) {
-        Blend(Triple(k.kind, k.move, k.where), Modifier.size(156.dp, 248.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF07120F))) { now -> val painter = remember(d) { GlowPainter(k, d * .5f, glide, now) }
+    Surface(Modifier.rise(0).fillMaxWidth().height(sized(136.dp, 200.dp)).semantics { contentDescription = "Preview of the edge light" }, RoundedCornerShape(30.dp), EdgeStage) { Box(contentAlignment = Alignment.Center) {
+        Blend(Triple(k.kind, k.move, k.where), Modifier.padding(vertical = 8.dp).fillMaxHeight().aspectRatio(1.9f).clip(RoundedCornerShape(24.dp)).background(Color(0xFF07120F))) { now -> val painter = remember(d) { GlowPainter(k, d * .5f, glide, now) }
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { val at = t.floatValue; painter.clock = clock.floatValue
                 drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, glide.num("round", (if (k.round > 0) k.round.dp * .5f else 28.dp).toPx()).coerceAtLeast(0f), at, glide.color("color", if (k.color != 0) k.color else 0xFFFFC23D.toInt()), !moves) } } }
     } }
@@ -207,8 +213,7 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
 
 @Composable fun KeysScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val x = Extras.get(ctx)
-    Page("Button remap", back, Modifier.growsFrom(route)) {
-        item { Main(x.keys, "Hold a volume button to use it", "keys", open) { x.keys = it } }
+    Page("Button remap", back, Modifier.growsFrom(route), flip = main(x.keys, "keys", open) { x.keys = it }) {
         item { Heading("Hold", Modifier.rise(2)) }
         item { Column(Modifier.rise(3), Arrangement.spacedBy(3.dp)) {
             Pick(0, 2, "Volume up", actName(ctx, x.up), Icons.up) { open("act/up") }; Pick(1, 2, "Volume down", actName(ctx, x.down), Icons.down) { open("act/down") } } }
@@ -223,8 +228,7 @@ val GlowColors = listOf(0 to "App's own color", 0xFFFFC23D.toInt() to "Amber", 0
 }
 @Composable fun StepsScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val x = Extras.get(LocalContext.current)
-    Page("Volume steps", back, Modifier.growsFrom(route)) {
-        item { Main(x.steps, "Bigger or smaller steps for the volume buttons", "steps", open) { x.steps = it } }
+    Page("Volume steps", back, Modifier.growsFrom(route), flip = main(x.steps, "steps", open) { x.steps = it }) {
         item { Heading("Steps per press", Modifier.rise(2)) }
         item { Column(Modifier.rise(3).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Phone speaker", x.stepSize, 1..10, "${x.stepSize}") { x.stepSize = it }
             Amount("Headphones", x.stepPhones, 0..10, if (x.stepPhones == 0) "Same as the speaker" else "${x.stepPhones}") { x.stepPhones = it } } }

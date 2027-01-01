@@ -91,11 +91,12 @@ private object Recent {
 /** Choices side by side. As many in a row as fit without cutting a word, shared out evenly, so none is left alone on a line. */
 @Composable fun <T> Choices(options: List<Pair<T, String>>, now: T, modifier: Modifier = Modifier, enabled: Boolean = true, pick: (T) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val style = MaterialTheme.typography.labelLarge; val measure = rememberTextMeasurer(); val dens = LocalDensity.current; val names = options.map { it.second }
-    val widest = remember(names, style, dens) { with(dens) { names.maxOf { measure.measure(it, style, maxLines = 1).size.width }.toDp() } + 26.dp }
-    val across = ((maxWidth + 8.dp) / (widest + 8.dp)).toInt().coerceIn(1, 3); val rows = (options.size + across - 1) / across; val short = options.size / rows; val extra = options.size % rows
+    val widest = remember(names, style, dens) { with(dens) { names.maxOf { measure.measure(it, style, maxLines = 1).size.width }.toDp() } + 26.dp }; val gap = sized(4.dp, 8.dp)
+    val across = ((maxWidth + gap) / (widest + gap)).toInt().coerceIn(1, if (LocalRoomy.current) 3 else 4); val rows = (options.size + across - 1) / across; val short = options.size / rows; val extra = options.size % rows
     var at = 0; val lines = List(rows) { r -> val n = short + if (r < extra) 1 else 0; options.subList(at, at + n).also { at += n } }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { lines.forEach { line -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { line.forEach { (v, name) ->
-        ToggleButton(now == v, { pick(v) }, Modifier.weight(1f).heightIn(min = 56.dp).semantics { role = Role.RadioButton }, enabled = enabled, contentPadding = PaddingValues(12.dp, 8.dp)) { Text(name, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, style = style) } } } } }
+    // A small button still takes 48 dp to the touch, which also leaves the gap between two rows.
+    Column(verticalArrangement = Arrangement.spacedBy(sized(0.dp, 8.dp))) { lines.forEach { line -> Row(horizontalArrangement = Arrangement.spacedBy(gap)) { line.forEach { (v, name) ->
+        ToggleButton(now == v, { pick(v) }, Modifier.weight(1f).heightIn(min = sized(40.dp, 56.dp)).semantics { role = Role.RadioButton }, enabled = enabled, contentPadding = PaddingValues(12.dp, sized(4.dp, 8.dp))) { Text(name, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, style = style) } } } } }
 }
 
 @Composable fun VibePick(title: String, now: Int, set: (Int) -> Unit) { val c = LocalContext.current
@@ -108,10 +109,10 @@ private object Recent {
     var mixing by remember { mutableStateOf(false) }
     val shown = listOfNotNull(auto?.let { 0 to it }) + ready + more.map { it to "Recent color" } + if (now != 0 && ready.none { it.first == now } && now !in more) listOf(now to "Your color") else emptyList()
     Column {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) { Heading(title); Text(shown.firstOrNull { it.first == now }?.second.orEmpty(), Modifier.padding(8.dp, 12.dp), c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
-        // Even rows of up to 7, and the mixer always comes last.
-        val count = shown.size + 1; val rows = (count + 6) / 7; val across = (count + rows - 1) / rows
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { (0 until count).chunked(across).forEach { line -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { line.forEach { i -> val at = Modifier.weight(1f).height(52.dp)
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) { Heading(title); Text(shown.firstOrNull { it.first == now }?.second.orEmpty(), Modifier.padding(8.dp, sized(7.dp, 12.dp)), c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+        // Even rows, and the mixer always comes last.
+        val most = if (LocalRoomy.current) 7 else 8; val count = shown.size + 1; val rows = (count + most - 1) / most; val across = (count + rows - 1) / rows
+        Column(verticalArrangement = Arrangement.spacedBy(sized(4.dp, 8.dp))) { (0 until count).chunked(across).forEach { line -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(sized(4.dp, 6.dp))) { line.forEach { i -> val at = Modifier.weight(1f).height(sized(48.dp, 52.dp)).padding(vertical = sized(2.dp, 0.dp))
             if (i == count - 1) Box(at.clip(if (mixing) RoundedCornerShape(16.dp) else CircleShape).background(Brush.sweepGradient(hues)).clickable { mixing = !mixing }.semantics { role = Role.Button; contentDescription = "Mix any color" }, Alignment.Center) {
                 CompositionLocalProvider(LocalContentColor provides Color(0xFF10211D)) { LineIcon(Icons.drop) } }
             else { val (v, name) = shown[i]; val on = v == now && !mixing; val round by androidx.compose.animation.core.animateDpAsState(if (on) 14.dp else 26.dp, m.fastSpatialSpec(), label = "pick"); val shape = RoundedCornerShape(round.coerceAtLeast(0.dp))
@@ -129,7 +130,7 @@ fun bright(v: Int) = Color(v).let { .299f * it.red + .587f * it.green + .114f * 
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(start, it) } }
     var h by remember { mutableFloatStateOf(hsv[0]) }; var s by remember { mutableFloatStateOf(hsv[1]) }; var v by remember { mutableFloatStateOf(hsv[2]) }
     fun now() = Color.hsv(h.coerceIn(0f, 360f), s, v).toArgb()
-    Surface(Modifier.padding(top = 12.dp).fillMaxWidth(), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(20.dp, 16.dp), Arrangement.spacedBy(4.dp)) {
+    Surface(Modifier.padding(top = 12.dp).fillMaxWidth(), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(sized(16.dp, 20.dp), sized(10.dp, 16.dp)), Arrangement.spacedBy(sized(0.dp, 4.dp))) {
         Bar("Color", h, 0f..359f, hues, { h = it; if (s < .05f) s = .8f; if (v < .2f) v = 1f; set(now()) }) { done(now()) }
         Bar("Strength", s, 0f..1f, listOf(Color.hsv(h, 0f, v), Color.hsv(h, 1f, v)), { s = it; set(now()) }) { done(now()) }
         Bar("Brightness", v, .1f..1f, listOf(Color.hsv(h, s, .1f), Color.hsv(h, s, 1f)), { v = it; set(now()) }) { done(now()) }
@@ -145,7 +146,7 @@ fun bright(v: Int) = Color(v).let { .299f * it.red + .587f * it.green + .114f * 
 /** Everything beyond the first few options stays folded away. */
 fun LazyListScope.more(open: MutableState<Boolean>, content: LazyListScope.() -> Unit) {
     item(key = "more") { val turn by animateFloatAsState(if (open.value) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "more")
-        FilledTonalButton({ open.value = !open.value }, modifier = Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) {
+        FilledTonalButton({ open.value = !open.value }, modifier = Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = tall(56.dp)), shapes = ButtonDefaults.shapes()) {
             Text(if (open.value) "Fewer options" else "More options", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Box(Modifier.graphicsLayer { rotationZ = turn }) { LineIcon(Icons.down) } } }
     if (open.value) content()
 }
@@ -163,7 +164,7 @@ fun LazyListScope.looks(g: Group) {
                     Blob(MaterialShapes.Cookie7Sided, 48.dp, if (g.isNow(k)) Amber else c.secondaryContainer, if (g.isNow(k)) OnAmber else c.onSecondaryContainer, it) { LineIcon(if (g.isNow(k)) Icons.check else Icons.heart, 22.dp) } } }
                 SegmentRow(n - 1, n, "Save this look", "Keep it under a name", onClick = { name = "Look ${g.names.size + 1}"; naming = true }) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.secondaryContainer, c.onSecondaryContainer, it) { LineIcon(Icons.down, 22.dp) } }
             }
-            if (g.changed || g.canUndo) OutlinedButton({ if (g.canUndo) g.undo() else g.reset() }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text(if (g.canUndo) "Undo reset" else "Reset these options") }
+            if (g.changed || g.canUndo) OutlinedButton({ if (g.canUndo) g.undo() else g.reset() }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(56.dp)), shapes = ButtonDefaults.shapes()) { Text(if (g.canUndo) "Undo reset" else "Reset these options") }
         }
         if (naming) AlertDialog({ naming = false }, { TextButton({ g.save(name.trim()); naming = false }, enabled = name.isNotBlank(), shapes = ButtonDefaults.shapes()) { Text("Save") } }, dismissButton = { TextButton({ naming = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") } },
             title = { Text("Name this look") }, text = { OutlinedTextField(name, { name = it.take(30) }, singleLine = true, label = { Text("Name") }) })

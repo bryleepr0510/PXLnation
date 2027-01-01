@@ -36,7 +36,7 @@ import kotlin.concurrent.thread
                 }
                 if (s == Stage.Loading) { val at by animateFloatAsState(u.progress, m.defaultSpatialSpec()); LinearWavyProgressIndicator({ at.coerceIn(0f, 1f) }, Modifier.fillMaxWidth()) } else if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                 if (r != null && !allowed) Text("First let PXLnation install its own updates. Turn on the switch on the next page, then come back.", style = MaterialTheme.typography.bodyMedium)
-                Button({ if (r == null) thread { u.look() } else if (!allowed) allow() else thread { if (s != Stage.Problem || u.look()) u.get() } }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = !busy, shapes = ButtonDefaults.shapes()) {
+                Button({ if (r == null) thread { u.look() } else if (!allowed) allow() else thread { if (s != Stage.Problem || u.look()) u.get() } }, modifier = Modifier.fillMaxWidth().heightIn(min = tall(56.dp)), enabled = !busy, shapes = ButtonDefaults.shapes()) {
                     Text(if (r == null) "Check now" else if (!allowed) "Allow updates" else if (s == Stage.Problem) "Try again" else "Update now", style = MaterialTheme.typography.titleMedium) }
             } } }
         if (!r?.notes.isNullOrBlank()) { item { Heading("What's new") }; item { Text(r!!.notes.replace(Regex("(?m)^#+ *|\\*\\*"), "").replace(Regex("(?m)^[-*] "), "• ").trim(), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyLarge) } }

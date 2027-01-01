@@ -272,18 +272,18 @@ class PairService : Service() {
 class RecoverService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
-        startForeground(1, Wireless.note(this, "Starting HiLight again", "One moment").build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        startForeground(1, Wireless.note(this, "Starting Pulsar again", "One moment").build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         thread {
             var trouble = Wireless.startHelper(this, 20_000)
             if (trouble == Wireless.OFF) {
                 val open = PendingIntent.getActivity(this, 2, Wireless.settings(this), PendingIntent.FLAG_IMMUTABLE)
-                getSystemService(NotificationManager::class.java).notify(1, Wireless.note(this, "Turn on Wireless debugging to resume HiLight", "Connect to Wi-Fi, tap here and switch it on. The rest happens by itself.").setContentIntent(open).setAutoCancel(false).build())
+                getSystemService(NotificationManager::class.java).notify(1, Wireless.note(this, "Turn on Wireless debugging to resume Pulsar", "Connect to Wi-Fi, tap here and switch it on. The rest happens by itself.").setContentIntent(open).setAutoCancel(false).build())
                 val end = SystemClock.elapsedRealtime() + 10 * 60_000
                 while (trouble == Wireless.OFF && SystemClock.elapsedRealtime() < end) { Thread.sleep(1000); trouble = Wireless.startHelper(this, 10_000) }
             }
             Link.log("recovery=${trouble ?: "ok"}")
             stopForeground(STOP_FOREGROUND_REMOVE)
-            if (trouble != null) getSystemService(NotificationManager::class.java).notify(2, Wireless.note(this, "HiLight is still off", "Tap here to fix it in PXLnation. $trouble").build())
+            if (trouble != null) getSystemService(NotificationManager::class.java).notify(2, Wireless.note(this, "Pulsar is still off", "Tap here to fix it in PXLnation. $trouble").build())
             stopSelf()
         }
         return START_NOT_STICKY

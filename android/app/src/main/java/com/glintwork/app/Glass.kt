@@ -105,7 +105,7 @@ half4 main(float2 p) {
 }"""
 
 @Composable fun GlassScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val k = GlassLook.get(LocalContext.current); val c = MaterialTheme.colorScheme
-    Page("Glass edge", back, Modifier.growsFrom(route)) {
+    Page("Glass edge", back, Modifier.growsFrom(route), flip = main(k.on, "edgeglass", open, alert = if (Link.helper == null) "Needs the helper to bend other apps" else "") { k.on = it }) {
         gate(Link.helper != null, false, "edgeglass", open)
         item { val pane = remember { RuntimeShader(PANE) }; val m = MaterialTheme.motionScheme
             val wide by animateFloatAsState(k.wide.toFloat(), m.defaultSpatialSpec()); val force by animateFloatAsState(k.force / 100f, m.defaultSpatialSpec())
@@ -118,7 +118,6 @@ half4 main(float2 p) {
                         Box(Modifier.size(40.dp).clip(CircleShape).background(if (i % 2 == 0) c.primary else c.tertiary))
                         Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Box(Modifier.width(120.dp).height(10.dp).clip(CircleShape).background(c.onSurface)); Box(Modifier.width(180.dp).height(8.dp).clip(CircleShape).background(c.outlineVariant)) }
                         Box(Modifier.size(28.dp).clip(RoundedCornerShape(10.dp)).background(c.tertiaryContainer)) } } } } }
-        item { Main(k.on, if (Link.helper == null) "Needs the helper to bend other apps" else "The sides bend what passes under them", "edgeglass", open) { k.on = it } }
         item { Column { Heading("Where"); Choices(listOf("both" to "Both sides", "left" to "Left", "right" to "Right"), k.side) { k.side = it } } }
         item { Sliders { Amount("Width", k.wide, 16..48, "${k.wide}") { k.wide = it }; Amount("Strength", k.force, 15..65, "${k.force}%") { k.force = it } } }
         item { Column { Heading("When"); Pick(0, 1, "Which apps", k.apps.say, Icons.grid) { open("rules/edgeglass") } } }

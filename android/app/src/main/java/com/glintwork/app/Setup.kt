@@ -52,9 +52,9 @@ import kotlin.concurrent.thread
 
 /** Something is switched on but can't work until Android allows it. */
 @Composable fun MissingCard(what: String, who: String, modifier: Modifier = Modifier, open: () -> Unit) { val c = MaterialTheme.colorScheme
-    SpringCard(List(4) { 36.dp }, c.tertiaryContainer, modifier.fillMaxWidth(), c.onTertiaryContainer, open) { pressed ->
-        Row(Modifier.heightIn(min = 72.dp).padding(16.dp, 14.dp, 20.dp, 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Blob(MaterialShapes.Cookie6Sided, 44.dp, c.tertiary, c.onTertiary, pressed) { LineIcon(Icons.shield, 22.dp) }
+    SpringCard(List(4) { 30.dp }, c.tertiaryContainer, modifier.fillMaxWidth(), c.onTertiaryContainer, open) { pressed ->
+        Row(Modifier.heightIn(min = sized(60.dp, 72.dp)).padding(14.dp, sized(8.dp, 14.dp), 18.dp, sized(8.dp, 14.dp)), Arrangement.spacedBy(sized(12.dp, 16.dp)), Alignment.CenterVertically) {
+            Blob(MaterialShapes.Cookie6Sided, sized(38.dp, 44.dp), c.tertiary, c.onTertiary, pressed) { LineIcon(Icons.shield, 22.dp) }
             Column(Modifier.weight(1f)) { Text("$who isn't finished", style = MaterialTheme.typography.titleMedium); Text("$what is still off. Tap to allow it", style = MaterialTheme.typography.bodyMedium) }
             LineIcon(Icons.next, 20.dp)
         } }
@@ -68,14 +68,14 @@ import kotlin.concurrent.thread
     val paired = remember(on) { mutableStateOf(false) }
     val context = LocalContext.current
     LaunchedEffect(on) { paired.value = Wireless.paired(context) }
-    SpringCard(List(4) { 36.dp }, c.secondaryContainer, modifier.fillMaxWidth(), c.onSecondaryContainer, open) { pressed ->
-        Row(Modifier.heightIn(min = 72.dp).padding(16.dp, 14.dp, 20.dp, 14.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Blob(MaterialShapes.Cookie9Sided, 44.dp, c.primary, c.onPrimary, pressed) {
+    SpringCard(List(4) { 30.dp }, c.secondaryContainer, modifier.fillMaxWidth(), c.onSecondaryContainer, open) { pressed ->
+        Row(Modifier.heightIn(min = sized(60.dp, 72.dp)).padding(14.dp, sized(8.dp, 14.dp), 18.dp, sized(8.dp, 14.dp)), Arrangement.spacedBy(sized(12.dp, 16.dp)), Alignment.CenterVertically) {
+            Blob(MaterialShapes.Cookie9Sided, sized(38.dp, 44.dp), c.primary, c.onPrimary, pressed) {
                 AnimatedContent(on, transitionSpec = { scaleIn(m.fastSpatialSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "state") { LineIcon(if (it) Icons.check else Icons.wifi, 22.dp) }
             }
             Column(Modifier.weight(1f)) {
                 Text(if (on) "Helper is running" else if (paired.value) "Helper is not running" else "Set up the helper", style = MaterialTheme.typography.titleMedium)
-                Text(if (on) (if (light.glowing) "HiLight is using it" else "Ready when a module needs it") else if (paired.value) "Tap to start it again" else if (light.has == HiLight.Has.No) "Optional. Per-app volume needs it." else "HiLight and per-app volume need it. Takes about 2 minutes.", style = MaterialTheme.typography.bodyMedium)
+                Text(if (on) (if (light.glowing) "Pulsar is using it" else "Ready when a module needs it") else if (paired.value) "Tap to start it again" else if (light.has == HiLight.Has.No) "Optional. Per-app volume needs it." else "Pulsar and per-app volume need it. Takes about 2 minutes.", style = MaterialTheme.typography.bodyMedium)
             }
             LineIcon(Icons.next, 20.dp)
         }
@@ -103,8 +103,8 @@ private class Now(val title: String, val text: String, val button: String, val a
 /** Shown instead of the steps, so nobody goes through setup for a feature their phone doesn't have. */
 @Composable private fun NotNeeded(route: String, back: () -> Unit, anyway: () -> Unit) = Page("No setup needed", back, Modifier.growsFrom(route), foot = {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = anyway, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Set up anyway", textAlign = TextAlign.Center) }
-        Button(onClick = back, modifier = Modifier.weight(1.7f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Go back", style = MaterialTheme.typography.titleMedium) }
+        FilledTonalButton(onClick = anyway, modifier = Modifier.weight(1f).heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Set up anyway", textAlign = TextAlign.Center) }
+        Button(onClick = back, modifier = Modifier.weight(1.7f).heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Go back", style = MaterialTheme.typography.titleMedium) }
     }
 }) {
     item { Hero(false, Icons.light, Modifier.rise(0)) }
@@ -206,8 +206,8 @@ private class Now(val title: String, val text: String, val button: String, val a
     Page(if (running) "All set" else if (resume) "Start the helper" else "Pair your phone", back, Modifier.growsFrom(route), foot = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val (other, does) = when { stage == Stage.Developer && !bounced -> "It's already on" to { Wireless.saidDeveloper = true }; stage == Stage.Start || resume && Wireless.problem.isNotEmpty() -> "Pair again" to { Wireless.problem = ""; again = true }; else -> "Not now" to back }
-            if (!running) FilledTonalButton(onClick = does, modifier = Modifier.weight(1f).heightIn(min = 64.dp), enabled = !busy && !checking, shapes = ButtonDefaults.shapes()) { Text(other, textAlign = TextAlign.Center) }
-            Button(onClick = now.act, modifier = Modifier.weight(1.7f).heightIn(min = 64.dp), enabled = !busy && !checking, shapes = ButtonDefaults.shapes()) { Text(if (checking) "Checking" else now.button, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
+            if (!running) FilledTonalButton(onClick = does, modifier = Modifier.weight(1f).heightIn(min = tall(64.dp)), enabled = !busy && !checking, shapes = ButtonDefaults.shapes()) { Text(other, textAlign = TextAlign.Center) }
+            Button(onClick = now.act, modifier = Modifier.weight(1.7f).heightIn(min = tall(64.dp)), enabled = !busy && !checking, shapes = ButtonDefaults.shapes()) { Text(if (checking) "Checking" else now.button, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
         }
     }) {
         val at = steps.indexOf(stage)
@@ -230,7 +230,7 @@ private class Now(val title: String, val text: String, val button: String, val a
                 Step(0, 4, null, true, "The helper is running", "Only PXLnation can use it, and only for a short, fixed list of actions.")
                 Step(1, 4, null, true, "After a restart", "Leave Wireless debugging on and it can come back by itself on your home Wi-Fi. Turn it off and you'll switch it on once after each restart.")
                 BackgroundRow(2, 4)
-                SegmentRow(3, 4, "Stop the helper", "HiLight pauses until you start it again", onClick = { Link.stopped = true; thread { runCatching { Link.helper?.stop() } } }) { Blob(MaterialShapes.Cookie7Sided, 44.dp, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, it) { LineIcon(Icons.moon, 22.dp) } }
+                SegmentRow(3, 4, "Stop the helper", "Pulsar pauses until you start it again", onClick = { Link.stopped = true; thread { runCatching { Link.helper?.stop() } } }) { Blob(MaterialShapes.Cookie7Sided, 44.dp, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, it) { LineIcon(Icons.moon, 22.dp) } }
             }
         } else {
             item {

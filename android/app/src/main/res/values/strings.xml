@@ -1,6 +1,6 @@
 <resources>
     <string name="capsule_name">PXLnation</string>
-    <string name="capsule_summary">Capsule, edge swipes, edge lighting and buttons</string>
+    <string name="capsule_summary">The capsule, edges, light and buttons</string>
     <string name="capsule_about">PXLnation uses this to draw on top of other apps and to react to your swipes and volume buttons. It can\'t read your screen. Only if you turn on a button module does Android also send it button presses, and it only looks at the volume buttons. Only if you turn on a module that depends on which app you use does Android tell it which app is in front.</string>
     <string name="paper_battery">Battery</string>
     <string name="paper_battery_about">Battery level in a ring</string>

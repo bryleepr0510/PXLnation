@@ -16,9 +16,9 @@ import org.json.JSONObject
 
 /** Every saved look, by the module it belongs to. Rules, tiles and gestures can switch to one. */
 object Looks {
-    fun all(c: Context): List<Triple<String, String, Group>> = listOf(Triple("cap", "Capsule", CapLook.get(c).whole), Triple("glow", "Edge lighting", Extras.get(c).glowLook.g), Triple("strip", "Edge swipes", Extras.get(c).edgeLook),
-        Triple("light", "HiLight", HiLight.get(c).look), Triple("mix", "App volumes", AppVolumes.get(c).mix), Triple("paper", "Live wallpaper", HomeLook.get(c).paper),
-        Triple("wave", "Music edge", More.get(c).waveLook), Triple("fx", "Effects", More.get(c).fxLook), Triple("pal", "Pixel pal", More.get(c).palLook), Triple("panel", "Side panel", More.get(c).panelLook), Triple("nav", "Navigation pill", NavLook.get(c).look), Triple("bar", "Status bar extras", Extras2.get(c).barLook))
+    fun all(c: Context): List<Triple<String, String, Group>> = listOf(Triple("cap", "Event Horizon", CapLook.get(c).whole), Triple("glow", "Flare", Extras.get(c).glowLook.g), Triple("strip", "Orbit", Extras.get(c).edgeLook),
+        Triple("light", "Pulsar", HiLight.get(c).look), Triple("mix", "App volumes", AppVolumes.get(c).mix), Triple("paper", "Cosmos", HomeLook.get(c).paper),
+        Triple("wave", "Resonance", More.get(c).waveLook), Triple("fx", "Effects", More.get(c).fxLook), Triple("pal", "Pixel pal", More.get(c).palLook), Triple("panel", "Side panel", More.get(c).panelLook), Triple("nav", "Skyline", NavLook.get(c).look), Triple("bar", "Status bar extras", Extras2.get(c).barLook))
     /** Saved looks as actions, "look:module:name". */
     fun acts(c: Context) = all(c).flatMap { (id, title, g) -> g.names.map { Act("look:$id:$it", "$title: $it", Icons.heart) } } + Extras2.get(c).tileSets.map { Act("look:tiles:$it", "Quick Settings: $it", Icons.grid) }
     fun use(c: Context, act: String) { val (id, name) = act.removePrefix("look:").split(':', limit = 2); if (id == "tiles") { kotlin.concurrent.thread { Extras2.get(c).run { tileSet(name).takeIf { it.isNotEmpty() }?.let(::useTiles) }?.let { Link.log("tiles: $it") } }; return }; all(c).firstOrNull { it.first == id }?.third?.use(name) ?: return
@@ -57,9 +57,9 @@ object Backup {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from = it }
     Page("Backup", back, Modifier.growsFrom(route)) {
         item { Note("Saves how you set up PXLnation in one file, for a new phone or before you try something. It doesn't include Android's own settings or the helper's pairing.") }
-        item { Column(Modifier.padding(top = 12.dp).rise(0)) { Toggle(0, 1, "Include private choices", "The apps you lock, and the people HiLight glows for", Icons.lock, all) { all = it } } }
-        item { Button({ save.launch("pxlnation-${java.time.LocalDate.now()}.json") }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Save a backup", style = MaterialTheme.typography.titleMedium) } }
-        item { FilledTonalButton({ pick.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Restore a backup", style = MaterialTheme.typography.titleMedium) } }
+        item { Column(Modifier.padding(top = 12.dp).rise(0)) { Toggle(0, 1, "Include private choices", "The apps you lock, and the people Pulsar glows for", Icons.lock, all) { all = it } } }
+        item { Button({ save.launch("pxlnation-${java.time.LocalDate.now()}.json") }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Save a backup", style = MaterialTheme.typography.titleMedium) } }
+        item { FilledTonalButton({ pick.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Restore a backup", style = MaterialTheme.typography.titleMedium) } }
         if (said.isNotEmpty()) item { Note(said) }
     }
     from?.let { u -> AlertDialog({ from = null }, { TextButton({ from = null

@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.glintwork.app
 
+import androidx.compose.foundation.border
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
@@ -238,17 +239,18 @@ internal class NavPill(private val s: AccessibilityService, private val run: (St
 @Composable fun NavPillScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = NavLook.get(c); val x = Extras.get(c)
     LaunchedEffect(Unit) { k.measure(c) }
     val app = LookChoice.get(c); PXLnationTheme(app, dark = !bright(k.capBody)) { val own = androidx.compose.material3.MaterialTheme.colorScheme.primary; SideEffect { own.toArgb().let { if (k.tint != it) k.tint = it } } }
-    Page("Navigation pill", back, Modifier.growsFrom(route)) {
-        // On a dark and on a light screen, because the pill can't know what is behind it.
-        item { Column(Modifier.rise(0).padding(bottom = 12.dp).semantics { contentDescription = "Preview on a dark and a light screen" }, Arrangement.spacedBy(4.dp)) { listOf(0xFF0B1614 to RoundedCornerShape(36.dp, 36.dp, 8.dp, 8.dp), 0xFFEFF5F0 to RoundedCornerShape(8.dp, 8.dp, 36.dp, 36.dp)).forEach { (color, shape) ->
-            val state = listOf(k.style, k.one, k.two, k.three, k.wide, k.thick, k.power, k.moves, k.rim, k.follows, k.match, k.nudge, k.below)
-            Box(Modifier.fillMaxWidth().height(84.dp).clip(shape).background(androidx.compose.ui.graphics.Color(color))) { AndroidView({ PillView(it, k, true) }, Modifier.fillMaxSize().padding(bottom = 10.dp)) { v -> state.size; v.kick() } } } } }
+    val tabs = rememberTabs("Look", "Touch", "When")
+    Page("Skyline", back, Modifier.growsFrom(route), flip = main(k.on, "navpill", open) { k.on = it }, sub = "Navigation pill", tabs = tabs, group = k.look, pin = {
+        // Half on a dark and half on a light screen, because the pill can't know what is behind it.
+        val state = listOf(k.style, k.one, k.two, k.three, k.wide, k.thick, k.power, k.moves, k.rim, k.follows, k.match, k.nudge, k.below); val low = !LocalRoomy.current
+        Row(Modifier.rise(0).fillMaxWidth().height(sized(96.dp, 120.dp)).clip(RoundedCornerShape(30.dp)).border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(30.dp)).semantics { contentDescription = "Preview on a dark and a light screen" }) { listOf(0xFF0B1614, 0xFFEFF5F0).forEach { Box(Modifier.weight(1f).fillMaxHeight().background(androidx.compose.ui.graphics.Color(it))) } }
+        AndroidView({ PillView(it, k, true).apply { lift = if (low) 46f else 58f } }, Modifier.fillMaxWidth().height(sized(96.dp, 120.dp))) { v -> state.size; v.kick() } }) {
+        if (tabs.on("Look")) {
         if (!k.gestures) item { Note("Your phone uses three buttons, which have no pill. Switch to Gesture navigation in Android's settings to use this.", whole = true) }
-        item { Main(k.on, "Covers Android's own pill", "navpill", open) { k.on = it } }
-        item { Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(3.dp)) { Toggle(0, if (k.match) 2 else 1, "Match the capsule", if (k.match) "Same color, light and glitter" else "Off, so the pill has its own look", Icons.heart, k.match) { k.match = it }
-            if (k.match) Pick(1, 2, "Change the look", "Changes the capsule and the pill together", Icons.drop) { open("cap/look") } } }
+        item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, if (k.match) 2 else 1, "Match Event Horizon", if (k.match) "Same color, light and glitter" else "Off, so the pill has its own look", Icons.heart, k.match) { k.match = it }
+            if (k.match) Pick(1, 2, "Change the look", "Changes Event Horizon and Skyline together", Icons.drop) { open("cap/look") } } }
         if (!k.match) item { Column { Heading("Style"); Choices(NavStyles, k.style) { k.style = it } } }
-        if (k.drawn == "music" && !Capsule.get(c).hears) item { androidx.compose.material3.Button({ open("capsetup/card") }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = androidx.compose.material3.ButtonDefaults.shapes()) { androidx.compose.material3.Text("Allow notification access", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) }; Note("That is how it knows a song is playing. Until then it stays a plain pill.", whole = true) }
+        if (k.drawn == "music" && !Capsule.get(c).hears) item { androidx.compose.material3.Button({ open("capsetup/card") }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = androidx.compose.material3.ButtonDefaults.shapes()) { androidx.compose.material3.Text("Allow notification access", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) }; Note("That is how it knows a song is playing. Until then it stays a plain pill.", whole = true) }
         if (k.drawn == "music" && Link.helper == null) item { Note("Music needs the helper to hear how loud it is. Until then it stays a plain pill.", whole = true) }
         val pair = !k.match && (k.style == "grad" || k.style == "music")
         if (!k.match) item { ColorPick(if (pair) "First color" else "Color", k.one, null) { k.one = it } }
@@ -260,13 +262,16 @@ internal class NavPill(private val s: AccessibilityService, private val run: (St
         if (!k.match) item { Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(3.dp)) { val flows = pair || k.drawn == "glow"
             if (flows) Toggle(0, 2, if (k.style == "glow") "Breathe slowly" else "Colors drift slowly", "Uses a little more battery", Icons.loop, k.moves) { k.moves = it }
             Toggle(if (flows) 1 else 0, if (flows) 2 else 1, "Thin outline", "Easier to see on a similar color", Icons.pill, k.rim) { k.rim = it } } }
-        item { Column { Heading("Touch"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        looks(k.look) }
+        if (tabs.on("Touch")) {
+        item { Column(Modifier.padding(top = 4.dp)) { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Pick(0, 3, "Tap", actName(c, k.act("tap")), Icons.pill) { open("act/nav.tap") }; Pick(1, 3, "Double tap", actName(c, k.act("twice")), Icons.pill) { open("act/nav.twice") }
             Pick(2, 3, "Press and hold", if (k.act("hold") == "none") "Left to Android" else actName(c, k.act("hold")), Icons.lock) { open("act/nav.hold") } }
             Note("Swipes still belong to Android. If Circle to Search opens when you press and hold, leave that one to Android.") } }
         item { VibePick("Vibration", k.buzz) { k.buzz = it } }
-        item { Column { Heading("When"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Hide in full screen", "Leaves together with Android's pill", Icons.play, k.full) { k.full = it }; Toggle(1, 2, "On the lock screen", "", Icons.lock, k.lock) { k.lock = it } } } }
+        }
+        if (tabs.on("When")) {
+        item { Column(Modifier.padding(top = 4.dp)) { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "Hide in full screen", "Leaves together with Android's pill", Icons.play, k.full) { k.full = it }; Toggle(1, 2, "On the lock screen", "", Icons.lock, k.lock) { k.lock = it } } } }
         item { Note("Glitter, music and moving colors rest in Battery Saver and while the screen is off.") }
-        looks(k.look)
-        ours("Only touches on the pill, the battery level, and how loud your music is if the pill moves with it. It can't read your screen.")
+        ours("Only touches on the pill, the battery level, and how loud your music is if the pill moves with it. It can't read your screen.") }
     } }

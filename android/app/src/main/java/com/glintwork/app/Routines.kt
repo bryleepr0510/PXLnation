@@ -40,7 +40,7 @@ data class Rule(val id: String, val on: Boolean, val trigger: String, val with: 
 val Triggers = listOf("plug" to "Charger connected", "unplug" to "Charger removed", "low" to "Battery is low", "time" to "At a time", "open" to "An app opens", "close" to "You leave an app", "unlock" to "Phone unlocked", "off" to "Screen turns off", "ears" to "Headphones connected", "noears" to "Headphones removed")
 /** Actions only rules offer, on top of the shared list. */
 val Does = listOf(Act("torchon", "Flashlight on", Icons.light), Act("torchoff", "Flashlight off", Icons.light), Act("ring", "Sound on", Icons.sound), Act("vibrate", "Vibrate only", Icons.bell), Act("vol0", "Media volume 0%", Icons.sound), Act("vol30", "Media volume 30%", Icons.sound), Act("vol70", "Media volume 70%", Icons.sound),
-    Act("awakeon", "Keep the screen on", Icons.timer), Act("awakeoff", "Stop keeping it on", Icons.timer), Act("hion", "HiLight on", Icons.light), Act("hioff", "HiLight off", Icons.light), Act("capon", "Capsule on", Icons.pill), Act("capoff", "Capsule off", Icons.pill), Act("nighton", "Night light on", Icons.moon), Act("nightoff", "Night light off", Icons.moon), Act("aodon", "Always-on display on", Icons.lock), Act("aodoff", "Always-on display off", Icons.lock))
+    Act("awakeon", "Keep the screen on", Icons.timer), Act("awakeoff", "Stop keeping it on", Icons.timer), Act("hion", "Pulsar on", Icons.light), Act("hioff", "Pulsar off", Icons.light), Act("capon", "Event Horizon on", Icons.pill), Act("capoff", "Event Horizon off", Icons.pill), Act("nighton", "Night light on", Icons.moon), Act("nightoff", "Night light off", Icons.moon), Act("aodon", "Afterglow on", Icons.lock), Act("aodoff", "Afterglow off", Icons.lock))
 val Waits = listOf(Act("wait5", "Wait 5 seconds", Icons.timer), Act("wait30", "Wait 30 seconds", Icons.timer), Act("wait300", "Wait 5 minutes", Icons.timer))
 /** Conditions a rule can also ask for. All chosen ones must be true. */
 val Onlys = listOf("power" to "Charging", "battery" to "Not charging", "wifi" to "On Wi-Fi", "ears" to "Headphones on", "dark" to "Dark theme on", "quiet" to "Do Not Disturb on", "day" to "Between 7:00 and 22:00", "nights" to "Between 22:00 and 7:00")
@@ -106,7 +106,7 @@ private fun say(c: Context, r: Rule) = Triggers.first { it.first == r.trigger }.
 @Composable fun RoutinesScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val rules = Rules.get(ctx); val live = Capsule.get(ctx).live; val c = MaterialTheme.colorScheme
     Page("Automations", back, Modifier.growsFrom(route)) {
-        item { Button({ if (!live) open("capsetup/routines") else "r${System.currentTimeMillis()}".let { rules.save(Rule(it, true, "plug", "", emptyList())); open("rule/$it") } }, modifier = Modifier.rise(0).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(if (live) "New rule" else "Quick setup first", style = MaterialTheme.typography.titleMedium) } }
+        item { Button({ if (!live) open("capsetup/routines") else "r${System.currentTimeMillis()}".let { rules.save(Rule(it, true, "plug", "", emptyList())); open("rule/$it") } }, modifier = Modifier.rise(0).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text(if (live) "New rule" else "Quick setup first", style = MaterialTheme.typography.titleMedium) } }
         if (rules.all.isEmpty()) item { Note("When something happens, PXLnation does something for you. For example: when headphones connect, play music.") } else item { Heading("Your rules") }
         itemsIndexed(rules.all, key = { _, r -> r.id }) { i, r -> SegmentRow(i, rules.all.size, r.name.ifEmpty { say(ctx, r) }, (if (r.name.isEmpty()) "" else say(ctx, r) + ". ") + if (r.acts.isEmpty()) "Does nothing yet" else r.acts.joinToString(", ") { doName(ctx, it) } + if (r.on) "" else " (off)", Modifier.padding(bottom = 3.dp).growsFrom("rule/${r.id}"), { open("rule/${r.id}") }) { Blob(MaterialShapes.Cookie6Sided, 48.dp, if (r.on) Amber else c.secondaryContainer, if (r.on) OnAmber else c.onSecondaryContainer, it) { LineIcon(Icons.loop, 22.dp) } } }
         about("What your rules need: charging, battery, headphones, and which app is in front only if a rule uses apps. It all stays on this phone.", "Essentials", ESS, open)
@@ -122,7 +122,7 @@ private fun say(c: Context, r: Rule) = Triggers.first { it.first == r.trigger }.
         item { OutlinedTextField(r.name, { put(r.copy(name = it.take(40))) }, Modifier.padding(top = 12.dp).fillMaxWidth(), label = { Text("Name") }, placeholder = { Text(say(ctx, r)) }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) }
         item { Heading("When") }
         item { Choice(Triggers, r.trigger) { t -> if (t != r.trigger) put(r.copy(trigger = t, with = when (t) { "time" -> "480"; "low" -> "20"; else -> "" })) } }
-        if (r.trigger == "time") item { FilledTonalButton(::clock, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(say(ctx, r).replace("At a time: ", "Every day at "), style = MaterialTheme.typography.titleMedium) } }
+        if (r.trigger == "time") item { FilledTonalButton(::clock, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text(say(ctx, r).replace("At a time: ", "Every day at "), style = MaterialTheme.typography.titleMedium) } }
         if (r.trigger == "time") item { Note("Android may run it a few minutes late to save battery.") }
         if (r.trigger == "low") item { Column(Modifier.padding(top = 12.dp)) { Amount("Battery level", r.with.toIntOrNull() ?: 20, 5..80, "${r.with}%") { put(r.copy(with = "$it")) } } }
         item { Heading("On these days") }
@@ -131,12 +131,12 @@ private fun say(c: Context, r: Rule) = Triggers.first { it.first == r.trigger }.
         item { Heading("Only if") }
         item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { Onlys.forEach { (id, name) -> val on = r.only.has(id); FilterChip(on, { put(r.copy(only = r.only.with(id, !on))) }, { Text(name) }, Modifier.heightIn(min = 48.dp)) } } }
         item { Heading("Do") }
-        if (r.acts.isNotEmpty()) item { Column { Note("In this order: " + r.acts.joinToString(", then ") { doName(ctx, it).lowercase() } + "."); FilledTonalButton({ rules.play(r) }, modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Try it now") } } }
+        if (r.acts.isNotEmpty()) item { Column { Note("In this order: " + r.acts.joinToString(", then ") { doName(ctx, it).lowercase() } + "."); FilledTonalButton({ rules.play(r) }, modifier = Modifier.padding(vertical = 12.dp).fillMaxWidth().heightIn(min = tall(56.dp)), shapes = ButtonDefaults.shapes()) { Text("Try it now") } } }
         itemsIndexed(offers, key = { _, a -> a.id }) { i, a -> val at = r.acts.indexOf(a.id)
             Toggle(i, offers.size, a.name, if (at >= 0 && r.acts.size > 1) "Step ${at + 1}" else "", a.icon, at >= 0, Modifier.padding(bottom = 3.dp)) { put(r.copy(acts = if (it) r.acts + a.id else r.acts - a.id)) } }
         if (r.trigger == "open" || r.trigger == "close") { item { Heading("For these apps") }; apps(list, r.with) { put(r.copy(with = it)) } }
-        item { OutlinedButton({ val n = "r${System.currentTimeMillis()}"; rules.save(r.copy(id = n, name = r.name.ifEmpty { say(ctx, r) }.take(33) + " copy")); back() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Make a copy") } }
-        item { OutlinedButton({ rules.drop(r.id); back() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Delete this rule") } }
+        item { OutlinedButton({ val n = "r${System.currentTimeMillis()}"; rules.save(r.copy(id = n, name = r.name.ifEmpty { say(ctx, r) }.take(33) + " copy")); back() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = tall(56.dp)), shapes = ButtonDefaults.shapes()) { Text("Make a copy") } }
+        item { OutlinedButton({ rules.drop(r.id); back() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = tall(56.dp)), shapes = ButtonDefaults.shapes()) { Text("Delete this rule") } }
     }
 }
 
@@ -157,12 +157,12 @@ abstract class Own(private val n: Int) : TileService() {
 class Own1 : Own(1); class Own2 : Own(2); class Own3 : Own(3)
 class QuickKind(val name: String, val type: Class<out Quick>, val icon: ImageVector, val art: Int, val ready: (Context) -> Boolean, val on: (Context) -> Boolean, val set: (Context, Boolean) -> Unit)
 val Quicks = listOf(
-    QuickKind("HiLight", QuickLight::class.java, Icons.light, R.drawable.tile_light, { Link.helper != null && Link.lights > 0 }, { HiLight.get(it).on }, { c, v -> HiLight.get(c).set(on = v) }),
+    QuickKind("Pulsar", QuickLight::class.java, Icons.light, R.drawable.tile_light, { Link.helper != null && Link.lights > 0 }, { HiLight.get(it).on }, { c, v -> HiLight.get(c).set(on = v) }),
     QuickKind("Keep screen on", QuickAwake::class.java, Icons.timer, R.drawable.tile_timer, { Capsule.get(it).live }, { Alerts.get(it).awake != 0L }, { c, v -> Alerts.get(c).keep(v) }),
-    QuickKind("Capsule", QuickCapsule::class.java, Icons.pill, R.drawable.tile_pill, { Capsule.get(it).live }, { Capsule.get(it).on }, { c, v -> Capsule.get(c).on = v }),
-    QuickKind("Edge lighting", QuickGlow::class.java, Icons.bell, R.drawable.tile_bell, { Capsule.get(it).run { live && hears } }, { Extras.get(it).glow }, { c, v -> Extras.get(c).glow = v }),
-    QuickKind("Edge swipes", QuickEdges::class.java, Icons.swipe, R.drawable.tile_swipe, { Capsule.get(it).live }, { Extras.get(it).edges }, { c, v -> Extras.get(c).edges = v }),
-    QuickKind("Always-on display", QuickAod::class.java, Icons.lock, R.drawable.tile_lock, { Sys.get(it).allowed }, { Sys.get(it).int("secure", "doze_always_on", 0) == 1 }, { c, v -> Sys.get(c).set("secure", "doze_always_on", if (v) "1" else "0") }))
+    QuickKind("Event Horizon", QuickCapsule::class.java, Icons.pill, R.drawable.tile_pill, { Capsule.get(it).live }, { Capsule.get(it).on }, { c, v -> Capsule.get(c).on = v }),
+    QuickKind("Flare", QuickGlow::class.java, Icons.bell, R.drawable.tile_bell, { Capsule.get(it).run { live && hears } }, { Extras.get(it).glow }, { c, v -> Extras.get(c).glow = v }),
+    QuickKind("Orbit", QuickEdges::class.java, Icons.swipe, R.drawable.tile_swipe, { Capsule.get(it).live }, { Extras.get(it).edges }, { c, v -> Extras.get(c).edges = v }),
+    QuickKind("Afterglow", QuickAod::class.java, Icons.lock, R.drawable.tile_lock, { Sys.get(it).allowed }, { Sys.get(it).int("secure", "doze_always_on", 0) == 1 }, { c, v -> Sys.get(c).set("secure", "doze_always_on", if (v) "1" else "0") }))
 @Composable fun TilesScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; var said by remember { mutableStateOf("") }; val c = MaterialTheme.colorScheme
     Page("Quick Settings tiles", back, Modifier.growsFrom(route)) {

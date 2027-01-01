@@ -128,7 +128,7 @@ fun redrawWidgets(c: Context, only: String? = null) { val m = AppWidgetManager.g
         item { OutlinedTextField(look.note, { look.note = it.take(400); redrawWidgets(c, "note") }, Modifier.fillMaxWidth(), label = { Text("Text on the note widget") }, minLines = 2, shape = RoundedCornerShape(24.dp)) }
         item { Heading("Countdown") }
         item { OutlinedTextField(look.event, { look.event = it.take(60); redrawWidgets(c, "countdown") }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(24.dp)) }
-        item { FilledTonalButton({ DatePickerDialog(c, { _, y, mo, d -> look.day = "${LocalDate.of(y, mo + 1, d)}"; redrawWidgets(c, "countdown") }, date.year, date.monthValue - 1, date.dayOfMonth).show() }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).format(date), style = MaterialTheme.typography.titleMedium) } }
+        item { FilledTonalButton({ DatePickerDialog(c, { _, y, mo, d -> look.day = "${LocalDate.of(y, mo + 1, d)}"; redrawWidgets(c, "countdown") }, date.year, date.monthValue - 1, date.dayOfMonth).show() }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).format(date), style = MaterialTheme.typography.titleMedium) } }
         item { Note("Hold a widget on the home screen to resize it. They refresh about every half hour, and the battery one right away while PXLnation's Accessibility service is on.") }
         about("Battery level and today's date. Your note stays on this phone.", "Tonal", "By Riwaj and contributors, MIT", open)
     }
@@ -137,8 +137,7 @@ fun redrawWidgets(c: Context, only: String? = null) { val m = AppWidgetManager.g
 @Composable fun SkinScreen(route: String, back: () -> Unit) {
     val c = LocalContext.current; val id = route.substringAfter('/'); val home = HomeLook.get(c); val s = home.skin(id); val now = "${s.look.write()}"
     LaunchedEffect(now) { kotlinx.coroutines.delay(300); redrawWidgets(c, id) }
-    Page("${Papers.first { it.first == id }.second} widget", back, Modifier.growsFrom(route)) {
-        item { val art = remember(now) { paintWidget(c, id, 640, 640).first }; Box(Modifier.rise(0).fillMaxWidth().padding(vertical = 12.dp), Alignment.Center) { Image(art.asImageBitmap(), "Preview", Modifier.size(220.dp)) } }
+    Page("${Papers.first { it.first == id }.second} widget", back, Modifier.growsFrom(route), group = s.look, pin = { val art = remember(now) { paintWidget(c, id, 640, 640).first }; Box(Modifier.rise(0).fillMaxWidth().padding(vertical = 4.dp), Alignment.Center) { Image(art.asImageBitmap(), "Preview", Modifier.size(sized(150.dp, 200.dp))) } }) {
         if (id != "countdown") item { ColorPick("Background", s.back, "Follow the phone") { s.back = it } }
         item { ColorPick(if (id == "countdown") "Shape" else "Text and accents", s.ink, "Follow the phone") { s.ink = it } }
         item { Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {
@@ -186,7 +185,7 @@ private val Styles = listOf("TONAL_SPOT" to "Calm", "VIBRANT" to "Vivid", "EXPRE
     val c = LocalContext.current; val app = "app.lawnchair.lawnicons"; val here = remember { c.packageManager.getLaunchIntentForPackage(app) }
     Page("Themed icons", back, Modifier.growsFrom(route)) {
         item { Note("Lawnicons draws thousands of icons in one matching style. It is its own free app, so PXLnation sends you there instead of copying it.") }
-        item { Button({ c.startActivity((here ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/LawnchairLauncher/lawnicons/releases"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, modifier = Modifier.padding(top = 16.dp).rise(0).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(if (here != null) "Open Lawnicons" else "See Lawnicons on GitHub", style = MaterialTheme.typography.titleMedium) } }
+        item { Button({ c.startActivity((here ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/LawnchairLauncher/lawnicons/releases"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, modifier = Modifier.padding(top = 16.dp).rise(0).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text(if (here != null) "Open Lawnicons" else "See Lawnicons on GitHub", style = MaterialTheme.typography.titleMedium) } }
         item { Note("It works in home screen apps that accept icon packs, such as Lawnchair. The Pixel home screen doesn't. There, use Android's own: hold an empty spot, then Wallpaper & style, Home screen, Icons.") }
         about("Only whether Lawnicons is installed.", "Lawnicons", "By the Lawnchair team and contributors, Apache 2.0", open)
     }
@@ -260,8 +259,7 @@ class GlintWallpaper : WallpaperService() {
 @Composable fun ScenesScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val c = LocalContext.current; val look = HomeLook.get(c); val glide = remember { Glide() }; val more = rememberMore(); var t by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) { if (android.animation.ValueAnimator.getDurationScale() > 0f) { while (true) withFrameNanos { t += glide.tick(it) * look.pace / 100f } } }
-    Page("Live wallpapers", back, Modifier.growsFrom(route)) {
-        item { Blend(look.scene, Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(380.dp).clip(RoundedCornerShape(48.dp)).semantics { contentDescription = "Preview of the wallpaper" }) { kind -> val scene = remember { Scene(kind, look.tints(), look.size / 100f, look.count) }; androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawContext.canvas.let { cv -> scene.glide(glide, look.tints(), look.size / 100f, look.count); scene.draw(cv.nativeCanvas, size.width, size.height, t, 0f) } } } }
+    Page("Cosmos", back, Modifier.growsFrom(route), sub = "Live wallpapers", group = look.paper, pin = { Blend(look.scene, Modifier.rise(0).fillMaxWidth().height(sized(210.dp, 280.dp)).clip(RoundedCornerShape(30.dp)).semantics { contentDescription = "Preview of the wallpaper" }) { kind -> val scene = remember { Scene(kind, look.tints(), look.size / 100f, look.count) }; androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawContext.canvas.let { cv -> scene.glide(glide, look.tints(), look.size / 100f, look.count); scene.draw(cv.nativeCanvas, size.width, size.height, t, 0f) } } } }) {
         item { Heading("Scene") }; item { Choice(Scenes, look.scene) { look.scene = it } }
         item { Heading("Colors") }; item { Choice(listOf("pine" to "Pine", "dusk" to "Dusk", "berry" to "Berry", "sand" to "Sand"), look.tint) { look.tint = it; look.one = 0; look.two = 0; look.three = 0; look.four = 0 } }
         item { Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Speed", look.pace, 20..300, "${look.pace}%") { look.pace = it / 10 * 10 }; Amount("Shape size", look.size, 40..160, "${look.size}%") { look.size = it / 5 * 5 }; Amount("How many", look.count, 1..5, "${look.count}") { look.count = it }; Amount("Depth when you tilt", look.depth, 0..100, if (look.depth == 0) "Off" else "${look.depth}%") { look.depth = it } } }
@@ -273,7 +271,7 @@ class GlintWallpaper : WallpaperService() {
             item { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(3.dp)) { Toggle(0, 3, "Keep moving", "Looks livelier and uses more battery", Icons.loop, look.always) { look.always = it }; Toggle(1, 3, "Move when touched", "", Icons.swipe, look.taps) { look.taps = it }; Toggle(2, 3, "Stay still in Battery Saver", "", Icons.bolt, look.saver) { look.saver = it } } }
         }
         looks(look.paper)
-        item { Button({ runCatching { c.startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(c, GlintWallpaper::class.java))) } }, modifier = Modifier.padding(top = 20.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Use this wallpaper", style = MaterialTheme.typography.titleMedium) } }
+        item { Button({ runCatching { c.startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(c, GlintWallpaper::class.java))) } }, modifier = Modifier.padding(top = 20.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Use this wallpaper", style = MaterialTheme.typography.titleMedium) } }
         item { Note("It moves for a few seconds when you go home or touch the screen, then rests to save battery. Changes here show up on your home screen by themselves.") }
         about("Only touches on the wallpaper itself, to move the shapes.", "Essentials", ESS, open)
     }

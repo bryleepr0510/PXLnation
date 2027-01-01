@@ -107,24 +107,21 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
     SegmentRow(0, 2, "What it can see", sees) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.shield, 22.dp) } }
     SegmentRow(1, 2, OWN, "No code from another project") { Blob(MaterialShapes.Sunny, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.heart, 22.dp) } } } } }
 @Composable fun Sliders(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp), content = content)
-@Composable private fun Stand(tall: Int, content: @Composable BoxScope.() -> Unit) = Surface(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(tall.dp), RoundedCornerShape(48.dp), Color(0xFF0C2621)) { Box(Modifier.fillMaxSize(), Alignment.Center, content = content) }
+@Composable private fun Stand(tall: Int, content: @Composable BoxScope.() -> Unit) = Surface(Modifier.rise(0).fillMaxWidth().height(sized(tall.dp, 200.dp)), RoundedCornerShape(30.dp), Color(0xFF0C2621)) { Box(Modifier.fillMaxSize(), Alignment.Center, content = content) }
 
 @Composable fun MovesScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = More.get(c); val x = Extras.get(c)
-    Page("Gesture Studio", back, Modifier.growsFrom(route)) {
-        item { Main(k.moves, "Move the phone to run an action", "moves", open) { k.moves = it } }
+    Page("Gesture Studio", back, Modifier.growsFrom(route), flip = main(k.moves, "moves", open) { k.moves = it }) {
         item { Heading("Movements") }
         itemsIndexed(MoveKinds) { i, (id, name, icon) -> Box(Modifier.padding(bottom = 3.dp)) { Pick(i, MoveKinds.size, name, actName(c, x.act("g.move.$id")), icon) { open("act/g.move.$id") } } }
         item { Note("Tapping the back is experimental. Thick cases and walking can confuse it. The corner spots don't pass touches on to the app underneath.") }
         item { Sliders { Amount("Sensitivity", k.ease, 0..100, if (k.ease < 35) "Firm" else if (k.ease > 65) "Light" else "Normal") { k.ease = it }; Amount("Corner size", k.corner, 24..80, "${k.corner}") { k.corner = it } } }
         item { VibePick("Vibration", k.moveBuzz) { k.moveBuzz = it } }
-        item { Column { Heading("More places for actions"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Pick(0, 3, "Edges", "Swipe, hold and double tap", Icons.swipe) { open("edges/row") }; Pick(1, 3, "Capsule", "Tap, hold and swipe", Icons.pill) { open("capsule/row") }; Pick(2, 3, "Volume buttons", "Hold and double press", Icons.sound) { open("keys/row") } } } }
+        item { Column { Heading("More places for actions"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Pick(0, 3, "Orbit", "Swipe, hold and double tap", Icons.swipe) { open("edges/row") }; Pick(1, 3, "Event Horizon", "Tap, hold and swipe", Icons.pill) { open("capsule/row") }; Pick(2, 3, "Volume buttons", "Hold and double press", Icons.sound) { open("keys/row") } } } }
         ours("The phone's movement, only while the screen is on and unlocked and a movement has an action. Nothing is saved.") } }
 
 @Composable fun WaveScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = More.get(c)
-    Page("Music edge", back, Modifier.growsFrom(route)) {
+    Page("Resonance", back, Modifier.growsFrom(route), flip = main(k.wave, "wave", open, false, alert = if (Link.helper == null) "Needs the helper to hear the music" else "") { k.wave = it }, sub = "Music edge", group = k.waveLook, pin = { Stand(128) { Blend(k.shape to k.place, Modifier.fillMaxSize()) { now -> AndroidView({ Wave(it, k, true, now) }, Modifier.fillMaxSize().semantics { contentDescription = "Preview" }) } } }) {
         gate(Link.helper != null, false, "wave", open)
-        item { Stand(240) { Blend(k.shape to k.place, Modifier.fillMaxSize()) { now -> AndroidView({ Wave(it, k, true, now) }, Modifier.fillMaxSize().semantics { contentDescription = "Preview" }) } } }
-        item { Main(k.wave, if (Link.helper == null) "Needs the helper to hear the music" else "Follows the music along the edge", "wave", open, false) { k.wave = it } }
         item { Column { Heading("Shape"); Choices(listOf("bars" to "Bars", "wave" to "Wave", "dots" to "Dots", "pixels" to "Pixels"), k.shape) { k.shape = it } } }
         item { Column { Heading("Where"); Choices(listOf("bottom" to "Bottom", "top" to "Top", "sides" to "Both sides", "all" to "All around"), k.place) { k.place = it } } }
         item { ColorPick("Bass color", k.waveColor, null) { k.waveColor = it } }
@@ -134,9 +131,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
         ours("How loud the playing music app is, from bass to highs. Never what is said or sung, and nothing is recorded.") } }
 
 @Composable fun FxScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val k = More.get(LocalContext.current); val live = Capsule.get(LocalContext.current).live
-    Page("Charging and unlock effects", back, Modifier.growsFrom(route)) {
-        item { Main(k.plug || k.unlock, "Plays once, then it's gone", "fx", open) { k.plug = it; k.unlock = it } }
-        if (live) item { Button({ k.try1?.invoke() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Try it now", style = MaterialTheme.typography.titleMedium) } }
+    Page("Charging and unlock effects", back, Modifier.growsFrom(route), flip = main(k.plug || k.unlock, "fx", open) { k.plug = it; k.unlock = it }) {
+        if (live) item { Button({ k.try1?.invoke() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Try it now", style = MaterialTheme.typography.titleMedium) } }
         item { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "When charging starts", "", Icons.bolt, k.plug) { k.plug = it }; Toggle(1, 2, "When I unlock", "", Icons.lock, k.unlock) { k.unlock = it } } }
         item { Column { Heading("Effect"); Choices(FxKinds, k.fx) { k.fx = it; k.try1?.invoke() } } }
         if (k.fx == "liquid") item { Note("Liquid rises to your battery level.") }
@@ -147,9 +143,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
         ours("When charging starts and when the phone is unlocked.") } }
 
 @Composable fun PalScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val k = More.get(LocalContext.current); var mood by remember { mutableStateOf("happy") }
-    Page("Pixel pals", back, Modifier.growsFrom(route)) {
-        item { Stand(240) { Blend(k.who, Modifier.size(150.dp), true) { who -> Blend(mood) { AndroidView({ x -> Pal(x, k, it, who) }, Modifier.size(150.dp)) } } } }
-        item { Main(k.pal, "Lives at the top of your screen", "pal", open) { k.pal = it } }
+    Page("Pixel pals", back, Modifier.growsFrom(route), flip = main(k.pal, "pal", open) { k.pal = it }, group = k.palLook, pin = { Stand(128) { Blend(k.who, Modifier.size(112.dp), true) { who -> Blend(mood) { AndroidView({ x -> Pal(x, k, it, who) }, Modifier.size(112.dp)) } } } }) {
         item { Column { Heading("Moods"); Choices(listOf("idle" to "Resting", "dance" to "Music", "eat" to "Charging", "hungry" to "Low battery", "sleep" to "Night", "happy" to "Petted"), mood) { mood = it } } }
         item { Column { Heading("Who"); Choices(PalKinds, k.who) { k.who = it } } }
         item { ColorPick(if (k.who == "tux") "Eye color" else "Color", k.palColor, null) { k.palColor = it } }
@@ -159,9 +153,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
         ours("Whether music plays, the battery level and the time.") } }
 
 @Composable fun PanelScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = More.get(c); val list = rememberApps(remember { k.panelApps }); val live = Capsule.get(c).live
-    Page("Side panel", back, Modifier.growsFrom(route)) {
-        item { Main(k.panel, "Swipe in from the handle, or give any gesture the action Side panel", "panel", open) { k.panel = it } }
-        if (live && k.panel) item { Button({ k.flip?.invoke() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text("Open it", style = MaterialTheme.typography.titleMedium) } }
+    Page("Side panel", back, Modifier.growsFrom(route), flip = main(k.panel, "panel", open) { k.panel = it }) {
+        if (live && k.panel) item { Button({ k.flip?.invoke() }, modifier = Modifier.rise(2).padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Open it", style = MaterialTheme.typography.titleMedium) } }
         item { Column { Heading("Side"); Choices(listOf(false to "Left", true to "Right"), k.right) { k.right = it } } }
         item { Column { Heading("Pages"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { val now = k.pages.split(',').filter { it.isNotEmpty() }; PanelPages.forEachIndexed { i, (id, name, icon) -> Toggle(i, PanelPages.size, name, "", icon, id in now) { on -> k.pages = PanelPages.map { it.first }.filter { if (it == id) on else it in now }.joinToString(",") } } } } }
         item { Sliders { Amount("Width", k.wide, 220..380, "${k.wide}") { k.wide = it }; Amount("Apps in a row", k.columns, 2..5, "${k.columns}") { k.columns = it } } }
@@ -172,13 +165,3 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
         item { Heading("Apps in the panel") }
         apps(list, k.panelApps) { k.panelApps = it }
         ours("Only what you put in it, and the song that is playing. Your note stays on this phone.") } }
-
-/** The capsule's own notifications, with a page of their own because people look for them by this name. */
-@Composable fun PopScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = CapLook.get(c); val cap = Capsule.get(c)
-    Page("Pop-ups", back, Modifier.growsFrom(route)) {
-        item { Main(k.notes && cap.on, "Notifications grow out of the capsule", "popups", open, false) { k.notes = it; if (it) cap.on = true } }
-        item { Column(Modifier.padding(top = 16.dp)) { Toggle(0, 1, "Open right away", "Shows the whole message and lets you reply", Icons.down, k.notesOpen) { k.notesOpen = it } } }
-        item { Sliders { Amount("Time shown", k.notesFor, 2..20, "${k.notesFor} s") { k.notesFor = it } } }
-        item { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(3.dp)) { Pick(0, 2, "Which apps", k.notesApps.say, Icons.grid) { open("rules/notes") }; Pick(1, 2, "Colors and effects", "Shared with the capsule", Icons.drop) { open("cap/look") } } }
-        item { Note("Android's own pop-up still appears too. To see only this one, open an app's notification settings in Android and turn off Pop on screen.") }
-        about("The app, title and text of new notifications, only to show them. Nothing is saved or sent.", "Expressive Cutout", "By Evan Koehler and contributors, GPLv3", open) } }

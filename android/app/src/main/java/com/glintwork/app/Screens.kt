@@ -39,29 +39,33 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.toPath
 
 @Composable fun HomeScreen(open: (String) -> Unit) { val across = if (LocalDensity.current.fontScale > 1.4f) 1 else 2; val cap = Capsule.get(LocalContext.current); val home = HomeTop.get(LocalContext.current)
-    var missing by remember { mutableStateOf(cap.missing()) }; androidx.lifecycle.compose.LifecycleResumeEffect(cap.live, cap.hears, cap.on) { missing = cap.missing(); onPauseOrDispose { } }; Page("PXLnation", null, action = {
-    FilledTonalIconButton({ open("settings/gear") }, IconButtonDefaults.shapes(), Modifier.size(56.dp, 48.dp).growsFrom("settings/gear")) { Icon(Icons.gear, "Settings") }
+    var missing by remember { mutableStateOf(cap.missing()) }; androidx.lifecycle.compose.LifecycleResumeEffect(cap.live, cap.hears, cap.on) { missing = cap.missing(); onPauseOrDispose { } }; val ctx = LocalContext.current; Page("PXLnation", null, action = {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FilledTonalIconButton({ shareApp(ctx) }, IconButtonDefaults.shapes(), Modifier.size(sized(48.dp, 56.dp), sized(40.dp, 48.dp))) { Icon(Icons.share, "Share PXLnation") }
+    FilledTonalIconButton({ open("settings/gear") }, IconButtonDefaults.shapes(), Modifier.size(sized(48.dp, 56.dp), sized(40.dp, 48.dp)).growsFrom("settings/gear")) { Icon(Icons.gear, "Settings") } }
 }) {
     // Only while it needs you. Once it runs, it lives in Settings.
     if (Link.helper == null) item("helper") { HelperCard(Modifier.animateItem().rise(0).growsFrom("setup/card")) { open("setup/card") } }
-    missing?.let { what -> item("missing") { MissingCard(what, if (cap.on) "Capsule" else "Edge lighting", Modifier.animateItem().padding(top = if (Link.helper == null) 8.dp else 0.dp).rise(0).growsFrom(if (cap.on) "capsetup/card" else "capsetup/glow")) { open(if (cap.on) "capsetup/card" else "capsetup/glow") } } }
-    val top = home.routes.mapNotNull { r -> Everything.firstOrNull { it.first.route == r } }; val hero = top.any { it.first.route == "capsule" }
-    if (hero) item("hero") { CapsuleHero(Modifier.animateItem().padding(top = 16.dp).rise(1), open) }
+    missing?.let { what -> item("missing") { MissingCard(what, if (cap.on) "Event Horizon" else "Flare", Modifier.animateItem().padding(top = if (Link.helper == null) 8.dp else 0.dp).rise(0).growsFrom(if (cap.on) "capsetup/card" else "capsetup/glow")) { open(if (cap.on) "capsetup/card" else "capsetup/glow") } } }
+    val top = home.routes.mapNotNull { r -> Findable.firstOrNull { it.first.route == r } }; val hero = top.any { it.first.route == "capsule" }
+    if (hero) item("hero") { CapsuleHero(Modifier.animateItem().padding(top = 8.dp).rise(1), open) }
     // Two cards to a row, or one with very large text. The tight corners of four neighbors meet in the middle, like a clover.
     itemsIndexed(top.filter { it.first.route != "capsule" }.chunked(across), { _, r -> r[0].first.route!! }) { row, pair ->
-        Row(Modifier.animateItem().padding(top = if (row == 0 && !hero) 16.dp else 8.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.animateItem().padding(top = if (row == 0 && !hero) 8.dp else 6.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(6.dp)) {
             pair.forEachIndexed { col, (m, s) -> TopCard(m, s, (row % 2 == 0) to (col == 0), Modifier.weight(1f).rise(row * 2 + col + 2), open) }
         }
     }
-    item("more") { MoreCard(Modifier.animateItem().padding(top = 8.dp).rise(7), open) }
+    item("groups") { Heading("All modules", Modifier.rise(6)) }
+    itemsIndexed(Sections, { _, s -> s.id }) { i, s -> GroupRow(i, Sections.size, s, Modifier.animateItem().padding(bottom = 3.dp).rise(7), open) }
+    item("choose") { ChooseRow(Modifier.animateItem().padding(top = 9.dp).rise(8), open) }
 } }
 
 /** Each section's own color. Amber is left out, because it means "on". */
 private val Hues = mapOf( // light card, text on it, dark card, text on it
-    "home" to longArrayOf(0xFFA9F0DB, 0xFF00382E, 0xFF0F5A4E, 0xFFB9F6E3), "lock" to longArrayOf(0xFFD9D6FF, 0xFF1F1A66, 0xFF3D37A0, 0xFFE4E0FF),
+    "home" to longArrayOf(0xFFA9F0DB, 0xFF00382E, 0xFF0F5A4E, 0xFFB9F6E3), 
     "lights" to longArrayOf(0xFFFFD0C2, 0xFF5C1600, 0xFF8F3318, 0xFFFFDBD0), "capsule" to longArrayOf(0xFFBFE3FF, 0xFF00344F, 0xFF0B5680, 0xFFCDE8FF),
     "gestures" to longArrayOf(0xFFF3CDFA, 0xFF48105A, 0xFF722F86, 0xFFFAD9FF), "sound" to longArrayOf(0xFFCDEFA6, 0xFF1C3700, 0xFF3B6212, 0xFFDAF7B9),
-    "apps" to longArrayOf(0xFFFFCDDB, 0xFF5E0A2B, 0xFF8C2A4C, 0xFFFFD9E3), "routines" to longArrayOf(0xFFB4ECF5, 0xFF00363E, 0xFF085B67, 0xFFC5F3FA))
+    "apps" to longArrayOf(0xFFFFCDDB, 0xFF5E0A2B, 0xFF8C2A4C, 0xFFFFD9E3))
 
 @Composable fun hue(s: Section): Pair<Color, Color> {
     val c = MaterialTheme.colorScheme
@@ -71,28 +75,11 @@ private val Hues = mapOf( // light card, text on it, dark card, text on it
     return Color(h[at]) to Color(h[at + 1])
 }
 
-@Composable fun SectionCard(s: Section, place: Pair<Boolean, Boolean>, modifier: Modifier, open: (String) -> Unit) {
-    val ctx = LocalContext.current
-    val on = when (s.id) { "lights" -> if (HiLight.get(ctx).glowing) "HiLight is on" else null; "capsule" -> if (Capsule.get(ctx).showing) "Capsule is on" else null; else -> null }
-    val (card, ink) = hue(s); val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>()
-    val bg by animateColorAsState(if (on != null) Amber else card, spec, label = "card"); val fg by animateColorAsState(if (on != null) OnAmber else ink, spec, label = "ink")
-    val (upper, left) = place; val tight = if (upper) (if (left) 2 else 3) else (if (left) 1 else 0); val route = "section/${s.id}/row"
-    SpringCard(List(4) { if (it == tight) 12.dp else 36.dp }, bg, modifier.fillMaxHeight().growsFrom(route), fg, { open(route) }) { pressed ->
-        Column(Modifier.fillMaxWidth().heightIn(min = 144.dp).padding(16.dp), Arrangement.SpaceBetween) {
-            Blob(s.shape, 56.dp, fg, bg, pressed) { LineIcon(s.icon, 26.dp) }
-            Column(Modifier.padding(top = 16.dp)) {
-                Text(s.name, style = MaterialTheme.typography.titleLarge)
-                Text(on ?: "${s.modules.size} modules", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
-}
-
 @Composable fun SectionScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val s = Sections.first { it.id == route.split("/")[1] }
     Page(s.name, back, Modifier.growsFrom(route)) {
         item { Text(s.about, Modifier.rise(0).padding(horizontal = 8.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
-        item { Heading("Modules", Modifier.rise(1)) }
+        item { Spacer(Modifier.height(10.dp)) }
         itemsIndexed(s.modules) { i, m ->
             SegmentRow(i, s.modules.size, m.name, m.what,
                 Modifier.padding(bottom = 3.dp).rise(i + 2).growsFrom("${m.route ?: "none/${m.name}"}/row"), m.route?.let { r -> { open("$r/row") } }) {
@@ -116,7 +103,7 @@ private val motionAbout = listOf("Quick and steady, with almost no bounce.", "Th
     // Each row shows what is chosen now, so most visits end here.
     Page("Settings", back, Modifier.growsFrom(route)) {
         item { Heading("Appearance", Modifier.rise(0)) }
-        item { SegmentRow(0, 1, "Look", "${Motions[look.motion]} motion, ${if (look.wallpaper) "wallpaper" else "PXLnation"} colors", Modifier.rise(1).growsFrom("look/row"), { open("look/row") }) {
+        item { SegmentRow(0, 1, "App look", "${Motions[look.motion]} motion, ${if (look.wallpaper) "wallpaper" else "PXLnation"} colors, ${if (look.roomy) "comfortable" else "compact"}", Modifier.rise(1).growsFrom("look/row"), { open("look/row") }) {
             Blob(MaterialShapes.Cookie9Sided, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.drop, 22.dp) } } }
         item { Heading("Access", Modifier.rise(2)) }
         item { SegmentRow(0, 3, "Helper", if (Link.helper != null) "Running" else "Not running. Some modules need it", Modifier.rise(3).padding(bottom = 3.dp).growsFrom("setup/row"), { open("setup/row") }) {
@@ -147,9 +134,8 @@ private val Motions = listOf("Calm", "Expressive", "Bouncy")
 @Composable fun LookScreen(route: String, look: LookChoice, back: () -> Unit) {
     var there by remember { mutableStateOf(false) }
     val buzz = LocalHapticFeedback.current
-    Page("Look", back, Modifier.growsFrom(route)) {
+    Page("App look", back, Modifier.growsFrom(route), pin = { Stage(there, Modifier.rise(1)) { there = !there } }) {
         item { Heading("Motion", Modifier.rise(0)) }
-        item { Stage(there, Modifier.rise(1)) { there = !there } }
         item {
             Picker(Motions, look.motion, Modifier.rise(2).padding(top = 12.dp)) {
                 look.motion = it; there = !there; buzz.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -161,6 +147,7 @@ private val Motions = listOf("Calm", "Expressive", "Bouncy")
                 Text("If animations are off in Android settings, they stay off here.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        item { Column(Modifier.rise(4)) { Heading("Size"); Picker(listOf("Compact", "Comfortable"), if (look.roomy) 1 else 0, Modifier) { look.roomy = it == 1; buzz.performHapticFeedback(HapticFeedbackType.Confirm) }; Note("Comfortable makes everything in this app larger. Large text in Android's settings does the same.") } }
         item { Heading("Colors", Modifier.rise(4)) }
         item {
             Column(Modifier.rise(5).selectableGroup(), Arrangement.spacedBy(3.dp)) {
@@ -187,15 +174,15 @@ private val Motions = listOf("Calm", "Expressive", "Bouncy")
     val morph = remember { Morph(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf) }
     val p = animateFloatAsState(if (there) 1f else 0f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "stage")
     val c = MaterialTheme.colorScheme
-    SpringCard(List(4) { 48.dp }, c.primaryContainer, modifier.fillMaxWidth().height(184.dp).semantics { contentDescription = "Play the motion preview" }, c.onPrimaryContainer, play) {
+    SpringCard(List(4) { 48.dp }, c.primaryContainer, modifier.fillMaxWidth().height(sized(120.dp, 184.dp)).semantics { contentDescription = "Play the motion preview" }, c.onPrimaryContainer, play) {
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize()) {
-                val s = 104.dp.toPx(); val pad = 32.dp.toPx()
-                translate(pad + (size.width - s - 2 * pad) * p.value, 24.dp.toPx()) {
+                val s = size.height * .58f; val pad = 32.dp.toPx()
+                translate(pad + (size.width - s - 2 * pad) * p.value, size.height * .1f) {
                     rotate(180 * p.value, Offset(s / 2, s / 2)) { scale(s, s, Offset.Zero) { drawPath(morph.toPath(p.value.coerceIn(0f, 1f)).asComposePath(), c.onPrimaryContainer) } }
                 }
             }
-            Text("Tap to play", Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium)
+            Text("Tap to play", Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -213,7 +200,7 @@ private val Motions = listOf("Calm", "Expressive", "Bouncy")
             val l by animateDpAsState(end(i == 0), m.fastSpatialSpec(), label = "l")
             val r by animateDpAsState(end(i == names.lastIndex), m.fastSpatialSpec(), label = "r")
             val c = MaterialTheme.colorScheme
-            Surface(selected = on, onClick = { pick(i) }, modifier = Modifier.weight(w.coerceAtLeast(.5f)).heightIn(min = 56.dp).semantics { role = Role.RadioButton },
+            Surface(selected = on, onClick = { pick(i) }, modifier = Modifier.weight(w.coerceAtLeast(.5f)).heightIn(min = sized(48.dp, 56.dp)).semantics { role = Role.RadioButton },
                 shape = RoundedCornerShape(l.coerceAtLeast(0.dp), r.coerceAtLeast(0.dp), r.coerceAtLeast(0.dp), l.coerceAtLeast(0.dp)),
                 color = if (on) c.primary else c.surfaceContainer, contentColor = if (on) c.onPrimary else c.onSurface, interactionSource = src) {
                 Box(Modifier.padding(horizontal = 8.dp), Alignment.Center) {

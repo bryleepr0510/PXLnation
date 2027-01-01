@@ -32,16 +32,15 @@ fun HiLight.colorFor(n: StatusBarNotification): Int? {
 }
 
 fun LazyListScope.hiLightMore(light: HiLight, hears: Boolean, open: (String) -> Unit) {
-    item { Heading("Alerts") }
-    item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Toggle(0, 3, "Glow for notifications", "${light.alertFor} seconds, even when HiLight is off", Icons.bell, light.alerts) { if (it && !hears) open("capsetup/pulse") else light.more(alerts = it) }
+    item { Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Toggle(0, 3, "Glow for notifications", "${light.alertFor} seconds, even when Pulsar is off", Icons.bell, light.alerts) { if (it && !hears) open("capsetup/pulse") else light.more(alerts = it) }
         Pick(1, 3, "Apps", light.apps.names().size.let { if (it == 0) "None yet" else "$it chosen" }, Icons.grid) { open("lightapps/row") }
         Pick(2, 3, "People", light.people.names().let { if (it.isEmpty()) "None yet" else it.joinToString(", ") }, Icons.user) { open("lightpeople/row") } } }
     if (light.alerts) { item { Column { Heading("How an alert glows"); Choices(Effect.entries.mapIndexed { i, e -> i to e.label }, light.alertEffect) { light.alertEffect = it } } }
         item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Speed", light.alertSpeed, 25..200, "${light.alertSpeed}%") { light.alertSpeed = it }; Amount("For how long", light.alertFor, 2..60, "${light.alertFor} s") { light.alertFor = it } } }
-        item { Button({ light.flash(light.color) }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 56.dp), enabled = Link.helper != null, shapes = ButtonDefaults.shapes()) { Text("Try an alert", style = MaterialTheme.typography.titleMedium) } } }
+        item { Button({ light.flash(light.color) }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(56.dp)), enabled = Link.helper != null, shapes = ButtonDefaults.shapes()) { Text("Try an alert", style = MaterialTheme.typography.titleMedium) } } }
     item { Heading("Quiet hours") }
-    item { Hours("No lights while you sleep", if (light.quiet) "HiLight stays dark between these times" else "", light.quiet, light.from, light.until, { light.more(quiet = it) }, { light.more(from = it) }, { light.more(until = it) }) }
+    item { Hours("No lights while you sleep", if (light.quiet) "Pulsar stays dark between these times" else "", light.quiet, light.from, light.until, { light.more(quiet = it) }, { light.more(from = it) }, { light.more(until = it) }) }
 }
 /** A switch for quiet hours, with its two times below. */
 @Composable fun Hours(title: String, sub: String, on: Boolean, from: Int, until: Int, set: (Boolean) -> Unit, setFrom: (Int) -> Unit, setUntil: (Int) -> Unit) {
@@ -66,7 +65,7 @@ fun LazyListScope.hiLightMore(light: HiLight, hears: Boolean, open: (String) -> 
     Page("People", back, Modifier.growsFrom(route)) {
         item { Note("Type a name exactly as it appears in that person's messages. PXLnation doesn't read your contacts.") }
         item { OutlinedTextField(name, { name = it.replace(Regex("[\\t\\n]"), " ").take(60) }, Modifier.padding(top = 16.dp).fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(24.dp)) }
-        item { Button({ light.more(people = light.people.put(name.trim(), 0)); name = "" }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), enabled = ok, shapes = ButtonDefaults.shapes()) { Text("Add", style = MaterialTheme.typography.titleMedium) } }
+        item { Button({ light.more(people = light.people.put(name.trim(), 0)); name = "" }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), enabled = ok, shapes = ButtonDefaults.shapes()) { Text("Add", style = MaterialTheme.typography.titleMedium) } }
         itemsIndexed(light.people.names(), key = { _, n -> n }) { _, n -> Column { Heading(n); Colors(light.people.color(n) ?: 0) { light.more(people = light.people.put(n, it)) }
             OutlinedButton({ light.more(people = light.people.put(n, null)) }, modifier = Modifier.heightIn(min = 48.dp), shapes = ButtonDefaults.shapes()) { Text("Remove") } } }
     }

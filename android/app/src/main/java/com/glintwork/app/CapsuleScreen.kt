@@ -92,12 +92,12 @@ import kotlinx.coroutines.launch
     val (title, text) = when (at) {
         0 -> steps[0] to "On the next page, tap PXLnation, turn on the top switch, then tap Allow. Android's warning is the same for every app that asks for this. PXLnation can't read your screen."
         1 -> steps.last() to "On the next page, turn on the switch, then tap Allow. Android only shows " + (if (music) "music, timers and calls" else "this") + " to apps with notification access. PXLnation saves and sends nothing."
-        else -> if (!music) (if (n == 2 && !hears) "One thing is missing" to "Without notification access, the edge can't light up for notifications." else "Ready to use" to "It's switched on. Go back to choose what it does.") else "Your capsule is ready" to if (hears) "Play a song, start a timer or plug in your charger, and it grows out of the camera. Choose below what else it may show." else "Plug in your charger and it grows out of the camera. Music, timers and calls stay off until you allow notification access."
+        else -> if (!music) (if (n == 2 && !hears) "One thing is missing" to "Without notification access, the edge can't light up for notifications." else "Ready to use" to "It's switched on. Go back to choose what it does.") else "Event Horizon is ready" to if (hears) "Play a song, start a timer or plug in your charger, and it grows out of the camera. Choose below what else it may show." else "Plug in your charger and it grows out of the camera. Music, timers and calls stay off until you allow notification access."
     }
-    Page(if (at == 2) "All set" else if (music) "Set up the capsule" else "Quick setup", back, Modifier.growsFrom(route), foot = {
+    Page(if (at == 2) "All set" else if (music) "Set up Event Horizon" else "Quick setup", back, Modifier.growsFrom(route), foot = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (at < 2) FilledTonalButton({ if (at == 1 && !lone) skip = true else back() }, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(if (at == 1 && !lone) "Skip" else "Not now", textAlign = TextAlign.Center) }
-            Button({ if (at == 2) back() else act() }, modifier = Modifier.weight(1.7f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(when (at) { 0 -> "Open Accessibility"; 1 -> "Open notification access"; else -> "Done" }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
+            if (at < 2) FilledTonalButton({ if (at == 1 && !lone) skip = true else back() }, modifier = Modifier.weight(1f).heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text(if (at == 1 && !lone) "Skip" else "Not now", textAlign = TextAlign.Center) }
+            Button({ if (at == 2) back() else act() }, modifier = Modifier.weight(1.7f).heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text(when (at) { 0 -> "Open Accessibility"; 1 -> "Open notification access"; else -> "Done" }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
         }
     }) {
         item {

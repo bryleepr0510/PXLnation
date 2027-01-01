@@ -42,7 +42,7 @@ fun LazyListScope.gate(ok: Boolean, once: Boolean, route: String, open: (String)
 } }
 /** Puts Android's own settings back. */
 fun LazyListScope.putBack(ids: Array<String>, after: () -> Unit) = item { val s = Sys.get(LocalContext.current); var n by remember { mutableIntStateOf(0) }
-    OutlinedButton({ s.undo(*ids); n++; after() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text(if (n > 0) "Back to how it was" else "Put it back how it was") } }
+    OutlinedButton({ s.undo(*ids); n++; after() }, modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = tall(56.dp)), shapes = ButtonDefaults.shapes()) { Text(if (n > 0) "Back to how it was" else "Put it back how it was") } }
 @Composable fun Choice(names: List<Pair<String, String>>, now: String, enabled: Boolean = true, pick: (String) -> Unit) = Choices(names, now, enabled = enabled, pick = pick)
 /** Every app on the phone with a switch. Chosen ones come first when the page opens. */
 @Composable fun rememberApps(first: String): List<Pair<String, String>> { val ctx = LocalContext.current; return produceState(emptyList<Pair<String, String>>()) { value = withContext(Dispatchers.IO) { ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName to it.loadLabel(ctx.packageManager).toString() }.distinctBy { it.first }.filter { it.first != ctx.packageName }.sortedWith(compareBy({ !first.has(it.first) }, { it.second.lowercase() })) } }.value }
@@ -74,17 +74,15 @@ private val clean by lazy { least - setOf("wifi", "mobile", "airplane", "zen") }
 }
 @Composable fun TidyScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val d = Displays.get(ctx); val on = d.tidy && Link.helper != null
-    Page("Hide icons", back, Modifier.growsFrom(route)) {
-        item { SwitchCard(on, if (on) "On" else "Off", if (Link.helper == null) "Needs the helper first. Tap to start." else if (on) "While the capsule is out, notification icons step aside" else "", Modifier.rise(0)) { if (Link.helper == null) { d.tidy = true; open("setup/tidy") } else d.tidy = it } }
+    Page("Hide icons", back, Modifier.growsFrom(route), flip = Flip(on, if (Link.helper == null) "Needs the helper first. Tap to start." else if (on) "While the capsule is out, notification icons step aside" else "") { if (Link.helper == null) { d.tidy = true; open("setup/tidy") } else d.tidy = it }) {
         item { Column(Modifier.rise(1)) { Heading("When"); Choices(listOf(false to "Capsule showing", true to "Capsule open"), d.tidyOpen) { d.tidyOpen = it } } }
-        item { Note("The icons come back as soon as the capsule goes away, and if the helper stops. The notifications themselves stay where they are. Needs the capsule to be on.") }
+        item { Note("The icons come back as soon as the capsule goes away, and if the helper stops. The notifications themselves stay where they are. Needs Event Horizon to be on.") }
         about("Whether the capsule is showing. Nothing else.", "Expressive Cutout", "By Evan Koehler and contributors, GPLv3", open)
     }
 }
 @Composable fun DotsScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val d = Displays.get(LocalContext.current)
-    Page("Camera and mic dots", back, Modifier.growsFrom(route)) {
-        item { Main(d.dots, "The capsule shows when an app uses them", "dots", open) { d.dots = it } }
+    Page("Camera and mic dots", back, Modifier.growsFrom(route), flip = main(d.dots, "dots", open) { d.dots = it }) {
         item { ColorPick("Camera", d.camColor, null) { d.camColor = it } }
         item { ColorPick("Microphone", d.micColor, null) { d.micColor = it } }
         item { Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp))) { Amount("Dot size", d.dotSize, 6..16, "${d.dotSize}") { d.dotSize = it } } }
@@ -104,11 +102,10 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
     val ctx = LocalContext.current; val s = Sys.get(ctx); val d = Displays.get(ctx); val ok = mayWrite(); remember { readClock(s, d) }; val flex = d.clock == "DIGITAL_CLOCK_FLEX"
     // Dragging a slider changes the preview at once, and the lock screen shortly after.
     var due by remember { mutableIntStateOf(0) }; LaunchedEffect(due) { if (due > 0) { delay(400); useClock(s, d) } }
-    Page("Lock screen clock", back, Modifier.growsFrom(route)) {
-        gate(ok, true, "clock", open)
-        item { Surface(Modifier.rise(0).fillMaxWidth().height(240.dp).semantics { contentDescription = "Preview of the clock" }, RoundedCornerShape(48.dp), Color(0xFF17483F), Color(0xFFB9F6E3)) { Box(contentAlignment = Alignment.Center) {
+    Page("Lock screen clock", back, Modifier.growsFrom(route), pin = { Surface(Modifier.rise(0).fillMaxWidth().height(sized(140.dp, 200.dp)).semantics { contentDescription = "Preview of the clock" }, RoundedCornerShape(30.dp), Color(0xFF17483F), Color(0xFFB9F6E3)) { Box(contentAlignment = Alignment.Center) {
             val font = remember(d.weight, d.width, d.round, flex) { FontFamily(Font(R.font.google_sans_flex, variationSettings = if (flex) FontVariation.Settings(FontVariation.weight(d.weight), FontVariation.width(d.width.toFloat()), FontVariation.Setting("ROND", d.round.toFloat())) else FontVariation.Settings(FontVariation.weight(500)))) }
-            if (flex || d.clock == "DEFAULT") Text("10\n08", style = TextStyle(fontFamily = font, fontSize = 96.sp, lineHeight = 88.sp)) else Text("Lock the phone to see ${Clocks.firstOrNull { it.first == d.clock }?.second ?: "it"}", Modifier.padding(32.dp), style = MaterialTheme.typography.titleLarge) } } }
+            if (flex || d.clock == "DEFAULT") Text("10\n08", style = TextStyle(fontFamily = font, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toSp() }, lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { 52.dp.toSp() })) else Text("Lock the phone to see ${Clocks.firstOrNull { it.first == d.clock }?.second ?: "it"}", Modifier.padding(32.dp), style = MaterialTheme.typography.titleLarge) } } }) {
+        gate(ok, true, "clock", open)
         item { Heading("Style") }
         item { Choice(Clocks, d.clock, ok) { d.clock = it; useClock(s, d) } }
         if (flex) { item { Heading("Shape") }; item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -123,7 +120,7 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
     val s = Sys.get(LocalContext.current); val ok = mayWrite(); val keys = listOf(Triple("doze_always_on", "Always-on display", "Time and icons while the screen is off"), Triple("doze_always_on_wallpaper_enabled", "Wallpaper", "A dimmed wallpaper behind the time, on Pixels that support it"), Triple("doze_tap_gesture", "Tap to check phone", "One tap wakes the screen"), Triple("doze_pulse_on_pick_up", "Lift to check phone", "Picking it up wakes the screen"))
     fun read(k: String) = s.int("secure", k, if (k == "doze_always_on") 0 else 1) == 1
     val now = remember { mutableStateMapOf<String, Boolean>().apply { keys.forEach { put(it.first, read(it.first)) } } }
-    Page("Always-on display", back, Modifier.growsFrom(route)) {
+    Page("Afterglow", back, Modifier.growsFrom(route), sub = "Always-on display") {
         gate(ok, true, "aod", open)
         item { Column(Modifier.rise(0), Arrangement.spacedBy(3.dp)) { keys.forEachIndexed { i, (k, t, u) -> Toggle(i, keys.size, t, u, listOf(Icons.moon, Icons.home, Icons.pill, Icons.up)[i], now[k] == true) { if (ok && s.set("secure", k, if (it) "1" else "0")) now[k] = it } } } }
         item { Note("Android draws the always-on display itself, and moves it slightly so it doesn't wear out the screen. Leaving it on uses more battery.") }
@@ -133,8 +130,7 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
 }
 @Composable fun ShortsScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val d = Displays.get(ctx)
-    Page("Lock screen shortcuts", back, Modifier.growsFrom(route)) {
-        item { Main(d.shorts, "Two buttons at the bottom of the lock screen", "shorts", open) { d.shorts = it } }
+    Page("Lock screen shortcuts", back, Modifier.growsFrom(route), flip = main(d.shorts, "shorts", open) { d.shorts = it }) {
         item { Heading("Buttons") }
         item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { Pick(0, 2, "Left", actName(ctx, d.shortLeft), Icons.back) { open("act/shortleft") }; Pick(1, 2, "Right", actName(ctx, d.shortRight), Icons.next) { open("act/shortright") } } }
         item { Note("First set Android's own two shortcuts to None, in Settings, Wallpaper & style, Lock screen, Shortcuts. Otherwise they sit on top of each other.", whole = true) }
@@ -145,7 +141,7 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
 @Composable fun OffScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current; val live = Capsule.get(ctx).live; var tried by remember { mutableStateOf(false) }
     Page("Screen-off widget", back, Modifier.growsFrom(route)) {
-        item { Button({ if (live) tried = !OffWidget.pin(ctx) else open("capsetup/off") }, modifier = Modifier.rise(0).fillMaxWidth().heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(if (live) "Add it to the home screen" else "Quick setup first", style = MaterialTheme.typography.titleMedium) } }
+        item { Button({ if (live) tried = !OffWidget.pin(ctx) else open("capsetup/off") }, modifier = Modifier.rise(0).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text(if (live) "Add it to the home screen" else "Quick setup first", style = MaterialTheme.typography.titleMedium) } }
         item { Note(if (tried) "Your home screen app doesn't support this button. Hold an empty spot on the home screen, tap Widgets, and look for PXLnation." else "One tap turns the screen off and locks the phone. Your fingerprint still unlocks it.") }
         about("Nothing. It only locks the phone.", "Essentials", ESS, open)
     }
@@ -207,9 +203,8 @@ private fun readClock(s: Sys, d: Displays) { val j = runCatching { org.json.JSON
 }
 @Composable fun NightScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val d = Displays.get(LocalContext.current); val ok = mayWrite(); val list = rememberApps(remember { d.nightApps })
-    Page("Dynamic night light", back, Modifier.growsFrom(route)) {
+    Page("Dynamic night light", back, Modifier.growsFrom(route), flip = main(d.night && ok, "night", open) { if (ok) d.night = it }) {
         gate(ok, true, "night", open)
-        item { Main(d.night && ok, "Pauses night light in the apps you pick", "night", open) { if (ok) d.night = it } }
         item { Note("For photos, videos and maps, where true colors matter. Night light itself stays under your control in Android's settings.") }
         item { Heading("Pause night light in") }
         apps(list, d.nightApps) { d.nightApps = it }

@@ -50,20 +50,18 @@ import kotlin.math.sin
     val extra = rememberMore(); var which by remember { mutableIntStateOf(0) }
     // The real lights follow every change, also a reset or a saved look.
     LaunchedEffect(Unit) { snapshotFlow { light.look.write().toString() }.drop(1).collect { light.send() } }
-    Page("HiLight", back, Modifier.growsFrom(route)) {
+    val tabs = rememberTabs("Look", "Alerts"); val on = light.glowing
+    val flip = Flip(on, if (light.on && !running && !none) "Waiting for the helper" else if (on && light.hushed) "Dark until quiet hours end" else "", !none) { if (!none) { if (!running) open("setup/hilight") else light.set(it) } }
+    Page("Pulsar", back, Modifier.growsFrom(route), flip = flip, sub = "HiLight", tabs = tabs, group = light.look, pin = { Ring(light, Modifier.rise(0)) }) {
         if (none) item {
             Surface(Modifier.rise(1).padding(bottom = 12.dp).fillMaxWidth(), RoundedCornerShape(36.dp), c.secondaryContainer, c.onSecondaryContainer) {
                 Column(Modifier.padding(24.dp, 18.dp)) {
                     Text("Not on this phone", style = MaterialTheme.typography.titleLarge)
-                    Text("${HiLight.ONLY_ON} You can still try the effects in the preview below.", style = MaterialTheme.typography.bodyLarge)
+                    Text("${HiLight.ONLY_ON} You can still try the effects in the preview above.", style = MaterialTheme.typography.bodyLarge)
                 }
             }
         } else if (!running) item { HelperCard(Modifier.rise(1).padding(bottom = 12.dp).growsFrom("setup/hilight")) { open("setup/hilight") } }
-        item { Ring(light, Modifier.rise(0).padding(bottom = 12.dp)) }
-        item {
-            val on = light.glowing; val why = if (light.on && !running) "Waiting for the helper" else if (on && light.hushed) "Dark until quiet hours end" else ""
-            SwitchCard(on, if (on) "On" else if (light.on && !none) "Paused" else "Off", why, Modifier.rise(2), !none) { if (!none) { if (!running) open("setup/hilight") else light.set(it) } }
-        }
+        if (tabs.on("Look")) {
         item { Heading("Effect", Modifier.rise(3)) }
         item { Choices(Effect.entries.mapIndexed { i, e -> i to e.label }, light.effect, Modifier.rise(4)) { light.effect = it } }
         if (light.effect != Effect.RAINBOW.ordinal && light.each.isEmpty()) item { Box(Modifier.rise(5)) { ColorPick("Color", light.color, null) { light.color = it } } }
@@ -86,7 +84,6 @@ import kotlin.math.sin
             Text("The lights glow until you turn this off, and dim a little after 20 seconds. Android's own HiLight effects, such as for calls, pause while it's on.",
                 Modifier.rise(8).padding(8.dp, 16.dp, 8.dp, 0.dp), c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
-        if (!none) hiLightMore(light, hears, open)
         item { Heading("About this module") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -94,6 +91,8 @@ import kotlin.math.sin
                 SegmentRow(1, 2, "Built on Pixel Halo", "By shashankanil, MIT license", onClick = { open("project/Pixel Halo") }) { Blob(MaterialShapes.Sunny, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.heart, 22.dp) } }
             }
         }
+        }
+        if (tabs.on("Alerts")) { if (!none) hiLightMore(light, hears, open) }
     }
 }
 
@@ -107,10 +106,10 @@ import kotlin.math.sin
         val now = listOf(light.effect, light.colors().toList(), light.size, light.back, light.brightness); if (now != was) { if (was != null) since = 0f; was = now } else since += dt
         val mix = if (since > .6f) 1f else 1f - kotlin.math.exp(-dt * (7f + 90f * since)); paint(ms.toLong()).forEachIndexed { i, c -> repeat(3) { p -> val to = ((c shr (16 - 8 * p)) and 255).toFloat(); shown[i * 3 + p] += (to - shown[i * 3 + p]) * mix } }; frame.longValue = it } }
     val dim = animateFloatAsState(if (light.glowing || light.has == HiLight.Has.No) 1f else .35f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "dim")
-    Surface(modifier.fillMaxWidth().height(248.dp).semantics { contentDescription = "Preview of the eight HiLight lights" }, RoundedCornerShape(48.dp), Color(0xFF0A1F1C)) {
+    Surface(modifier.fillMaxWidth().height(sized(132.dp, 200.dp)).semantics { contentDescription = "Preview of the eight HiLight lights" }, RoundedCornerShape(30.dp), Color(0xFF0A1F1C)) {
         Canvas(Modifier.fillMaxSize()) {
             val cols = if (moving && frame.longValue != 0L) IntArray(8) { i -> (0xFF shl 24) or (shown[i * 3].toInt() shl 16) or (shown[i * 3 + 1].toInt() shl 8) or shown[i * 3 + 2].toInt() } else paint(1500L)
-            val far = 78.dp.toPx(); val r = 13.dp.toPx()
+            val far = size.height * .33f; val r = size.height * .055f
             cols.forEachIndexed { i, rgb ->
                 val a = i * PI / 4 - PI / 2
                 val at = center + Offset((far * cos(a)).toFloat(), (far * sin(a)).toFloat())

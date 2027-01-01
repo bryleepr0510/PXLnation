@@ -25,6 +25,11 @@ class LookChoice private constructor(c: Context) {
     var motion: Int
         get() = motionState.intValue
         set(v) { motionState.intValue = v; prefs.edit().putInt("motion", v).apply() }
+    private val roomyState = mutableStateOf(prefs.getBoolean("roomy", false))
+    /** Everything in the app a size larger, as it was before the compact look. */
+    var roomy: Boolean
+        get() = roomyState.value
+        set(v) { roomyState.value = v; prefs.edit().putBoolean("roomy", v).apply() }
     var wallpaper: Boolean
         get() = wallpaperState.value
         set(v) { wallpaperState.value = v; prefs.edit().putBoolean("wallpaper", v).apply() }

@@ -111,15 +111,14 @@ class GateActivity : ComponentActivity() {
         Text(text, Modifier.rise(2).padding(top = 8.dp), LocalContentColor.current.copy(.8f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.weight(1f))
         Row(Modifier.rise(3), Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton({ leave() }, modifier = Modifier.weight(1f).heightIn(min = 64.dp), shapes = ButtonDefaults.shapes()) { Text(no, style = MaterialTheme.typography.titleMedium) }
-            Button(go, modifier = Modifier.weight(1f).heightIn(min = 64.dp), enabled = can, shapes = ButtonDefaults.shapes()) { Text(yes, style = MaterialTheme.typography.titleMedium) } }
+            FilledTonalButton({ leave() }, modifier = Modifier.weight(1f).heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text(no, style = MaterialTheme.typography.titleMedium) }
+            Button(go, modifier = Modifier.weight(1f).heightIn(min = tall(64.dp)), enabled = can, shapes = ButtonDefaults.shapes()) { Text(yes, style = MaterialTheme.typography.titleMedium) } }
     }
 }
 
 @Composable fun LockScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContextOf(); val g = Gates.get(ctx); val list = rememberApps(remember { g.lockApps }); val safe = remember { ctx.getSystemService(KeyguardManager::class.java).isDeviceSecure }
-    Page("App lock", back, Modifier.growsFrom(route)) {
-        item { Main(g.lock, if (safe) "Asks before opening the apps you pick" else "Set a screen lock in Android first. Until then nothing is locked.", "lock", open) { g.lock = it } }
+    Page("Airlock", back, Modifier.growsFrom(route), sub = "App lock", flip = main(g.lock, "lock", open, alert = if (safe) "" else "Set a screen lock in Android first") { g.lock = it }) {
         item { Note("This is for convenience, not strong security. Someone who knows your screen lock can open everything, and a locked app can still show notifications and appear in Recents.", whole = true) }
         item { Heading("Ask again") }
         item { Choice(listOf("now" to "When I leave the app", "off" to "After the screen was off"), if (g.strict) "now" else "off") { g.strict = it == "now" } }
@@ -132,8 +131,7 @@ class GateActivity : ComponentActivity() {
 }
 @Composable fun PauseScreen(route: String, open: (String) -> Unit, back: () -> Unit) {
     val g = Gates.get(LocalContextOf()); val list = rememberApps(remember { g.pauseApps })
-    Page("Pause before opening", back, Modifier.growsFrom(route)) {
-        item { Main(g.pause, "A short wait before the apps you pick", "pause", open) { g.pause = it } }
+    Page("Pause before opening", back, Modifier.growsFrom(route), flip = main(g.pause, "pause", open) { g.pause = it }) {
         item { Heading("How long") }
         item { Choice(listOf(3, 5, 10, 20, 30).map { "$it" to "$it s" }, "${g.pauseFor}") { g.pauseFor = it.toInt() } }
         item { Column { Heading("Your message"); OutlinedTextField(g.ask, { g.ask = it.take(80) }, Modifier.fillMaxWidth(), placeholder = { Text("Do you need this now?") }, singleLine = true, shape = RoundedCornerShape(24.dp)) } }
@@ -150,19 +148,19 @@ class GateActivity : ComponentActivity() {
     var now by remember(list) { mutableStateOf(frozen()) }; var no by remember { mutableStateOf("") }
     val g = Gates.get(ctx)
     fun set(pkg: String, on: Boolean) { no = ""; kotlin.concurrent.thread { val done = runCatching { Link.helper?.pauseApp(pkg, on) == true }.getOrDefault(false); now = frozen(); if (!done || now.has(pkg) != on) no = list.firstOrNull { it.first == pkg }?.second.orEmpty() } }
-    Page("App freezing", back, Modifier.growsFrom(route)) {
+    Page("Cryo", back, Modifier.growsFrom(route), sub = "App freezing") {
         gate(ok, false, "freeze", open)
         item { Note("A frozen app can't open, run or send notifications. Its icon turns gray and its data stays. Don't freeze apps you count on for messages, alarms or your health.", whole = true) }
         if (no.isNotEmpty()) item { Note("Android wouldn't change $no.") }
-        if (now.isNotEmpty()) item { FilledTonalButton({ now.lines().forEach { set(it, false) } }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 64.dp), enabled = ok, shapes = ButtonDefaults.shapes()) { Text("Unfreeze all", style = MaterialTheme.typography.titleMedium) } }
+        if (now.isNotEmpty()) item { FilledTonalButton({ now.lines().forEach { set(it, false) } }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(64.dp)), enabled = ok, shapes = ButtonDefaults.shapes()) { Text("Unfreeze all", style = MaterialTheme.typography.titleMedium) } }
         item { Heading("Freeze by itself") }
         item { Toggle(0, 1, "When the screen turns off", "Freezes the group below. Open an app from here to use it again.", Icons.moon, g.freezeOff) { g.freezeOff = it } }
         if (g.freezeOff || g.freezeApps.isNotEmpty()) { val group = list.filter { g.freezeApps.has(it.first) }
             item { Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton({ group.forEach { set(it.first, true) } }, modifier = Modifier.weight(1f).heightIn(min = 56.dp), enabled = ok && group.isNotEmpty(), shapes = ButtonDefaults.shapes()) { Text("Freeze group") }
-                FilledTonalButton({ group.forEach { set(it.first, false) } }, modifier = Modifier.weight(1f).heightIn(min = 56.dp), enabled = ok && group.isNotEmpty(), shapes = ButtonDefaults.shapes()) { Text("Unfreeze group") } } } }
+                FilledTonalButton({ group.forEach { set(it.first, true) } }, modifier = Modifier.weight(1f).heightIn(min = tall(56.dp)), enabled = ok && group.isNotEmpty(), shapes = ButtonDefaults.shapes()) { Text("Freeze group") }
+                FilledTonalButton({ group.forEach { set(it.first, false) } }, modifier = Modifier.weight(1f).heightIn(min = tall(56.dp)), enabled = ok && group.isNotEmpty(), shapes = ButtonDefaults.shapes()) { Text("Unfreeze group") } } } }
             item { Note(if (group.isEmpty()) "Your group is empty. Frozen apps can be added with the button below." else "In your group: " + group.joinToString(", ") { it.second }) }
-            if (now.isNotEmpty() && now != g.freezeApps) item { OutlinedButton({ g.freezeApps = now }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 56.dp), shapes = ButtonDefaults.shapes()) { Text("Make the frozen apps my group") } } }
+            if (now.isNotEmpty() && now != g.freezeApps) item { OutlinedButton({ g.freezeApps = now }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(56.dp)), shapes = ButtonDefaults.shapes()) { Text("Make the frozen apps my group") } } }
         item { Heading("Frozen apps") }
         apps(list, now, "Frozen") { n -> if (ok) { val a = now.lines().toSet(); val b = n.lines().toSet(); (b - a).firstOrNull { it.isNotEmpty() }?.let { set(it, true) }; (a - b).firstOrNull { it.isNotEmpty() }?.let { set(it, false) } } }
         item { Note("Unfreeze apps before you uninstall PXLnation. They would otherwise stay frozen.", whole = true) }

@@ -53,7 +53,7 @@ androidComponents { onVariants { it.sources.assets?.addGeneratedSourceDirectory(
 val keyFile = file(findProperty("signing") as String? ?: "${System.getProperty("user.home")}/Pixelation-signing-key/signing.properties")
 val key = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use(::load) }
 // 1.2.3 becomes 10203. The updater does the same sum with a release's tag, so the tag must be v1.2.3.
-val version = findProperty("version_name") as String? ?: "0.3.15"
+val version = findProperty("version_name") as String? ?: "0.3.16"
 val versionNumber = version.split(".").map(String::toInt).let { (a, b, c) -> require(b < 100 && c < 100); a * 10_000 + b * 100 + c }
 
 android {
