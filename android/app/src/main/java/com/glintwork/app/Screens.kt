@@ -137,9 +137,9 @@ private val motionAbout = listOf("Quick and steady, with almost no bounce.", "Th
     }
 }
 
-/** Only the link and a line of text. The picture in the chat comes from GitHub: it is the repo's social preview, docs/share.png. */
+/** Only the link and a line of text. The picture in the chat comes from the web page, docs/index.html. */
 private fun shareApp(c: android.content.Context) { val say = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-    .putExtra(android.content.Intent.EXTRA_TITLE, "PXLnation").putExtra(android.content.Intent.EXTRA_SUBJECT, "PXLnation").putExtra(android.content.Intent.EXTRA_TEXT, "PXLnation makes your Pixel yours. It's free: https://github.com/${Updates.REPO}")
+    .putExtra(android.content.Intent.EXTRA_TITLE, "PXLnation").putExtra(android.content.Intent.EXTRA_SUBJECT, "PXLnation").putExtra(android.content.Intent.EXTRA_TEXT, "PXLnation makes your Pixel yours. It's free: https://bryleepr0510.github.io/PXLnation/")
     runCatching { c.startActivity(android.content.Intent.createChooser(say, null)) } }
 
 private val Motions = listOf("Calm", "Expressive", "Bouncy")
