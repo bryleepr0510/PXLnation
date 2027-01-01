@@ -1,6 +1,6 @@
 <p align="center"><img src="icon/icon.svg" width="112" alt="PXLnation icon"></p>
 <h1 align="center">PXLnation</h1>
-<p align="center">Customize your Pixel without root.</p>
+<p align="center"><b>Explore the universe in your Pixel.</b><br>Customize it without root.</p>
 <p align="center"><a href="https://github.com/bryleepr0510/PXLnation/releases/latest"><b>Download the latest version</b></a></p>
 
 > [!WARNING]
@@ -74,6 +74,8 @@ Choose a ready color or mix your own. Skyline can take its color, light and glit
 
 <sub>Recorded on the Android emulator with a made-up song and caller.</sub>
 
+Flare and Resonance can each keep their own look, or match Event Horizon and take its color, glow and glitter. The glitter is optional on both.
+
 The preview stays in view while you change something. Hold the button on it to see how things looked before.
 
 Also in there:
@@ -81,7 +83,7 @@ Also in there:
 | Name | What it does |
 |---|---|
 | Pulsar | HiLight effects and alerts for the Pixel 11 Pro, Pro XL and Pro Fold |
-| Resonance | Bars along the edge of the screen that follow your music |
+| Resonance | A wave along the edge of the screen that follows your music and can bend around the corners |
 | Cosmos | Live wallpapers with shapes that move as you go home |
 | Afterglow | Options for the always-on display |
 | Airlock | Asks for your screen lock before an app opens |

@@ -26,7 +26,7 @@ const say = (el, a, b, u, c, d) => { const i = a < 0 ? 1 : ss(a, b, u), o = c ? 
 
 // The page's own colors, until someone picks another one further down.
 let T = null; const C3 = (base, f, a) => { const c = T ? T.map(x => Math.round(f < 1 ? x * f : x + (255 - x) * (f - 1))) : base; return `rgba(${c},${a})` };
-let touched = -9, aim = [0, 0], lean = [0, 0], last = [0, 0], stir = 0, lit = 0, clock = 20, home = null;
+let hand = [0, 0], bend = 0, touched = -9, aim = [0, 0], lean = [0, 0], last = [0, 0], stir = 0, lit = 0, clock = 20, home = null;
 function draw(u) {
   const A = P.hero, B = P.shut, C = P.open, a = ss(.12, .95, u), o = ss(1.55, 2.1, u), s = { }; for (const k in A) s[k] = mix(mix(A[k], B[k], a), C[k], o);
   const neb = ss(3.25, 3.8, u), drop = neb * (P.phone ? H * .17 : 38), grow = 1 + neb * (Math.min(1.32, W * .94 / P.ow) - 1); // Nebula is the big moment.
@@ -74,8 +74,8 @@ function light(s, body, t, neb, a, o, away, pulse) {
   const out = Math.min(R * 1.55, Math.max(tall, R * 1.3)), c = g.createRadialGradient(0, 0, R, 0, 0, out); c.addColorStop(0, C3([238, 255, 250], 1.9, .95 * lit)); c.addColorStop(.12, C3([180, 246, 224], 1.45, .6 * lit)); c.addColorStop(.45, C3([110, 205, 180], .95, .2 * lit)); c.addColorStop(1, C3([80, 170, 150], .7, 0)); g.fillStyle = c; g.beginPath(); g.arc(0, 0, out, 0, 6.2832); g.fill(); g.restore();
   // Glitter: white at rest. When the phone or pointer tilts it, each speck catches the light in its own color.
   g.save(); g.globalCompositeOperation = 'lighter'; const size = mix(P.phone ? 15 : 21, P.phone ? 9 : 13, a), span = mix(Math.hypot(W, H) * .8, wide * 1.02, a), n = Math.round(mix(P.phone ? 380 : 620, 300, a));
-  for (let i = 0; i < n; i++) { const q = specks[i], d = (q.d + t * q.v) % 1, rad = R * 1.06 + Math.pow(d, mix(1.25, 1.5, a)) * span, px = x + Math.cos(q.a + t * .006) * rad - lean[0] * 34 * q.deep, py = y + Math.sin(q.a + t * .006) * rad - lean[1] * 26 * q.deep;
-    if (Math.hypot(px - x, py - y) < R * 1.04 + 1) continue; const ox = Math.max(s.l - px, px - s.r, 0), oy = Math.max(s.t - py, py - s.b, 0), past = Math.hypot(ox, oy); let al = past > 0 ? neb * clamp(1 - past / 46) * .9 : 1; if (al < .01) continue;
+  for (let i = 0; i < n; i++) { const q = specks[i], d = (q.d + t * q.v) % 1, rad = R * 1.06 + Math.pow(d, mix(1.25, 1.5, a)) * span; let px = x + Math.cos(q.a + t * .006) * rad - lean[0] * 34 * q.deep, py = y + Math.sin(q.a + t * .006) * rad - lean[1] * 26 * q.deep;
+    if (bend > 1) { const ex = px - hand[0], ey = py - hand[1], e = Math.hypot(ex, ey) || 1, z = Math.sqrt(e * e + bend * bend) / e; px = hand[0] + ex * z; py = hand[1] + ey * z } if (Math.hypot(px - x, py - y) < R * 1.04 + 1) continue; const ox = Math.max(s.l - px, px - s.r, 0), oy = Math.max(s.t - py, py - s.b, 0), past = Math.hypot(ox, oy); let al = past > 0 ? neb * clamp(1 - past / 46) * .9 : 1; if (al < .01) continue;
     const mx = Math.sin(q.x + lean[0] * 8), my = Math.sin(q.y + lean[1] * 8 + q.x), f = Math.exp(-(mx * mx + my * my) * 3), wink = Math.pow(.5 + .5 * Math.sin(t * q.w + q.f), 5) + f * stir; al *= Math.min(1, .2 + wink) * ss(0, .03, d) * ss(1, .55, d) * lit;
     if (past === 0) al *= mix(1, ss(0, 7, Math.min(px - s.l, s.r - px, py - s.t, s.b - py)), a); // Nothing stops hard at the edge.
     if (py > words[1] - 30 && px < words[2]) al *= mix(.22, 1, away);
@@ -95,9 +95,9 @@ if (g && g.createConicGradient && g.roundRect) {
   const tick = ms => { if (!run) return; const dt = Math.min(.05, (ms - was) / 1000 || .016); was = ms; clock += dt; lit = Math.min(1, lit + dt / 1.5); const go = 1 - Math.exp(-dt * 11), to = here(); u += (to - u) * go; if (Math.abs(to - u) < .0006) u = to;
     if (clock - touched > 2.5) { const k = ss(3.5, 3.9, u); aim = [Math.sin(clock * .8) * .42 * k, Math.cos(clock * .55) * .3 * k] } // Nobody is tilting it, so Nebula shows it by itself, slowly.
     for (const i of [0, 1]) { lean[i] += (aim[i] - lean[i]) * (1 - Math.exp(-dt * 5)) } const v = Math.hypot(lean[0] - last[0], lean[1] - last[1]) / dt; last = [...lean]; stir += (clamp(v * 3.2) - stir) * (1 - Math.exp(-dt * (v * 3.2 > stir ? 6 : .9)));
-    draw(u); slow += dt > .03 ? 1 : 0; if (++n === 50) { if (slow > 25 && q > .5) { q *= .72; measure() } n = slow = 0 } requestAnimationFrame(tick) };
+    bend += ((clock - touched < 1.6 ? 92 * (1 - ss(.3, 1, u) * .6) : 0) - bend) * (1 - Math.exp(-dt * 4)); draw(u); slow += dt > .03 ? 1 : 0; if (++n === 50) { if (slow > 25 && q > .5) { q *= .72; measure() } n = slow = 0 } requestAnimationFrame(tick) };
   if (live) { new IntersectionObserver(e => { const on = e[0].isIntersecting; if (on && !run) { run = true; was = performance.now(); u = here(); requestAnimationFrame(tick) } run = on }).observe(stage);
-    addEventListener('pointermove', e => { if (e.pointerType === 'mouse') touched = clock, aim = [e.clientX / W - .5, e.clientY / H - .5].map(x => x * .9) }, { passive: true });
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hand = [e.clientX, e.clientY - stage.getBoundingClientRect().top], touched = clock, aim = [e.clientX / W - .5, e.clientY / H - .5].map(x => x * 1.3) }, { passive: true });
     addEventListener('deviceorientation', e => { if (e.gamma == null) return; home = home || [e.gamma, e.beta]; home[0] += (e.gamma - home[0]) * .004; home[1] += (e.beta - home[1]) * .004; touched = clock; aim = [clamp((e.gamma - home[0]) / 32, -1, 1), clamp((e.beta - home[1]) / 32, -1, 1)] });
     cap.onclick = () => scrollTo({ top: film.offsetTop + H * (u < 1.8 ? 2.15 : u < 2.9 ? 2.95 : 1.2), behavior: 'smooth' }); beats[0].addEventListener('focusin', () => { if (here() > .2) scrollTo({ top: 0 }) });
     let sec = 1495; setInterval(() => { if (!run) return; sec = sec > 1 ? sec - 1 : 1495; $('#left').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` }, 1000) }
@@ -110,5 +110,5 @@ const edge = $('#edge'), rim = () => { const b = edge.getBoundingClientRect(), v
 if (!calm) { addEventListener('scroll', rim, { passive: true }); rim() }
 const io = new IntersectionObserver(a => a.forEach(({ isIntersecting: i, target: v }) => i ? v.play().catch(() => { v.controls = true }) : v.pause()), { threshold: .2 }); document.querySelectorAll('video').forEach(v => { if (calm) v.controls = true; else io.observe(v) });
 // Straight to the newest file. Without an answer, the buttons open the release page.
-fetch('https://api.github.com/repos/bryleepr0510/PXLnation/releases/latest').then(r => r.json()).then(r => { const a = r.assets.find(a => a.name.endsWith('.apk')); if (a) document.querySelectorAll('.get').forEach(b => { b.href = a.browser_download_url; b.textContent = 'Download ' + r.tag_name.slice(1) + ' for Pixel' }) }).catch(() => {});
+fetch('https://api.github.com/repos/bryleepr0510/PXLnation/releases/latest').then(r => r.json()).then(r => { const a = r.assets.find(a => a.name.endsWith('.apk')); if (a) document.querySelectorAll('.get').forEach(b => { b.href = a.browser_download_url; if (!b.matches('.go')) b.textContent = 'Download ' + r.tag_name.slice(1) + ' for Pixel' }) }).catch(() => {});
 })();
