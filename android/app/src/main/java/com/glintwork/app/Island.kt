@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import android.app.ActivityOptions
 import android.app.PendingIntent
+import android.os.SystemClock
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -24,7 +25,9 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -253,16 +256,23 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
                 Box(Modifier.padding(top = 8.dp).then(if (slim) Modifier.align(Alignment.CenterHorizontally) else Modifier.fillMaxWidth()).graphicsLayer { translationY = -(1f - fall(i)) * 64.dp.toPx() - pull.value * 24.dp.toPx(); alpha = (fall(i) * 1.6f).coerceIn(0f, 1f); scaleX = .86f + .14f * fall(i); scaleY = scaleX; transformOrigin = TransformOrigin(.5f, 0f); shape = RoundedCornerShape(minOf(openRound(), 32.dp)); clip = true }
                     .drawBehind { drawRect(back.value) }.drawWithContent { drawContent(); capLine(lineWide.value, lineInk.value, minOf(openRound(), 32.dp).toPx(), null, c.primary) }.pointerInput(Unit) { detectTapGestures {} }.padding(if (o is AppsItem) 0.dp else 16.dp)) { Live(o, k, hands) } } }
         }
+        // The edge that moves with the music lies behind the capsule and only reaches outward.
+        val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }; val drift = remember { Drift() }; val edged = k.edges != "off" && moves
+        val place = remember(density, full, height) { Place({ with(density) { (full.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, { with(density) { wideNow().toPx() } }, { with(density) { highNow().toPx() } }, { with(density) { roundNow().toPx() } }) }
+        val dances = edged && here && show.song?.playing == true && (open || item is SongItem) && (!real || Sound.live || Tempo.staged); val tune = rememberTune(dances, real && !Tempo.staged)
+        if (edged) Edges(k, tune, drift, place, eye, { back.value }, show.song, Modifier.align(Alignment.TopCenter).offset { IntOffset(sideNow().roundToPx(), topNow().roundToPx() - PadY.roundToPx()) }.graphicsLayer { scaleX = press.value; scaleY = press.value; alpha = seen() * inside(); translationY = fallen() * (height + top).toPx() }
+            .layout { m, _ -> val it = m.measure(Constraints.fixed(wideNow().roundToPx() + PadX.roundToPx() * 2, highNow().roundToPx() + PadY.roundToPx() * 2)); layout(it.width, it.height) { it.place(0, 0) } })
+        val edging = animateFloatAsState(if (dances) 1f else 0f, m.defaultEffectsSpec(), label = "edging"); val lean = rememberLean(k.shimmer != "off" && open && here && moves, !real || Tempo.staged)
         // Opening, closing and pressing ask for the full screen speed. The bars inside ask for less.
         Box(Modifier.align(Alignment.TopCenter).offset { IntOffset(sideNow().roundToPx(), topNow().roundToPx()) }.then(pace).graphicsLayer { scaleX = press.value; scaleY = press.value; alpha = seen(); translationY = fallen() * (height + top).toPx(); shape = RoundedCornerShape(roundNow()); clip = true }
             .layout { m, _ -> val it = m.measure(Constraints.fixed(wideNow().roundToPx(), highNow().roundToPx())); layout(it.width, it.height) { it.place(0, 0) } }
             .drawBehind { drawRect(back.value) }
-            .drawWithContent { drawContent(); capLine(lineWide.value, lineInk.value, roundNow().toPx(), part?.invoke(), c.primary) }
+            .drawWithContent { drawContent(); if (part != null || edging.value < .99f) capLine(lineWide.value * (if (part != null) 1f else 1f - edging.value), lineInk.value, roundNow().toPx(), part?.invoke(), c.primary) }
             .touchLight(k, if (k.lightColor != 0) Color(k.lightColor) else Color.White) { with(density) { roundNow().toPx() } }
             .pointerInput(open) { if (open) cardTouch(height, ::push, ::let) { now.close() } else pillTouch(k, { down = it }, ::push, ::let) { key ->
                 if (key == "up") now.away() else now.act(k.act(key)); if (key != "down") Buzz.play(ctx, k.buzz) } }) {
             // On a layer of its own, so the rest of the capsule isn't drawn again each time it moves.
-            Box(Modifier.matchParentSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, eye, { with(density) { (full.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, show.song?.playing == true && Sound.live, cam != null, show.pulse))
+            Box(Modifier.matchParentSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else c.primary, eye, { with(density) { (full.toPx() - wideNow().toPx()) / 2 + sideNow().toPx() } }, { with(density) { topNow().toPx() } }, show.song?.playing == true && Sound.live, cam != null, show.pulse, drift, { if (k.edgeGlitter) edging.value * 34.dp.value * density.density else 0f }, { val e = lean.e.floatValue * (tall() * 2 - 1).coerceIn(0f, 1f); val r = reachOf(k, e, eye.width() / 2, density.density); Triple(e, r.x, r.y) }))
             // A see-through shade behind words. It fades in below the camera, so the light and its glitter carry on softly behind them.
             Box(Modifier.matchParentSize().drawBehind {
                 val ink = back.value.copy(alpha = 1f); fun soft(a: Float) = arrayOf(0f to ink.copy(alpha = 0f), .3f to ink.copy(alpha = a * .16f), .65f to ink.copy(alpha = a * .7f), 1f to ink.copy(alpha = a))
@@ -270,6 +280,8 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
                 if (under > .01f) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*soft(under), startY = y, endY = (height + AREA + 4.dp).toPx()), Offset(0f, y), Size(size.width, (size.height - y).coerceAtLeast(0f)))
                 val by = besideWord.value * (1f - tall().coerceIn(0f, 1f)) * SHADE; val x = size.width / 2 + (lens / 2 + 1.dp).toPx()
                 if (by > .01f) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*soft(by), startX = x, endX = maxOf(x + 8.dp.toPx(), size.width - (wordWide.value + 15.dp).toPx())), Offset(x, 0f), Size((size.width - x).coerceAtLeast(0f), size.height)) })
+            if (k.shimmer != "off" && cardIn) { val sung = show.first is SongItem; val up = height.value
+                Box(Modifier.matchParentSize().shimmer(k, lean, drift, ::tall, place, eye, if (sung) androidx.compose.ui.geometry.Rect(84f, up + 4f, 300f, up + 64f) else androidx.compose.ui.geometry.Rect(8f, up, 2000f, 2000f), if (sung) .68f else .55f, show.song)) }
             if (open) Blend(k.effect, Modifier.matchParentSize()) { CapEffect(it, c.primary, Modifier.fillMaxSize()) }
             if (lineIn) Box(Modifier.align(Alignment.TopCenter).graphicsLayer { val a = (1f - tall() / .4f).coerceIn(0f, 1f) * inside(); alpha = a; scaleX = .8f + .2f * a; scaleY = scaleX; transformOrigin = TransformOrigin(.5f, .5f) }) {
                 // The sides ride along with the edges, so nothing is cut off on the way.
@@ -454,19 +466,20 @@ val BarStyles = listOf("bars" to "Bars", "floor" to "Rising", "dots" to "Dots", 
 @Composable fun SongRow(s: Song, touch: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val from = LocalContext.current
+    /** Where a finger holds the song, and when you last let go. */ var held by remember(s.id) { mutableStateOf<Float?>(null) }; var sent by remember(s.id) { mutableLongStateOf(0L) }; var at by remember(s.id) { mutableFloatStateOf(s.progress() ?: 0f) }
+    // The player needs a moment to answer. Until then the line stays where you left it.
+    LaunchedEffect(s) { if (SystemClock.uptimeMillis() - sent < 1500) sent = 0; while (true) { if (held == null && SystemClock.uptimeMillis() - sent > 1500) at = s.progress() ?: 0f; delay(500) } }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.pointerInput(s.id) { detectTapGestures { s.control?.sessionActivity?.go(from); touch() } }, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Pop(s.id) { Cover(s, HEAD, CapLook.get(from)) }
             Column(Modifier.weight(1f)) {
                 Text(s.title, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                if (s.artist.isNotEmpty()) Text(s.artist, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                if (held != null) Text("${clock(at * s.length)} of ${clock(s.length.toFloat())}", color = c.primary, maxLines = 1, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontFeatureSettings = "tnum"))
+                else if (s.artist.isNotEmpty()) Text(s.artist, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (s.length > 0) {
-            var at by remember(s.id) { mutableFloatStateOf(s.progress() ?: 0f) }
-            LaunchedEffect(s) { while (true) { at = s.progress() ?: 0f; delay(500) } }
-            val wave by animateFloatAsState(if (s.playing) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "wave")
-            LinearWavyProgressIndicator({ at }, Modifier.fillMaxWidth().clearAndSetSemantics {}, color = c.primary, trackColor = c.surfaceContainerHigh, amplitude = { wave.coerceIn(0f, 1f) })
+            Seek(s, at, held != null) { f, done -> touch(); at = f; if (done) { s.control?.transportControls?.seekTo((f * s.length).toLong()); sent = SystemClock.uptimeMillis(); held = null } else held = f }
         }
         if (s.control != null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             val t = s.control.transportControls
@@ -474,6 +487,27 @@ val BarStyles = listOf("bars" to "Bars", "floor" to "Rising", "dots" to "Dots", 
             Key(if (s.playing) Icons.pause else Icons.play, if (s.playing) "Pause" else "Play", 1.6f, true, touch, s.playing) { if (s.playing) t.pause() else t.play() }
             Key(Icons.following, "Next", 1f, false, touch) { t.skipToNext() }
         }
+    }
+}
+
+private fun clock(ms: Float): String { val s = (ms / 1000).toLong(); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
+
+/** The song's line. Slide or tap to move through the song, if its app allows that. A swipe up still closes the card. */
+@Composable private fun Seek(s: Song, at: Float, held: Boolean, move: (Float, Boolean) -> Unit) {
+    val c = MaterialTheme.colorScheme; val m = MaterialTheme.motionScheme; val buzz = LocalHapticFeedback.current; val now by rememberUpdatedState(move); val here by rememberUpdatedState(at); val right = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
+    val wave by animateFloatAsState(if (s.playing && !held) 1f else 0f, m.defaultSpatialSpec(), label = "wave"); val grip by animateFloatAsState(if (held) 1f else 0f, m.fastSpatialSpec(), label = "grip")
+    /** The handle needs a little of the width, so the wave ends just before it. */ var across by remember { mutableFloatStateOf(1f) }; val room = with(LocalDensity.current) { 12.dp.toPx() }
+    Box(Modifier.fillMaxWidth().height(20.dp).onSizeChanged { across = it.width.toFloat().coerceAtLeast(1f) }.semantics { contentDescription = "Song position"; stateDescription = "${clock(at * s.length)} of ${clock(s.length.toFloat())}"; progressBarRangeInfo = ProgressBarRangeInfo(at, 0f..1f); if (s.seeks) setProgress { now(it.coerceIn(0f, 1f), true); true } }
+        .then(if (!s.seeks) Modifier else Modifier.pointerInput(s.id, right) { fun part(x: Float) = (x / size.width).coerceIn(0f, 1f).let { if (right) it else 1f - it }
+            awaitEachGesture { val down = awaitFirstDown(); var x = down.position.x
+                val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { e, _ -> e.consume(); x = e.position.x }
+                if (drag == null) { val up = currentEvent.changes.firstOrNull { it.id == down.id }; if (up != null && !up.pressed && !up.isConsumed) { up.consume(); buzz.performHapticFeedback(HapticFeedbackType.ContextClick); now(part(up.position.x), true) }; return@awaitEachGesture }
+                buzz.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate); now(part(x), false)
+                horizontalDrag(drag.id) { it.consume(); x = it.position.x; now(part(x), false) }; currentEvent.changes.firstOrNull { it.id == drag.id }?.let { x = it.position.x; it.consume() }
+                buzz.performHapticFeedback(HapticFeedbackType.GestureEnd); now(part(x), true) } }), Alignment.CenterStart) {
+        LinearWavyProgressIndicator({ if (s.seeks) here * (1 - room / across).coerceAtLeast(0f) else here }, Modifier.fillMaxWidth().clearAndSetSemantics {}, color = c.primary, trackColor = c.surfaceContainerHigh, gapSize = if (s.seeks) 12.dp else WavyProgressIndicatorDefaults.LinearIndicatorTrackGapSize, amplitude = { wave.coerceIn(0f, 1f) })
+        if (s.seeks) Canvas(Modifier.matchParentSize()) { val w = (4 + 2 * grip).dp.toPx(); val h = (16 + 10 * grip).dp.toPx(); val x = ((size.width - 12.dp.toPx()) * (if (right) here else 1f - here) + 6.dp.toPx()).coerceIn(w / 2, size.width - w / 2)
+            drawRoundRect(c.primary, Offset(x - w / 2, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2)) }
     }
 }
 

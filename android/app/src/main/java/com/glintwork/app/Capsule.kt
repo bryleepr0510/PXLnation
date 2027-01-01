@@ -33,7 +33,11 @@ import androidx.core.graphics.scale
 
 /** What is playing. [control] is null only for the built-in example. */
 class Song(val id: String, val title: String, val artist: String, val art: ImageBitmap?, val playing: Boolean,
-           private val position: Long, val length: Long, private val speed: Float, private val since: Long, val control: MediaController?) {
+           private val position: Long, val length: Long, private val speed: Float, private val since: Long, val control: MediaController?, /** Whether the app lets others move through the song. Live radio and ads don't. */ val seeks: Boolean = false) {
+    /** The cover's strongest color, for the moving edge. */
+    val vivid: Int? by lazy { art?.let { a -> runCatching { val b = a.asAndroidBitmap().scale(16, 16); val v = FloatArray(3); var x = 0.0; var y = 0.0; var all = 0.0; var s = 0.0
+        for (i in 0 until 256) { android.graphics.Color.colorToHSV(b.getPixel(i % 16, i / 16), v); val w = (v[1] * v[1] * v[2]).toDouble(); val h = Math.toRadians(v[0].toDouble()); x += w * kotlin.math.cos(h); y += w * kotlin.math.sin(h); all += w; s += v[1] * w }
+        if (all < 1.0) android.graphics.Color.LTGRAY else android.graphics.Color.HSVToColor(floatArrayOf(((Math.toDegrees(kotlin.math.atan2(y, x)) + 360) % 360).toFloat(), (s / all).toFloat().coerceIn(.3f, .6f), .94f)) }.getOrNull() } }
     /** A dark tone from the cover, for the capsule's background. */
     val tone: Int? by lazy { art?.let { a -> runCatching { val b = a.asAndroidBitmap(); val one = b.scale(1, 1).getPixel(0, 0); val v = FloatArray(3); android.graphics.Color.colorToHSV(one, v); v[1] = (v[1] * 1.3f).coerceAtMost(.8f); v[2] = v[2].coerceIn(.12f, .28f); android.graphics.Color.HSVToColor(v) }.getOrNull() } }
     /** 0 to 1, or null when the app doesn't say. */
@@ -170,7 +174,7 @@ class CapsuleListener : NotificationListenerService() {
         val s = c.playbackState
         val raw = m.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         capsule.song = Song("${c.packageName}|$title|$artist", title, artist, raw?.let(::small), s?.state == PlaybackState.STATE_PLAYING,
-            s?.position?.coerceAtLeast(0) ?: 0, m.getLong(MediaMetadata.METADATA_KEY_DURATION), s?.playbackSpeed ?: 1f, s?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(), c)
+            s?.position?.coerceAtLeast(0) ?: 0, m.getLong(MediaMetadata.METADATA_KEY_DURATION), s?.playbackSpeed ?: 1f, s?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(), c, (s?.actions ?: 0) and PlaybackState.ACTION_SEEK_TO != 0L)
     }
     /** Covers can be huge. Keep one small copy, because this service stays in memory. */
     private fun small(b: Bitmap): ImageBitmap? {

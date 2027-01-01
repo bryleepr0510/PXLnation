@@ -42,6 +42,8 @@ class CapLook private constructor(c: Context) {
         get() = if (haloStyle != "hole") glowGlitter else when (holeKind) { "rings" -> ringsGlitter; "band" -> bandGlitter; else -> vortexGlitter }
         set(v) { if (haloStyle != "hole") glowGlitter = v else when (holeKind) { "rings" -> ringsGlitter = v; "band" -> bandGlitter = v; else -> vortexGlitter = v } }
     var glitterSize by paint.keep("halo.glitter.size", 100); var haloBeats by paint.keep("halo.beats", true); var haloCalls by paint.keep("halo.calls", true); var haloColor by paint.keep("halo.color", 0); var lightEdge by paint.keep("light.edge", 70)
+    // The edge moves with the music, and the open card's glitter with the phone. All of it starts off.
+    var edges by paint.keep("edge", "off"); var edgeForce by paint.keep("edge.force", 75); var edgePaint by paint.keep("edge.paint", "wall"); var edgeGlitter by paint.keep("edge.glitter", true); var shimmer by paint.keep("shimmer", "off"); /** How bright the shimmer is, and how far it spreads from the camera. */ var shimmerForce by paint.keep("shimmer.force", 100); var shimmerReach by paint.keep("shimmer.reach", 100)
     // Motion. Bounce -1 follows the choice for the whole app.
     val motion = Group(p, "motion")
     var speed by motion.keep("speed", 100); var bounce by motion.keep("bounce", -1); var opens by motion.keep("opens", "grow"); var arrives by motion.keep("arrives", "grow")

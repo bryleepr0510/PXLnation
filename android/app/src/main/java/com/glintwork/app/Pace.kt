@@ -20,11 +20,14 @@ class Saver(private val power: android.os.PowerManager) { private var at = 0L; p
     fun on(): Boolean { val t = android.os.SystemClock.uptimeMillis(); if (at == 0L || t - at > 2000) { at = t; on = power.isPowerSaveMode }; return on } }
 
 /** Runs [draw] on every [often]th beat, and on far fewer in Battery Saver when [saver] says so. */
-suspend fun paced(often: Int = 1, saver: Saver? = null, saving: Int = often, draw: (Long) -> Unit) { while (true) { val every = if (saver?.on() == true) saving else often; var drew = false; withFrameNanos { if (Beat.due(it, every)) { drew = true; draw(it) } }; if (drew) rest(17L + 22L * (every - 1)) } }
+suspend fun paced(often: Int = 1, saver: Saver? = null, saving: Int = often, draw: (Long) -> Unit) { while (true) { val every = if (saver?.on() == true) saving else often; var drew = false; withFrameNanos { if (Beat.due(it, every)) { drew = true; draw(if (Tempo.slow == 1f) it else (it * Tempo.slow.toDouble()).toLong()) } }; if (drew) rest(17L + 22L * (every - 1)) } }
 
 private val main = android.os.Handler(android.os.Looper.getMainLooper())
+/** Slow motion and a made-up beat for filming. Only the test build can change it. */
+object Tempo { @Volatile var slow = 1f; @Volatile var staged = false }
+
 /** Like delay, but on this thread's own clock. delay wakes a second thread each time. */
-private suspend fun rest(ms: Long) = suspendCancellableCoroutine { c -> val go = Runnable { c.resume(Unit) }; main.postDelayed(go, ms); c.invokeOnCancellation { main.removeCallbacks(go) } }
+suspend fun rest(ms: Long) = suspendCancellableCoroutine { c -> val go = Runnable { c.resume(Unit) }; main.postDelayed(go, ms); c.invokeOnCancellation { main.removeCallbacks(go) } }
 
 /** How far something gets in [dt] seconds when it covers [part] of the way in a 60th of a second. */
 fun toward(part: Float, dt: Float) = 1f - Math.pow((1.0 - part), dt * 60.0).toFloat()

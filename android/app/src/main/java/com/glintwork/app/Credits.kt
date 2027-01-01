@@ -88,6 +88,9 @@ private fun people(n: Int) = if (n == 1) "1 person" else "$n people"
                 }
             }
         }
+        if (key.isEmpty()) item("source") {
+            SegmentRow(0, 1, "Source code", "Copyright 2026-2027 bryleepr0510. Free software under the GNU GPL v3, without any warranty.", Modifier.rise(1).padding(top = 20.dp), { web("https://github.com/bryleepr0510/PXLnation") }) { Letter("PXLnation", 0, it) }
+        }
         item("search") {
             TextField(q, { q = it }, Modifier.rise(1).fillMaxWidth().padding(top = if (key.isEmpty()) 20.dp else 0.dp), placeholder = { Text("Find a person or project") },
                 leadingIcon = { LineIcon(Icons.search) }, singleLine = true, shape = RoundedCornerShape(28.dp), colors = TextFieldDefaults.colors(
