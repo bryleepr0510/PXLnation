@@ -83,7 +83,7 @@ class GateActivity : ComponentActivity() {
     private val name by lazy { runCatching { packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() } }.getOrDefault("This app") }
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); enableEdgeToEdge()
-        setContent { PixelationTheme(LookChoice.get(this)) { val tint = Gates.get(this).tint.takeIf { lock && it != 0 }; Surface(Modifier.fillMaxSize(), color = tint?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.background, contentColor = tint?.let { if (bright(it)) androidx.compose.ui.graphics.Color(0xFF10211D) else androidx.compose.ui.graphics.Color.White } ?: MaterialTheme.colorScheme.onBackground) { BackHandler { leave() }; if (lock) Locked() else Waiting() } } }
+        setContent { PXLnationTheme(LookChoice.get(this)) { val tint = Gates.get(this).tint.takeIf { lock && it != 0 }; Surface(Modifier.fillMaxSize(), color = tint?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.background, contentColor = tint?.let { if (bright(it)) androidx.compose.ui.graphics.Color(0xFF10211D) else androidx.compose.ui.graphics.Color.White } ?: MaterialTheme.colorScheme.onBackground) { BackHandler { leave() }; if (lock) Locked() else Waiting() } } }
         if (lock) ask()
     }
     override fun onWindowFocusChanged(on: Boolean) { super.onWindowFocusChanged(on); if (on) window.decorView.postDelayed({ Gates.get(this).run { cover?.let { v -> runCatching { v.context.getSystemService(WindowManager::class.java).removeViewImmediate(v) } }; cover = null } }, 80) }

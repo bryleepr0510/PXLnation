@@ -4,12 +4,13 @@
 !/README.md
 !/LICENSE
 !/CREDITS.md
-!/glintwork-app/
+!/BORROWED.md
+!/android/
 !/icon/
 !/docs/
 /icon/*
 !/icon/*.svg
-/glintwork-app/screenshots/
+/android/screenshots/
 build/
 .gradle/
 .kotlin/

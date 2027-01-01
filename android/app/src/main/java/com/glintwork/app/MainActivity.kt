@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         // Test builds can open a page directly.
         val first = if (intent.action == Updates.PAGE) "updates/row" else intent.getStringExtra("go").takeIf { BuildConfig.DEBUG }
         Updates.get(this).plan()
-        setContent { PixelationTheme(look) { App(look, first) } }
+        setContent { PXLnationTheme(look) { App(look, first) } }
     }
 }
 

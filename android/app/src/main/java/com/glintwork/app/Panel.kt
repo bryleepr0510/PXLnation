@@ -55,7 +55,7 @@ class Panel(private val s: AccessibilityService, private val k: More, private va
     fun show() { if (up) return; hide(true); out = false; val o = Owner(); owner = o
         val v = object : FrameLayout(s) { override fun dispatchKeyEvent(e: KeyEvent): Boolean { if (e.keyCode == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP) hide(); return true }; return super.dispatchKeyEvent(e) } }
         v.setViewTreeLifecycleOwner(o); v.setViewTreeSavedStateRegistryOwner(o)
-        v.addView(ComposeView(s).apply { setContent { PixelationTheme(remember { LookChoice.get(s) }) { Body() } } })
+        v.addView(ComposeView(s).apply { setContent { PXLnationTheme(remember { LookChoice.get(s) }) { Body() } } })
         runCatching { float(s, v, LP.MATCH_PARENT, LP.MATCH_PARENT, Gravity.FILL, 0, 0, true, "side panel", true); host = v; o.registry.currentState = Lifecycle.State.RESUMED }.onFailure { Link.log("no panel: $it") } }
     /** Slides away first, unless it has to be gone [now]. */
     fun hide(now: Boolean = false) { if (!now) { out = true; return }; host?.let { runCatching { s.getSystemService(WindowManager::class.java).removeViewImmediate(it) } }; host = null; owner?.registry?.currentState = Lifecycle.State.DESTROYED; owner = null }

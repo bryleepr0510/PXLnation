@@ -158,7 +158,7 @@ class Extra2(private val s: AccessibilityService, private val scope: CoroutineSc
     fun stop() { drop(bar); bar = null; hideVol(); x.showVol = null }
     private fun hideVol() { drop(host); host = null; owner?.registry?.currentState = Lifecycle.State.DESTROYED; owner = null }
     fun showVol() { touched++; if (host != null && !out) return; hideVol(); out = false; val o = Owner(); owner = o
-        val v = FrameLayout(s).apply { setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o); addView(ComposeView(s).apply { setContent { PixelationTheme(remember { LookChoice.get(s) }) { Vol() } } }); setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_OUTSIDE) out = true; false } }
+        val v = FrameLayout(s).apply { setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o); addView(ComposeView(s).apply { setContent { PXLnationTheme(remember { LookChoice.get(s) }) { Vol() } } }); setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_OUTSIDE) out = true; false } }
         val h = s.resources.displayMetrics.heightPixels
         runCatching { val lp = float(s, v, LP.WRAP_CONTENT, LP.WRAP_CONTENT, Gravity.TOP or if (x.volRight) Gravity.RIGHT else Gravity.LEFT, 0, ((h - (x.volTall + 140) * d) * x.volAt / 100).toInt().coerceAtLeast(0), true, "volume"); lp.flags = lp.flags or LP.FLAG_NOT_TOUCH_MODAL or LP.FLAG_WATCH_OUTSIDE_TOUCH; wm.updateViewLayout(v, lp); host = v; o.registry.currentState = Lifecycle.State.RESUMED }.onFailure { Link.log("no volume panel: $it") } }
     @Composable private fun Vol() { val m = MaterialTheme.motionScheme; val c = MaterialTheme.colorScheme; val a = remember { s.getSystemService(AudioManager::class.java) }; val show = remember { MutableTransitionState(false) }; show.targetState = !out; var wide by remember { mutableStateOf(false) }
@@ -180,7 +180,7 @@ class Extra2(private val s: AccessibilityService, private val scope: CoroutineSc
 /** Crop, hide and frame one picture. It works on a copy, and the original stays untouched. */
 class ShotActivity : ComponentActivity() {
     private var pic by mutableStateOf<Bitmap?>(null); private var said by mutableStateOf("")
-    override fun onCreate(b: Bundle?) { super.onCreate(b); enableEdgeToEdge(); setContent { PixelationTheme(LookChoice.get(this)) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Edit() } } }; load(intent) }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); enableEdgeToEdge(); setContent { PXLnationTheme(LookChoice.get(this)) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Edit() } } }; load(intent) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); load(i) }
     private fun load(i: Intent) { val u = if (i.action == Intent.ACTION_SEND) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else i.data
         if (u != null && u.scheme != "content") { said = "That picture can't be opened here."; return }

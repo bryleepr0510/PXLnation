@@ -1,6 +1,6 @@
 # Borrowed code
 
-Every file that contains someone else's code. Full license texts are in `app/src/main/assets/licenses`, and people are credited in [CREDITS.md](../CREDITS.md).
+Every file that contains someone else's code. The files are in `android/app/src/main/java`, and the full license texts in `android/app/src/main/assets/licenses`. People are credited in [CREDITS.md](CREDITS.md).
 
 | Our file | From | Version | Author | License | Changed |
 |---|---|---|---|---|---|

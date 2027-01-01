@@ -101,7 +101,7 @@ class Shorts(private val s: AccessibilityService, private val doer: Doer) {
             val o = Owner(); val px = { v: Int -> (v * s.resources.displayMetrics.density).toInt() }
             val v = ComposeView(s).apply { setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
                 setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) clear(); false }
-                setContent { PixelationTheme(remember { LookChoice.get(s) }, dark = true) {
+                setContent { PXLnationTheme(remember { LookChoice.get(s) }, dark = true) {
                     Surface({ doer.run(act); if (act.startsWith("app:")) clear() }, Modifier.fillMaxSize().padding(6.dp).semantics { contentDescription = actName(s, act) }, shape = CircleShape, color = Color(0xCC1B2B27), contentColor = Color.White) { Box(contentAlignment = Alignment.Center) {
                         val app = remember { if (act.startsWith("app:")) runCatching { s.packageManager.getApplicationIcon(act.drop(4)).toBitmap(96, 96).asImageBitmap() }.getOrNull() else null }
                         if (app != null) Image(app, null, Modifier.size(34.dp)) else LineIcon(Acts.firstOrNull { it.id == act }?.icon ?: Icons.grid, 26.dp) } }

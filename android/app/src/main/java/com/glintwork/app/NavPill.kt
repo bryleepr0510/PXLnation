@@ -237,7 +237,7 @@ internal class NavPill(private val s: AccessibilityService, private val run: (St
 
 @Composable fun NavPillScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = NavLook.get(c); val x = Extras.get(c)
     LaunchedEffect(Unit) { k.measure(c) }
-    val app = LookChoice.get(c); PixelationTheme(app, dark = !bright(k.capBody)) { val own = androidx.compose.material3.MaterialTheme.colorScheme.primary; SideEffect { own.toArgb().let { if (k.tint != it) k.tint = it } } }
+    val app = LookChoice.get(c); PXLnationTheme(app, dark = !bright(k.capBody)) { val own = androidx.compose.material3.MaterialTheme.colorScheme.primary; SideEffect { own.toArgb().let { if (k.tint != it) k.tint = it } } }
     Page("Navigation pill", back, Modifier.growsFrom(route)) {
         // On a dark and on a light screen, because the pill can't know what is behind it.
         item { Column(Modifier.rise(0).padding(bottom = 12.dp).semantics { contentDescription = "Preview on a dark and a light screen" }, Arrangement.spacedBy(4.dp)) { listOf(0xFF0B1614 to RoundedCornerShape(36.dp, 36.dp, 8.dp, 8.dp), 0xFFEFF5F0 to RoundedCornerShape(8.dp, 8.dp, 36.dp, 36.dp)).forEach { (color, shape) ->

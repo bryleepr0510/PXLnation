@@ -71,7 +71,7 @@ private val Type = Typography().run { copy(
     displayMedium = displayMedium.flex(700), headlineMedium = headlineMedium.flex(700), titleLarge = titleLarge.flex(700), titleMedium = titleMedium.flex(600),
     bodyLarge = bodyLarge.flex(400), bodyMedium = bodyMedium.flex(400), labelLarge = labelLarge.flex(700), labelMedium = labelMedium.flex(600)) }
 
-@Composable fun PixelationTheme(look: LookChoice, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+@Composable fun PXLnationTheme(look: LookChoice, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val c = LocalContext.current
     val target = when {
         look.wallpaper && dark -> dynamicDarkColorScheme(c).let { it.copy(inverseSurface = it.surfaceContainerHighest, inverseOnSurface = it.onSurface) }

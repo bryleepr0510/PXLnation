@@ -1,4 +1,4 @@
-<p align="center"><img src="icon/pixelation-icon.svg" width="112" alt="PXLnation icon"></p>
+<p align="center"><img src="icon/icon.svg" width="112" alt="PXLnation icon"></p>
 <h1 align="center">PXLnation</h1>
 <p align="center">Customize your Pixel without root.</p>
 <p align="center"><a href="https://github.com/bryleepr0510/PXLnation/releases/latest"><b>Download the latest version</b></a></p>
@@ -74,14 +74,14 @@ PXLnation checks this page for new versions. You decide whether it installs them
 You need JDK 21 and Android SDK platform 37.
 
 ```bash
-cd glintwork-app
+cd android
 ./gradlew :app:assembleDebug
 ```
 
-Your build will have its own signature, so it can't update the official app, or be updated by it. Folder and package names still use Glintwork, the project's first name.
+Your build will have its own signature, so it can't update the official app, or be updated by it. The code still uses two earlier names, Glintwork and Pixelation, in its package and app ID. They have to stay, because Android would treat a renamed app as a different one.
 
 ## Credits
 
-PXLnation builds on a lot of open-source work. Every project and person is listed in [CREDITS.md](CREDITS.md), and [BORROWED.md](glintwork-app/BORROWED.md) shows which files contain someone else's code.
+PXLnation builds on a lot of open-source work. Every project and person is listed in [CREDITS.md](CREDITS.md), and [BORROWED.md](BORROWED.md) shows which files contain someone else's code.
 
 Licensed under the [GNU GPL v3](LICENSE). Not made or endorsed by Google. Pixel and Android are trademarks of Google LLC.
