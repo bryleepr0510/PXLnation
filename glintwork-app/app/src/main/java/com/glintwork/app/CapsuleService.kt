@@ -66,6 +66,10 @@ class CapsuleService : AccessibilityService() {
     private val mics = object : android.media.AudioManager.AudioRecordingCallback() { override fun onRecordingConfigChanged(l: List<android.media.AudioRecordingConfiguration>) { capsule.mic = l.isNotEmpty() } }
     private val extra by lazy { Extra(this, scope, doer, { lit }, { locked }, { sideways }) }
     private val extra2 by lazy { Extra2(this, scope, { lit }, { locked }) }
+    private val nav by lazy { NavLook.get(this) }; private val navPill by lazy { NavPill(this) { doer.run(it) } }
+    private val homeApp by lazy { packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName }; private var screen = ""
+    private var navAway by mutableStateOf(false)
+    private val navShown get() = !navAway && nav.on && nav.gestures && lit && (!locked || nav.lock); private val navHears get() = navShown && nav.hears && !saver && capsule.song?.playing == true
     private var sideways by mutableStateOf(false)
     private var open by mutableStateOf(false)
     private var shown by mutableStateOf(false)
@@ -146,7 +150,7 @@ class CapsuleService : AccessibilityService() {
                 Intent.ACTION_SCREEN_OFF -> { gate.screenOff(); freezeGroup(this@CapsuleService); rules.fire("off"); lit = false; alerts.keep(false); locked = true; open = false }
                 Intent.ACTION_SCREEN_ON -> { lit = true; locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked }
                 Intent.ACTION_USER_PRESENT -> { locked = false; rules.fire("unlock"); moments.say("unlock"); extra.unlocked(); Tones.play(this@CapsuleService, "unlock"); if (front.isNotEmpty() && watching) gate.front(front) }
-                Intent.ACTION_BATTERY_CHANGED -> { val now = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1); val was = battery; battery = now; low = now in 0..15 && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0; extra2.battery(now, i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0); if (was != now) redrawWidgets(this@CapsuleService, "battery"); if (was >= 0 && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0) rules.fire("low") { r -> r.with.toIntOrNull()?.let { was > it && now <= it } == true } }
+                Intent.ACTION_BATTERY_CHANGED -> { val now = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1); val was = battery; battery = now; nav.battery = now to (i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0); low = now in 0..15 && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0; extra2.battery(now, i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0); if (was != now) redrawWidgets(this@CapsuleService, "battery"); if (was >= 0 && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0) rules.fire("low") { r -> r.with.toIntOrNull()?.let { was > it && now <= it } == true } }
                 "android.media.VOLUME_CHANGED_ACTION" -> if (k.volume && i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == 3) { val a = getSystemService(android.media.AudioManager::class.java); val v = a.getStreamVolume(3); if (v != i.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1)) capsule.level = VolumeItem(v, a.getStreamMaxVolume(3)) }
                 android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> saver = getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
                 Intent.ACTION_POWER_CONNECTED -> { plugged(); extra.plugged(); Tones.play(this@CapsuleService, "plug"); rules.fire("plug") }
@@ -205,11 +209,16 @@ class CapsuleService : AccessibilityService() {
         scope.launch { val was = mutableMapOf<String, Float>(); snapshotFlow { capsule.loads.filter { it.live } }.collect { l -> was.keys.retainAll(l.map { it.id }.toSet())
             l.forEach { i -> val p = i.progress ?: return@forEach; val before = was.put(i.id, p); if (before != null && before < .9f && p >= .9f && p < 1f && k.nudge && k.live && getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_ALL && !open && !locked && lit && !sideways && shown) { nudged = true; val t = ++touched; only = i.id; open = true; scope.launch { delay(k.nudgeFor * 1000L); if (only == i.id && touched == t) open = false; nudged = false } } } } }
         // The bars follow the real sound, but only while someone can see them.
-        scope.launch { snapshotFlow { capsule.song?.takeIf { it.playing && !capsule.example && (shown && lit && capsule.music || extra.music) }?.id?.substringBefore('|') to Link.helper }.collect { (app, h) -> Sound.listen(h, app) } }
+        scope.launch { snapshotFlow { capsule.song?.takeIf { it.playing && !capsule.example && (shown && lit && capsule.music || extra.music || navHears) }?.id?.substringBefore('|') to Link.helper }.collect { (app, h) -> Sound.listen(h, app) } }
         // Android only says which app is in front while a module needs to know.
         scope.launch { snapshotFlow { watching }.collect { w -> serviceInfo = serviceInfo?.apply { eventTypes = if (w) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0 } ?: return@collect; if (!w) { front = ""; nightFor(this@CapsuleService, "") } } }
-        scope.launch { snapshotFlow { listOf(x.edges && !locked && (!sideways || x.stripSide) && (x.stripApps.mode == 0 || x.stripApps.allows(front)), x.seen, x.left.on, x.left.place, x.left.tall, x.right.on, x.right.place, x.right.tall, x.thick, x.stripColor, x.stripAlpha, x.touchWide, x.stripBy) }.collect { strips.draw(it[0] as Boolean) } }
+        scope.launch { snapshotFlow { listOf(x.edges && !locked && (!sideways || x.stripSide) && (x.stripApps.mode == 0 || x.stripApps.allows(front)), x.seen, x.left.on, x.left.place, x.left.tall, x.right.on, x.right.place, x.right.tall, x.thick, x.stripColor, x.stripAlpha, x.stripMatch, if (x.stripMatch) listOf(nav.hue, nav.body) else 0, x.touchWide, x.stripBy) }.collect { strips.draw(it[0] as Boolean) } }
         scope.launch { snapshotFlow { x.flashes }.drop(1).collect { if (!getSystemService(android.os.PowerManager::class.java).isInteractive) { if (x.glowDark) DarkLight.show(this@CapsuleService, x.flashFrom) else Link.log("stays dark: switched off") } else if (x.glowLocked || !Locked.now(this@CapsuleService)) glow.light(x.glowLook, x.flashColor) else Link.log("no edge light: locked") } }
+        nav.measure(this); navPill.atHome = { screen.isEmpty() || screen == homeApp }
+        // Leaves with Android's own pill in full screen, and takes its touches along.
+        scope.launch { snapshotFlow { nav.on && nav.full && nav.gestures && lit && !locked }.collectLatest { on -> navAway = false; while (on) { navAway = withContext(Dispatchers.Default) { navPill.covered() }; delay(500) } } }
+        scope.launch { snapshotFlow { listOf(navShown, nav.style, nav.one, nav.two, nav.three, nav.wide, nav.thick, nav.power, nav.moves, nav.rim, nav.match, nav.follows, nav.below, nav.nudge, nav.full, nav.battery, nav.act("tap"), nav.act("hold"), nav.act("twice"), sideways) }.collect { navPill.draw(it[0] as Boolean) } }
+        scope.launch { snapshotFlow { Triple(navHears && Sound.live, saver, if (navShown && nav.match) view().pulse else Pulse.None) }.collect { (m, s, c) -> navPill.now(m, s, c) } }
         scope.launch { snapshotFlow { alerts.pocket && lit }.collect { pocket.listen(it) } }
         scope.launch { snapshotFlow { alerts.awake to (alerts.awakeApps.has(front) && !locked && (!alerts.awakePlugged || capsule.charging)) }.collectLatest { (t, app) -> awake.set(t != 0L || app); if (t > 0) { delay(t - android.os.SystemClock.elapsedRealtime()); alerts.awake = 0 } } }
         // Android sends button presses only while a module needs them.
@@ -321,14 +330,16 @@ class CapsuleService : AccessibilityService() {
         if (big) runCatching { wm.updateViewLayout(v, params(true)) } else shrinking = scope.launch { delay(rest); view?.let { runCatching { wm.updateViewLayout(it, params(false)) } } }
     }
 
-    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); moments.theme(c); sideways = c.orientation == Configuration.ORIENTATION_LANDSCAPE }
-    private val watching get() = k.ownApp && capsule.on || capsule.call != null && k.calls && capsule.on || k.apps.mode != 0 || disp.night || extra2.x.profiles || disp.rateApps.isNotEmpty() || alerts.awakeApps.isNotEmpty() || x.edges && x.stripApps.mode != 0 || gates.lock || gates.pause || rules.seesApps
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); moments.theme(c); nav.measure(this); scope.launch { delay(600); nav.measure(this@CapsuleService) }; sideways = c.orientation == Configuration.ORIENTATION_LANDSCAPE }
+    private val watching get() = navShown || k.ownApp && capsule.on || capsule.call != null && k.calls && capsule.on || k.apps.mode != 0 || disp.night || extra2.x.profiles || disp.rateApps.isNotEmpty() || alerts.awakeApps.isNotEmpty() || x.edges && x.stripApps.mode != 0 || gates.lock || gates.pause || rules.seesApps
     private val gates by lazy { Gates.get(this) }; private val gate by lazy { Gate(this) }; private val rules by lazy { Rules.get(this) }; private val ears by lazy { Ears(this) }
     private var front by mutableStateOf(""); private var battery = -1
     private val keyboards by lazy { getSystemService(android.view.inputmethod.InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet() }
     /** The only thing read from an event is the name of the app that came to the front. */
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         val pkg = e?.packageName?.toString() ?: return
+        // A new screen in front: the home app at the start of a swipe, and again, or the next app, at its end.
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && navShown && pkg != "com.android.systemui" && pkg != "android" && pkg !in keyboards && e.className?.startsWith("android.") == false) { val starts = pkg == homeApp && screen.isNotEmpty() && screen != homeApp; screen = pkg; if (starts) navPill.swiped() else navPill.settled() }
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || pkg == front || pkg == "com.android.systemui" || pkg == "android" || pkg in keyboards) return
         // Pop-ups, toasts and our own drawings also send this. Only a real screen means that the app is open.
         val kind = e.className?.toString().orEmpty(); if (kind.startsWith("android.widget.") || kind.startsWith("android.view.") || kind.startsWith("android.app.") && kind.endsWith("Dialog") || pkg == packageName && !kind.endsWith("Activity")) return
@@ -352,7 +363,7 @@ class CapsuleService : AccessibilityService() {
             capsule.ours = ours && android.provider.Settings.Global.getInt(r, key, 1) == 0
         }.onFailure { capsule.ours = false; Link.log("pop-ups: $it") } }
     private fun stop() {
-        popUps(false)
+        popUps(false); navPill.stop(true)
         Link.helper?.let { chips(it, false, emptySet()) }
         capsule.live = false; capsule.power = null
         receiver?.let { runCatching { unregisterReceiver(it) } }; receiver = null

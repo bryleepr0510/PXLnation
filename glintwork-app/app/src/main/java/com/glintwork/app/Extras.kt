@@ -51,6 +51,7 @@ class Extras private constructor(c: Context) {
     }
     var edges by Kept(p, "edges", false); var seen by Kept(p, "edges.seen", true)
     val edgeLook = Group(p, "strip"); var thick by edgeLook.keep("thick", 4); var stripColor by edgeLook.keep("color", 0xFF8AD6C2.toInt()); var stripAlpha by edgeLook.keep("alpha", 60); var touchWide by edgeLook.keep("touch", 24)
+    /** The strips as quiet relatives of the navigation pill: its colors and a little glow that stands still. */ var stripMatch by edgeLook.keep("match", false)
     /** How a strip is used: hold leaves the quick swipe to Android's own back, swipe takes it over. */ var stripBy by edgeLook.keep("by", "hold"); var reach by edgeLook.keep("reach", 28); var stripBuzz by edgeLook.keep("buzz", 2); var stripSide by edgeLook.keep("sideways", false); val stripApps = AppRule(p, "strip", "Apps with edge swipes")
     var holdFor by Kept(p, "keys.hold", 500); var keyBuzz by Kept(p, "keys.buzz", 3); var stepPhones by Kept(p, "steps.phones", 0)
     /** Actions added later, by name. */
@@ -77,10 +78,10 @@ class Extras private constructor(c: Context) {
 
     /** Runs an action right now. Null while the Accessibility service is off. */
     @Volatile var act: ((String) -> Unit)? = null
-    private val d = Displays.get(c); private val k = CapLook.get(c); private val cards = CapCards.get(c)
+    private val d = Displays.get(c); private val nav = NavLook.get(c); private val k = CapLook.get(c); private val cards = CapCards.get(c)
     /** Reads or saves an action by its place, such as "left" or "up". */
-    fun act(key: String) = if (key.startsWith("cap.")) k.act(key.drop(4)) else if (key.startsWith("card.")) "" else if (key.startsWith("g.")) more(key).value else when (key) { "left" -> left.act; "right" -> right.act; "up" -> up; "shortleft" -> d.shortLeft; "shortright" -> d.shortRight; else -> down }
-    fun act(key: String, v: String) { if (key.startsWith("cap.")) k.act(key.drop(4), v) else if (key.startsWith("g.")) more(key).value = v else if (key.startsWith("card.")) cards.all.firstOrNull { it.id == key.drop(5) }?.let { if (v != "none") cards.save(it.copy(data = (it.data.lines().filter { l -> l.isNotEmpty() } + v).distinct().take(8).joinToString("\n"))) } else when (key) { "left" -> left.act = v; "right" -> right.act = v; "up" -> up = v; "shortleft" -> d.shortLeft = v; "shortright" -> d.shortRight = v; else -> down = v } }
+    fun act(key: String) = if (key.startsWith("nav.")) nav.act(key.drop(4)) else if (key.startsWith("cap.")) k.act(key.drop(4)) else if (key.startsWith("card.")) "" else if (key.startsWith("g.")) more(key).value else when (key) { "left" -> left.act; "right" -> right.act; "up" -> up; "shortleft" -> d.shortLeft; "shortright" -> d.shortRight; else -> down }
+    fun act(key: String, v: String) { if (key.startsWith("nav.")) nav.act(key.drop(4), v) else if (key.startsWith("cap.")) k.act(key.drop(4), v) else if (key.startsWith("g.")) more(key).value = v else if (key.startsWith("card.")) cards.all.firstOrNull { it.id == key.drop(5) }?.let { if (v != "none") cards.save(it.copy(data = (it.data.lines().filter { l -> l.isNotEmpty() } + v).distinct().take(8).joinToString("\n"))) } else when (key) { "left" -> left.act = v; "right" -> right.act = v; "up" -> up = v; "shortleft" -> d.shortLeft = v; "shortright" -> d.shortRight = v; else -> down = v } }
     companion object { @Volatile private var one: Extras? = null; fun get(c: Context) = one ?: synchronized(this) { one ?: Extras(c.applicationContext).also { one = it } } }
 }
 

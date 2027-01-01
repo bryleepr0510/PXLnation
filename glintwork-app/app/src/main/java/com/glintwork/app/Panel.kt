@@ -106,7 +106,7 @@ private const val OWN = "Our own work, made for PXLnation"
 fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { Column { Heading("About this module"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { val c = MaterialTheme.colorScheme
     SegmentRow(0, 2, "What it can see", sees) { Blob(MaterialShapes.Cookie7Sided, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.shield, 22.dp) } }
     SegmentRow(1, 2, OWN, "No code from another project") { Blob(MaterialShapes.Sunny, 48.dp, c.primaryContainer, c.onPrimaryContainer, it) { LineIcon(Icons.heart, 22.dp) } } } } }
-@Composable private fun Sliders(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp), content = content)
+@Composable fun Sliders(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.padding(top = 16.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp), content = content)
 @Composable private fun Stand(tall: Int, content: @Composable BoxScope.() -> Unit) = Surface(Modifier.rise(0).padding(bottom = 12.dp).fillMaxWidth().height(tall.dp), RoundedCornerShape(48.dp), Color(0xFF0C2621)) { Box(Modifier.fillMaxSize(), Alignment.Center, content = content) }
 
 @Composable fun MovesScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val c = LocalContext.current; val k = More.get(c); val x = Extras.get(c)

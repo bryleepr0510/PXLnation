@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <queries>
         <package android:name="com.android.settings" />
+        <!-- To know which app is the home screen. -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
         <!-- To read the time from the Clock app's own timer layout. -->
         <package android:name="com.google.android.deskclock" />
         <!-- So you can choose an app to open. -->

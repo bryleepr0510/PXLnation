@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -104,7 +105,7 @@ private class CapMotion(val speed: Float, val bounce: Int) : MotionScheme {
 @Composable fun CapTheme(k: CapLook, song: Song?, content: @Composable () -> Unit) {
     val c = LocalContext.current; val app = LookChoice.get(c)
     PixelationTheme(app, dark = !bright(k.backColor(c, song))) {
-        val s = MaterialTheme.colorScheme; val own = k.accent
+        val s = MaterialTheme.colorScheme; val own = k.accent; val nav = NavLook.get(c); SideEffect { s.primary.toArgb().let { if (nav.tint != it) nav.tint = it } }
         val tint by androidx.compose.animation.animateColorAsState(if (own == 0) s.primary else Color(own), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "accent")
         val colors = s.copy(primary = tint, onPrimary = if (own == 0) s.onPrimary else if (bright(own)) Color(0xFF10211D) else Color.White)
         val motion = if (k.speed == 100 && k.bounce < 0) MaterialTheme.motionScheme else remember(k.speed, k.bounce) { CapMotion(k.speed / 100f, k.bounce) }

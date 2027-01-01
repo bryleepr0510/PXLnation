@@ -39,6 +39,7 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
     }
 
     private inner class Strip(val side: Extras.Side) : View(s) {
+        private val nav = NavLook.get(s); private val hue get() = if (all.stripMatch) nav.hue else all.stripColor
         val right = side.id == "right"; val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         var wide = 0f; var grow: ValueAnimator? = null
         var x0 = 0f; var y0 = 0f; var mode = 0; var from = 0; var last = -1
@@ -49,9 +50,13 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
         override fun onDraw(c: Canvas) {
             // Android ignores a fully empty strip, so even an invisible one draws a trace.
             if (!all.seen && wide < .05f) { c.drawColor(0x01000000); return }
-            val w = (all.thick + 9 * wide).coerceAtMost(all.touchWide - 4f) * d; val gap = 3 * d; val inset = 10 * d * (1 - wide.coerceIn(0f, 1f))
-            paint.color = all.stripColor; val base = all.stripAlpha * 2.55f; paint.alpha = (base + (255 - base) * wide).toInt().coerceIn(0, 255)
-            val l = if (right) width - gap - w else gap; c.drawRoundRect(l, inset, l + w, height - inset, w / 2, w / 2, paint)
+            val w = (all.thick + 9 * wide).coerceAtMost(all.touchWide - 4f) * d; val gap = 3 * d; val inset = 10 * d * if (all.stripMatch) 1f else 1 - wide.coerceIn(0f, 1f)
+            val base = all.stripAlpha * 2.55f; val seen = (base + (255 - base) * wide).toInt().coerceIn(0, 255); val l = if (right) width - gap - w else gap
+            if (!all.stripMatch) { paint.color = hue; paint.alpha = seen; c.drawRoundRect(l, inset, l + w, height - inset, w / 2, w / 2, paint); return }
+            // Like the navigation pill, but quiet: a dark line with a thin edge and a soft light. No glitter and nothing moves, so it costs nothing and stays out of the way.
+            fun faded(color: Int, part: Float) = (color and 0xFFFFFF) or ((seen * part).toInt().coerceIn(0, 255) shl 24)
+            val line = d; paint.style = Paint.Style.FILL; paint.color = faded(nav.body, 1f); paint.setShadowLayer(min(5 * d, (width - gap - w) * .5f).coerceAtLeast(1f), 0f, 0f, faded(hue, .9f)); c.drawRoundRect(l, inset, l + w, height - inset, w / 2, w / 2, paint); paint.clearShadowLayer()
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = line; paint.color = faded(hue, .85f); val i = line / 2; c.drawRoundRect(l + i, inset + i, l + w - i, height - inset - i, w / 2, w / 2, paint); paint.style = Paint.Style.FILL
         }
         private fun grow(to: Float) { grow?.cancel(); grow = ValueAnimator.ofFloat(wide, to).apply { duration = if (to > 0) 180 else 380; interpolator = OvershootInterpolator(if (to > 0) 1.5f else 2.5f); addUpdateListener { wide = (it.animatedValue as Float).coerceAtLeast(0f); invalidate() }; start() } }
         private var tapped = 0L; private val bright = Bright; private var light0 = 0f
@@ -68,7 +73,7 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
                     else if (mode == 0 && side.to == "acts" && abs(up) > 40 * d && abs(up) > abs(inward)) { mode = 3; did(); doer.run(side.extra(if (up > 0) "up" else "down")) }
                     else if (mode == 0 && (side.to == "volume" || side.to == "bright") && abs(up) > 14 * d && abs(up) > abs(inward)) { mode = 2; if (holds) grow(1f); tick(); if (side.to == "bright" && Link.helper == null) Link.log("brightness needs the helper") }
                     // 260 dp of finger movement covers the whole range.
-                    if (mode == 2 && side.to == "bright") { val to = (light0 + up / (260 * d)).coerceIn(0f, 1f); val step = (to * 20).roundToInt(); if (step != last) { last = step; tick() }; if (Link.helper != null) { bright.set(to); val at = IntArray(2); getLocationOnScreen(at); level.show(to, right, at[1] + height / 2, all.stripColor) } }
+                    if (mode == 2 && side.to == "bright") { val to = (light0 + up / (260 * d)).coerceIn(0f, 1f); val step = (to * 20).roundToInt(); if (step != last) { last = step; tick() }; if (Link.helper != null) { bright.set(to); val at = IntArray(2); getLocationOnScreen(at); level.show(to, right, at[1] + height / 2, hue) } }
                     else if (mode == 2) {
                         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1); val to = (from + (up / (260 * d / max)).roundToInt()).coerceIn(0, max)
                         if (to != last) { last = to; tick(); runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, to, AudioManager.FLAG_SHOW_UI) } }

@@ -37,7 +37,7 @@ The light around the camera follows your music. Pick a soft glow or one of three
 Also in there:
 
 - HiLight effects and alerts for the lights on the back of the Pixel 11 Pro, Pro XL and Pro Fold
-- Edge swipes, volume button shortcuts and a side panel
+- A navigation pill that can match the capsule, edge swipes, volume button shortcuts and a side panel
 - Live wallpapers, widgets, status bar options and a pixel cat that sits at the top of your screen
 - App lock, a pause before opening distracting apps, app freezing and automations
 
@@ -57,7 +57,7 @@ Each permission is only asked for when a module needs it.
 
 | Permission | What it's for |
 |---|---|
-| Accessibility | Drawing the capsule and edge light over other apps, and noticing gestures and button presses |
+| Accessibility | Drawing the capsule and edge light over other apps, and noticing gestures, button presses and which app is in front |
 | Notification access | Showing music, calls and timers, and knowing when to light the edges |
 | Helper, optional | HiLight, per-app volume, letting the capsule replace Android's pop-ups, and a few others. You start it once through Wireless debugging |
 | Phone, optional | Feeling when a call connects or ends |
