@@ -82,7 +82,8 @@ class DeckNote(val n: NoteItem, val at: Long, /** Whether it may be dismissed. *
 class DeckFeed { class Leave(val n: DeckNote, val at: Int, /** Thrown this way, or 0 when it ended by itself. */ val from: Float)
     var notes by mutableStateOf(emptyList<DeckNote>()); private set
     val leaving = mutableStateMapOf<String, Leave>(); /** Stays in front, and Clear all leaves it alone. */ val kept = mutableStateListOf<String>()
-    val live get() = notes.filter { it.key !in leaving }.sortedBy { it.key !in kept }
+    var heldOut by mutableStateOf<String?>(null)
+    val live get() = notes.filter { it.key !in leaving && it.key != heldOut }.sortedBy { it.key !in kept }
     fun update(new: List<DeckNote>) { val now = live; now.forEachIndexed { i, n -> if (new.none { it.key == n.key }) leaving[n.key] = Leave(n, i, 0f) }; notes = new }
     fun throwOut(n: DeckNote, from: Float) { val i = live.indexOf(n); if (i >= 0) leaving[n.key] = Leave(n, i, from) }
 }
@@ -137,15 +138,24 @@ private val flat = Place({ 0f }, { 0f }, { 0f }, { 0f }, { 30 * android.content.
         // Spaced by Skyline's light: Clear all floats where the glow has just faded out, and the cards begin a golden ratio's smaller step above it. A bigger glow makes more room.
         val root = (nav.below.third + nav.nudge) * dp; val reach = ((21 + cap.halo * .38f) * 1.12f).coerceIn(36f, 58f) * dp - nav.height * dp / 2; val bud = root + nav.height * dp / 2 + reach; val foot = bud + 48 * dp + reach / 1.618f
         val stage = remember(constraints, dens, k.style, show, foot) { DeckPlan(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), dp, (96 + 86 * big) * dp, (34 + 86 * big) * dp, wide, show, foot) }
+        val m = MaterialTheme.motionScheme; val glide = m.defaultSpatialSpec<Float>(); val fast = m.fastSpatialSpec<Float>(); val effects = m.defaultEffectsSpec<Float>(); val fastEffects = m.fastEffectsSpec<Float>()
         val open = remember { Animatable(if (show) 1f else 0f) }; val pos = remember { Animatable(0f) }; val near by remember { derivedStateOf { pos.value.roundToInt() } }
-        val glide = spring<Float>(.82f, 340f); var typing by remember { mutableStateOf<String?>(null) }; var menu by remember { mutableStateOf<Pair<DeckNote, String>?>(null) }
-        val drag = remember { mutableFloatStateOf(0f) }; val stir = remember { mutableIntStateOf(0) }
+        var typing by remember { mutableStateOf<String?>(null) }; var menu by remember { mutableStateOf<Pair<DeckNote, String>?>(null) }
+        val drag = remember { Animatable(0f) }; val stir = remember { mutableIntStateOf(0) }
+        val snapPos = remember { kotlinx.coroutines.channels.Channel<Float>(kotlinx.coroutines.channels.Channel.CONFLATED) }
+        val snapDrag = remember { kotlinx.coroutines.channels.Channel<Float>(kotlinx.coroutines.channels.Channel.CONFLATED) }
+        LaunchedEffect(Unit) { launch { for (v in snapPos) pos.snapTo(v) }; launch { for (v in snapDrag) drag.snapTo(v) } }
         val live = feed.live; val now by rememberUpdatedState(live)
+        var undo by remember { mutableStateOf<Triple<DeckNote, Int, Job>?>(null) }
+        fun commitUndo() { undo?.let { (u, _, j) -> j.cancel(); feed.heldOut = null; undo = null; hands.dismiss(listOf(u)) } }
         fun go(to: Int, v: Float = 0f) { stir.intValue++; val goal = to.coerceIn(0, max(0, now.size - 1)).toFloat(); scope.launch { if (still) pos.snapTo(goal) else pos.animateTo(goal, glide, v) } }
-        fun away(n: DeckNote, from: Float) { menu = null; feed.throwOut(n, from); drag.floatValue = 0f; hands.dismiss(listOf(n)) }
+        fun away(n: DeckNote, from: Float) { menu = null; val idx = now.indexOf(n).coerceAtLeast(0); commitUndo(); feed.heldOut = n.key; feed.throwOut(n, from); scope.launch { drag.snapTo(0f) }
+            val j = scope.launch { delay(3500); if (undo?.first?.key == n.key) { feed.heldOut = null; undo = null; hands.dismiss(listOf(n)) } }
+            undo = Triple(n, idx, j) }
+        DisposableEffect(Unit) { onDispose { commitUndo() } }
         /** Skyline's pill, where everything comes from. */ val seed = with(dens) { nav.width.dp.toPx() }; val thin = nav.height * dp; val many = live.count { it.can && it.key !in feed.kept }; val low = constraints.maxHeight < 480 * dp; var bare by remember { mutableStateOf(IntSize((300 * dp).toInt(), (90 * dp).toInt())) }
         // Divides out of Skyline like a cell, with the capsule's own speed and bounce.
-        val lively = MaterialTheme.motionScheme.defaultSpatialSpec<Float>() as? SpringSpec<Float>; val split = remember(dp) { Divide(dp, sqrt((lively?.stiffness ?: 380f) / 380f), lively?.dampingRatio ?: .8f).apply { rest(show) } }; val goo = remember { Goo() }; val dawn = remember { Dawn() }; DisposableEffect(Unit) { onDispose { if (!show) Sky.veil = 0f } }
+        val lively = glide as? SpringSpec<Float>; val split = remember(dp) { Divide(dp, sqrt((lively?.stiffness ?: 380f) / 380f), lively?.dampingRatio ?: .8f).apply { rest(show) } }; val goo = remember { Goo() }; val dawn = remember { Dawn() }; DisposableEffect(Unit) { onDispose { if (!show) Sky.veil = 0f } }
         fun aims(): List<Aim> { val l = ArrayList<Aim>(); val mid = constraints.maxWidth / 2f; val n = now; if (n.isEmpty() && feed.leaving.isEmpty()) l += Aim("", mid, stage.at("stack", 0f).y, bare.width.toFloat(), bare.height.toFloat(), 0f)
             n.forEachIndexed { i, it -> val d = i - pos.value; if (abs(d) < 2.6f) { val s = stage.at(k.style, d); l += Aim(it.key, mid + s.x, s.y, wide * s.s, s.h * s.s, when { abs(d) < .5f -> 0f; abs(d) < 1.5f -> .085f; abs(d) < 2.5f -> .15f; else -> .2f }, chained = k.style == "wheel" || abs(d) < .5f) } }
             l.sortBy { it.y }; if (n.any { it.can && it.key !in feed.kept } && !low) l += Aim("clear", mid, constraints.maxHeight - bud - 24 * dp, 66 * dp, 48 * dp, .27f, true); return l }
@@ -153,7 +163,8 @@ private val flat = Place({ 0f }, { 0f }, { 0f }, { 0f }, { 30 * android.content.
             split.run(out, Drop(constraints.maxWidth / 2f, constraints.maxHeight - root, seed, thin, thin / 2, 1f), ::aims) }; if (out) hands.gone() }
         // The card you look at stays the one you look at, whatever arrives or leaves around it.
         val looked = remember { mutableStateOf<String?>(null) }; val order = live.map { it.key }
-        LaunchedEffect(order) { val i = order.indexOf(looked.value); if (i > 0 || near >= order.size) go(if (i > 0) i else order.size - 1); if (order.isEmpty() && feed.leaving.isNotEmpty() && !show) { delay(420); hands.close() } }
+        LaunchedEffect(order) { val i = order.indexOf(looked.value); if (i > 0 || near >= order.size) go(if (i > 0) i else order.size - 1); if (order.isEmpty() && undo == null && feed.leaving.isNotEmpty() && !show) { delay(420); hands.close() } }
+        LaunchedEffect(out) { if (out) commitUndo() }
         LaunchedEffect(near, order) { looked.value = order.getOrNull(near) }
         LaunchedEffect(Unit) { snapshotFlow { near }.drop(1).collect { if (!show) hands.tick() } }
         LaunchedEffect(show, order.size) { if (show && !still) { var way = 1; while (true) { delay(1900); if (near + way !in order.indices) way = -way; go(near + way) } } }
@@ -167,36 +178,39 @@ private val flat = Place({ 0f }, { 0f }, { 0f }, { 0f }, { 30 * android.content.
             // Keeps Skyline's place while it moves on top of the cards, or Android's own pill would flash through.
             if (nav.on && !nav.quiet && !out) drawRoundRect(Color(nav.capBody), Offset((size.width - seed) / 2, size.height - root - thin / 2), androidx.compose.ui.geometry.Size(seed, thin), androidx.compose.ui.geometry.CornerRadius(thin / 2)) } }.then(if (show) Modifier else Modifier
             .pointerInput(k.style, typing) { if (typing != null) return@pointerInput; val side = k.style == "side"; val step = when (k.style) { "side" -> -250 * dp; "stack" -> 120 * dp; else -> -150 * dp }
-                awaitEachGesture { val d = awaitFirstDown(false); stir.intValue++; val from = pos.value; val foot = d.position.y > size.height - 34 * dp; val speed = VelocityTracker(); var sum = Offset.Zero; var page: Boolean? = null; var held: DeckNote? = null; speed.addPosition(d.uptimeMillis, d.position)
+                awaitEachGesture { val d = awaitFirstDown(false); stir.intValue++; var from = pos.value; val foot = d.position.y > size.height - 34 * dp; val speed = VelocityTracker(); var sum = Offset.Zero; var page: Boolean? = null; var held: DeckNote? = null; var crossed = false; speed.addPosition(d.uptimeMillis, d.position)
                     while (true) { val e = awaitPointerEvent(); val p = e.changes.firstOrNull { it.id == d.id } ?: break
                         if (!p.pressed) { if (page == null) { if (foot && p.isConsumed) hands.close(); break }; val v = speed.calculateVelocity()
-                            if (page) { val fast = (if (side) v.x else v.y) / step; go((pos.value + fast * .16f).roundToInt(), fast) }
-                            else { val far = drag.floatValue; val quick = if (side) v.y else v.x; val n = held
-                                if (side && far > 90 * dp) hands.close() else if (n != null && n.can && (if (side) far < -90 * dp || quick < -900 * dp && far < 0 else abs(far) > 110 * dp || abs(quick) > 900 * dp && far * quick > 0)) away(n, far) else { val a = Animatable(far); scope.launch { if (still) drag.floatValue = 0f else a.animateTo(0f, glide, quick) { drag.floatValue = value } } } }
+                            if (page) { val vCard = (if (side) v.x else v.y) / step; val base = pos.value; val projected = (base + vCard * .24f).roundToInt(); val to = if (abs(vCard) > 1.2f && projected == base.roundToInt()) base.roundToInt() + sign(vCard).toInt() else projected; go(to, vCard) }
+                            else { val far = drag.value; val quick = if (side) v.y else v.x; val n = held
+                                if (side && far > 90 * dp) hands.close() else if (n != null && n.can && (if (side) far < -90 * dp || quick < -900 * dp && far < 0 else abs(far) > 110 * dp || abs(quick) > 900 * dp && far * quick > 0)) away(n, far) else scope.launch { if (still) drag.snapTo(0f) else drag.animateTo(0f, glide, quick) } }
                             break }
                         if (page == null && p.isConsumed) break; sum += p.positionChange(); speed.addPosition(p.uptimeMillis, p.position)
                         if (page == null) { if (sum.getDistance() < viewConfiguration.touchSlop) continue; menu = null
                             // Starts on Android's own pill, so it is a swipe home.
                             if (foot) { p.consume(); hands.close(); break }
-                            page = (abs(sum.x) > abs(sum.y)) == side; sum *= 1 - viewConfiguration.touchSlop / sum.getDistance(); drag.floatValue = 0f; held = now.getOrNull(pos.value.roundToInt()) }
+                            page = (abs(sum.x) > abs(sum.y)) == side; sum *= 1 - viewConfiguration.touchSlop / sum.getDistance(); from = pos.value; scope.launch { drag.snapTo(0f) }; held = now.getOrNull(pos.value.roundToInt()) }
                         p.consume()
-                        if (page) { val last = (now.size - 1).coerceAtLeast(0).toFloat(); var to = from + (if (side) sum.x else sum.y) / step; if (to < 0) to *= .3f; if (to > last) to = last + (to - last) * .3f; scope.launch { pos.snapTo(to) } }
+                        if (page) { val last = (now.size - 1).coerceAtLeast(0).toFloat(); var to = from + (if (side) sum.x else sum.y) / step; if (to < 0) to *= .3f; if (to > last) to = last + (to - last) * .3f; snapPos.trySend(to) }
                         // One that can't be dismissed only gives a little.
-                        else drag.floatValue = (if (side) sum.y else sum.x) * if (held?.can == true || side && sum.y > 0) 1f else .22f } } }
+                        else { val dVal = (if (side) sum.y else sum.x) * if (held?.can == true || side && sum.y > 0) 1f else .22f
+                            val past = held?.can == true && (if (side) dVal < -90 * dp else abs(dVal) > 110 * dp)
+                            if (past != crossed) { crossed = past; hands.tick() }
+                            snapDrag.trySend(dVal) } } } }
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { if (menu != null) menu = null else if (typing != null) typing = null else hands.close() })) {
             if (split.moving.value) Spacer(Modifier.fillMaxSize().zIndex(-50f).drawBehind { drawIntoCanvas { split.t.floatValue; if (Sky.veil > 0 && nav.horizon && !nav.quiet) { val lit = Sky.veil; val open = if (split.closing) 1 - Skins.soft(split.t.floatValue / .5f) else Skins.soft(split.t.floatValue / .5f); dawn.draw(it.nativeCanvas, size.width / 2, size.height - root, size.width, size.height, 1e5f, dp, cap, cap.halo.toFloat(), 0f, open, 0f, cap.haloLevel / 100f * (cap.halo / 3f).coerceIn(0f, 1f) * lit, cap.glitter.coerceIn(0, 100) / 100f * lit, cap.glitterSize.coerceAtLeast(1) / 100f, Sky.time, nav.capLight, if (nav.alive) 1f else 0f) }
                 split.draw(it.nativeCanvas, goo, body, if (nav.quiet) body else nav.capBody, tint, if (k.light) (cap.haloLevel / 100f).coerceAtMost(1f) else 0f, if (!k.glitter || cap.glitter == 0) 0 else if (white) 0xFF14352B.toInt() else -1, cap.glitterSize / 100f) } })
             val all = live.mapIndexed { i, n -> Triple(n, i, null as DeckFeed.Leave?) } + feed.leaving.values.map { Triple(it.n, it.at, it) }
             for ((n, i, left) in all) if (left != null || abs(i - near) <= 4) key(n.key) {
                 val at = remember { Animatable(i.toFloat()) }; LaunchedEffect(i) { if (still) at.snapTo(i.toFloat()) else at.animateTo(i.toFloat(), glide) }
-                val gone = remember { Animatable(0f) }; LaunchedEffect(left) { if (left == null) gone.snapTo(0f) else { if (still) gone.snapTo(1f) else gone.animateTo(1f, tween(280, easing = LinearEasing)); withTimeoutOrNull(1500) { snapshotFlow { feed.notes.any { it.key == n.key } }.first { !it } }; feed.leaving.remove(n.key) } }
-                val front = left == null && i == near; val writing = typing == n.key; val hide by animateFloatAsState(if (typing != null && !writing) 0f else 1f, label = "others")
+                val gone = remember { Animatable(0f) }; LaunchedEffect(left) { if (left == null) gone.snapTo(0f) else { if (still) gone.snapTo(1f) else gone.animateTo(1f, fast); withTimeoutOrNull(1500) { snapshotFlow { feed.notes.any { it.key == n.key } }.first { !it } }; feed.leaving.remove(n.key) } }
+                val front = left == null && i == near; val writing = typing == n.key; val hide by animateFloatAsState(if (typing != null && !writing) 0f else 1f, effects, label = "others")
                 fun where() = stage.at(k.style, at.value - pos.value)
                 val order1 = if (k.style == "stack") -i.toFloat() else -abs(i - near).toFloat()
                 Box(Modifier.align(Alignment.TopCenter).zIndex(order1).requiredWidth(with(dens) { wide.toDp() })
                     .layout { m, cs -> val h = (where().h + if (writing) room * 34 * dp else 0f).roundToInt(); val p = m.measure(cs.copy(minHeight = h, maxHeight = h)); layout(p.width, h) { p.place(0, 0) } }
-                    .graphicsLayer { val s = where(); val q = gone.value * gone.value; val side = k.style == "side"; val own = split.own.floatValue
-                        val shift = if (left != null) left.from else if (front) drag.floatValue else 0f; val fly = if (left == null || left.from == 0f) 0f else sign(left.from) * q * 460 * dp; val push = shift + fly
+                    .graphicsLayer { val s = where(); val q = gone.value; val side = k.style == "side"; val own = split.own.floatValue
+                        val shift = if (left != null) left.from else if (front) drag.value else 0f; val fly = if (left == null || left.from == 0f) 0f else sign(left.from) * q * 460 * dp; val push = shift + fly
                         val rest = if (writing) min(s.y, this@BoxWithConstraints.constraints.maxHeight - ime.getBottom(this) - size.height / 2 - 20 * dp) else s.y
                         // While it divides, the card goes where the liquid is. It takes over its body little by little, so there is no moment where one turns into the other.
                         val drop = if (split.moving.value && left == null) { split.t.floatValue; split.drops[n.key] } else null
@@ -208,7 +222,10 @@ private val flat = Place({ 0f }, { 0f }, { 0f }, { 0f }, { 30 * android.content.
                     .then(if (show) Modifier.clearAndSetSemantics {} else Modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = if (front) "Open" else "Show") { if (writing) return@clickable; if (menu != null) menu = null else if (!front) go(i) else hands.open(n) }
                         .semantics { customActions = listOfNotNull(CustomAccessibilityAction("Next card") { go(i + 1); true }, CustomAccessibilityAction("Previous card") { go(i - 1); true }, if (n.can) CustomAccessibilityAction("Dismiss") { away(n, 1f); true } else null) })) {
                     Box(Modifier.graphicsLayer { alpha = split.words(if (split.moving.value) aims().firstOrNull { it.key == n.key } else null, front || k.style == "wheel" && abs(i - near) == 1) }) { Card(n, n.key in feed.kept, front && !show, writing, { where().f }, with(dens) { stage.tall.toDp() }, hands, { menu = if (menu == null) n to it else null }, { typing = n.key }, { typing = null }) } } }
-            if (live.isEmpty() && feed.leaving.isEmpty() && !show) Box(Modifier.align(Alignment.TopCenter).onSizeChanged { bare = it }.graphicsLayer { val drop = if (split.moving.value) { split.t.floatValue; split.drops[""] } else null; translationY = (drop?.y ?: stage.at("stack", 0f).y) - size.height / 2; shape = RoundedCornerShape(30.dp); clip = true }.lit(k, nav, cap, body, tint, time, own = { split.own.floatValue }).padding(22.dp, 20.dp, 26.dp, 26.dp)) { Row(Modifier.graphicsLayer { alpha = split.words(if (split.moving.value) aims().firstOrNull { it.key.isEmpty() } else null, true) }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { Blob(MaterialShapes.Cookie7Sided, 44.dp, c.primaryContainer, c.onPrimaryContainer) { LineIcon(Icons.check, 23.dp) }; Text("Nothing waiting for you", color = c.onSurface, style = MaterialTheme.typography.titleMedium) } }
+            val emptyShow = live.isEmpty() && feed.leaving.isEmpty() && !show
+            val emptyAlpha by animateFloatAsState(if (emptyShow) 1f else 0f, effects, label = "emptyAlpha")
+            val emptyScale by animateFloatAsState(if (emptyShow) 1f else .9f, glide, label = "emptyScale")
+            if (emptyShow || emptyAlpha > .01f) Box(Modifier.align(Alignment.TopCenter).onSizeChanged { bare = it }.graphicsLayer { val drop = if (split.moving.value) { split.t.floatValue; split.drops[""] } else null; translationY = (drop?.y ?: stage.at("stack", 0f).y) - size.height / 2; if (!split.moving.value) { scaleX = emptyScale; scaleY = emptyScale; alpha = emptyAlpha }; shape = RoundedCornerShape(30.dp); clip = true }.lit(k, nav, cap, body, tint, time, own = { split.own.floatValue }).padding(22.dp, 20.dp, 26.dp, 26.dp)) { Row(Modifier.graphicsLayer { alpha = split.words(if (split.moving.value) aims().firstOrNull { it.key.isEmpty() } else null, true) }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { Blob(MaterialShapes.Cookie7Sided, 44.dp, c.primaryContainer, c.onPrimaryContainer) { LineIcon(Icons.check, 23.dp) }; Text("Nothing waiting for you", color = c.onSurface, style = MaterialTheme.typography.titleMedium) } }
             val full = remember { mutableFloatStateOf(0f) }; /** Everything cleared: the button bursts and is gone. */ val burst = remember { Animatable(0f) }; var hint by remember { mutableStateOf(false) }; var asked by remember { mutableIntStateOf(0) }; LaunchedEffect(asked) { if (asked > 0) { hint = true; delay(1700); hint = false } }
             fun clear() { menu = null; hint = false; scope.launch { val l = now.filter { it.can && it.key !in feed.kept }; l.forEachIndexed { i, n -> if (!still && i < 6) delay(if (i == 0) 0 else 45); feed.throwOut(n, if (i % 2 == 0) 1f else -1f) }; hands.dismiss(l) } }
             if (!show && (many > 0 || burst.value > 0f)) Box((if (low) Modifier.align(Alignment.BottomEnd).padding(end = 49.dp, bottom = 30.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = (bud / dp).dp)).zIndex(60f).graphicsLayer { val own = split.own.floatValue; val drop = if (split.moving.value) { split.t.floatValue; split.drops["clear"] } else null; val seen = if (low || !split.moving.value) own else if (split.closing) 1 - Skins.soft(split.t.floatValue / .15f) else Skins.soft(((drop?.q ?: 0f) - .7f) / .25f); alpha = seen * (1 - room).coerceIn(0f, 1f)
@@ -223,12 +240,18 @@ private val flat = Place({ 0f }, { 0f }, { 0f }, { 0f }, { 30 * android.content.
                         val from = d.uptimeMillis; val run = scope.launch { var beat = 0; while (true) { withFrameNanos { }; val f = ((android.os.SystemClock.uptimeMillis() - from) / need.toFloat()).coerceAtMost(1f); full.floatValue = f; val b = (f * 4).toInt(); if (b in (beat + 1)..3) { beat = b; hands.tick() }; if (f >= 1) break } }
                         val left = need - (android.os.SystemClock.uptimeMillis() - from); var away = false
                         withTimeoutOrNull(left.coerceAtLeast(1)) { while (true) { val p = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; p.consume(); if (!p.pressed || p.position.x < -24 * dp || p.position.y < -24 * dp || p.position.x > size.width + 24 * dp || p.position.y > size.height + 24 * dp) break }; away = true }
-                        run.cancel(); if (away) { asked++; scope.launch { val a = Animatable(full.floatValue); if (!still) a.animateTo(0f, spring(1f, 700f)) { full.floatValue = value }; full.floatValue = 0f } }
-                        else { full.floatValue = 1f; hands.done(); scope.launch { if (!still) { burst.snapTo(.01f); burst.animateTo(1f, tween(360)) }; full.floatValue = 0f; burst.snapTo(0f) }; clear(); while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break } } } }
+                        run.cancel(); if (away) { asked++; scope.launch { val a = Animatable(full.floatValue); if (!still) a.animateTo(0f, fast) { full.floatValue = value }; full.floatValue = 0f } }
+                        else { full.floatValue = 1f; hands.done(); scope.launch { if (!still) { burst.snapTo(.01f); burst.animateTo(1f, effects) }; full.floatValue = 0f; burst.snapTo(0f) }; clear(); while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break } } } }
                 .semantics { role = Role.Button; contentDescription = "Clear all"; onClick("Clear all notifications") { clear(); true } }, Alignment.Center) { CompositionLocalProvider(LocalContentColor provides c.onSurface) { LineIcon(Icons.sweep, 22.dp) } }
-            AnimatedVisibility((hint || full.floatValue > .12f) && burst.value == 0f && many > 0, (if (low) Modifier.align(Alignment.BottomEnd).padding(end = 30.dp, bottom = 92.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = (bud / dp + 60).dp)).zIndex(65f), enter = fadeIn() + scaleIn(initialScale = .8f), exit = fadeOut() + scaleOut(targetScale = .9f)) { Box(Modifier.clip(RoundedCornerShape(20.dp)).lit(k, nav, cap, body, tint, time, round = 20.dp).padding(16.dp, 9.dp, 16.dp, 11.dp)) { Text("Hold to clear all", color = c.onSurface, style = MaterialTheme.typography.labelLarge) } }
+            AnimatedVisibility(undo != null && !show, (if (low) Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 30.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = (bud / dp + 60).dp)).zIndex(66f), enter = fadeIn(fastEffects) + scaleIn(fast, .85f), exit = fadeOut(fastEffects) + scaleOut(fast, .9f)) {
+                Row(Modifier.clip(RoundedCornerShape(20.dp)).lit(k, nav, cap, body, tint, time, round = 20.dp).clickable { undo?.let { (_, idx, j) -> j.cancel(); feed.heldOut = null; undo = null; go(idx) } }.padding(16.dp, 9.dp, 16.dp, 11.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Text("Dismissed", color = c.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    Text("Undo", color = Color(tint), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            AnimatedVisibility((hint || full.floatValue > .12f) && burst.value == 0f && many > 0 && undo == null, (if (low) Modifier.align(Alignment.BottomEnd).padding(end = 30.dp, bottom = 92.dp) else Modifier.align(Alignment.BottomCenter).padding(bottom = (bud / dp + 60).dp)).zIndex(65f), enter = fadeIn(fastEffects) + scaleIn(fast, .8f), exit = fadeOut(fastEffects) + scaleOut(fast, .9f)) { Box(Modifier.clip(RoundedCornerShape(20.dp)).lit(k, nav, cap, body, tint, time, round = 20.dp).padding(16.dp, 9.dp, 16.dp, 11.dp)) { Text("Hold to clear all", color = c.onSurface, style = MaterialTheme.typography.labelLarge) } }
             // The small menu sits just above its card, where the thumb already is.
-            val shown = remember { MutableTransitionState(false) }; shown.targetState = menu != null; var last by remember { mutableStateOf<Pair<DeckNote, String>?>(null) }; if (menu != null) last = menu; val m = MaterialTheme.motionScheme
+            val shown = remember { MutableTransitionState(false) }; shown.targetState = menu != null; var last by remember { mutableStateOf<Pair<DeckNote, String>?>(null) }; if (menu != null) last = menu
             if (!show) Box(Modifier.align(Alignment.TopCenter).zIndex(70f).requiredWidth(with(dens) { wide.toDp() }).layout { me, cs -> val p = me.measure(cs); val s = stage.at(k.style, 0f); val top = s.y - s.h / 2; layout(p.width, p.height) { p.place(0, (top - p.height - 8 * dp).roundToInt().coerceAtLeast((36 * dp).roundToInt())) } }, Alignment.CenterEnd) {
                 AnimatedVisibility(shown, enter = fadeIn(m.fastEffectsSpec()) + scaleIn(m.fastSpatialSpec(), .6f, TransformOrigin(.9f, 1f)), exit = fadeOut(m.fastEffectsSpec()) + scaleOut(m.fastSpatialSpec(), .8f, TransformOrigin(.9f, 1f))) { val (n, what) = last ?: return@AnimatedVisibility
                     Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 200.dp).clip(RoundedCornerShape(26.dp)).lit(k, nav, cap, body, tint, time, round = 26.dp).padding(7.dp, 7.dp, 7.dp, 18.dp)) {

@@ -138,7 +138,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
         item { Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(3.dp)) { Toggle(0, 2, "When charging starts", "", Icons.bolt, k.plug) { k.plug = it }; Toggle(1, 2, "When I unlock", "", Icons.lock, k.unlock) { k.unlock = it } } }
         item { Column { Heading("Effect"); Choices(FxKinds, k.fx) { k.fx = it; k.try1?.invoke() } } }
         if (k.fx == "liquid") item { Note("Liquid rises to your battery level.") }
-        item { ColorPick("Color", k.fxColor, null) { k.fxColor = it } }
+        item { ColorPick("Color", k.fxColor, "Same as the capsule") { k.fxColor = it } }
         item { Sliders { Amount("Length", k.fxFor, 6..40, "${k.fxFor / 10f} s") { k.fxFor = it }; Amount("Size", k.fxSize, 50..200, "${k.fxSize}%") { k.fxSize = it }; Amount("Strength", k.fxClear, 20..100, "${k.fxClear}%") { k.fxClear = it } } }
         item { Note("Stays off in Battery Saver, and when Android's animations are off.") }
         looks(k.fxLook)

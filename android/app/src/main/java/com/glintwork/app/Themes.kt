@@ -59,7 +59,7 @@ class Themes private constructor(private val c: Context) {
         private val Color = Any(); private val Switch = Any(); private fun of(l: List<Pair<String, String>>) = l.map { it.first }.toSet()
         /** Everything a theme may hold, and the values it may have. Anything else in a file is ignored. Left out on purpose: what fits only your phone, case or eyes, and what a touch does. */
         val Rules: Map<String, Map<String, Any>> = mapOf(
-            "cap" to mapOf("back" to setOf("black", "white", "wall", "cover", "own"), "own" to Color, "alpha" to 30..100, "accent" to Color, "line" to 0..4, "line.color" to Color, "line.runs" to Switch, "effect" to of(CapEffects), "blur" to 0..100,
+            "cap" to mapOf("back" to setOf("black", "white", "wall", "cover", "own"), "own" to Color, "alpha" to 30..100, "accent" to Color, "charge.color" to Color, "line" to 0..4, "line.color" to Color, "line.runs" to Switch, "effect" to of(CapEffects), "blur" to 0..100,
                 "light" to of(TouchLights), "light.color" to Color, "light.size" to 40..200, "light.level" to 10..100, "light.grain" to 8..50, "light.edge" to 0..100, "halo" to 0..100, "halo.style" to setOf("glow", "hole"), "halo.hole" to of(HoleKinds), "halo.spin" to 0..250, "halo.level" to 20..100,
                 "halo.glitter" to 0..100, "halo.glitter.rings" to 0..100, "halo.glitter.vortex" to 0..100, "halo.glitter.band" to 0..100, "halo.glitter.size" to 60..180, "halo.beats" to Switch, "halo.color" to Color,
                 "edge" to of(EdgeStyles), "edge.force" to 20..150, "edge.paint" to of(EdgePaints), "edge.glitter" to Switch, "shimmer" to of(Shimmers), "shimmer.force" to 20..200, "shimmer.reach" to 0..200, "shimmer.paint" to of(EdgePaints) + "edges"),

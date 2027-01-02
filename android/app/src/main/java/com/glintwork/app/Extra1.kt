@@ -30,7 +30,7 @@ class More private constructor(private val c: Context) {
     private val w = file("wave"); init { if (!w.contains("v18")) w.edit().apply { if (!w.contains("wave.match") && w.all.isNotEmpty()) putBoolean("wave.match", false); putBoolean("v18", true) }.apply() }; var wave by Kept(w, "on", false); val waveLook = Group(w, "wave"); /** Nebula's liquid in Event Horizon's color, or its own shapes and colors. */ var waveMatch by waveLook.keep("match", true); init { waveLook.older["match"] = false }; var shape by waveLook.keep("shape", "bars"); var place by waveLook.keep("place", "bottom"); var tall by waveLook.keep("tall", 60); var many by waveLook.keep("many", 28)
     var waveColor by waveLook.keep("color", 0xFF3FD6B4.toInt()); var second by waveLook.keep("second", 0); var clear by waveLook.keep("clear", 70); /** How strongly everything moves, glows and glitters. */ var react by waveLook.keep("react", 100); /** How far it climbs around the corners. */ var bend by waveLook.keep("bend", 40); /** Glitter like the capsule's. Off leaves the liquid and its glow. */ var dust by waveLook.keep("glitter", true)
     // Charging and unlock effects
-    private val f = file("fx"); var plug by Kept(f, "plug", false); var unlock by Kept(f, "unlock", false); val fxLook = Group(f, "fx"); var fx by fxLook.keep("kind", "ripple"); var fxColor by fxLook.keep("color", 0xFFFFC23D.toInt()); var fxFor by fxLook.keep("for", 16); var fxSize by fxLook.keep("size", 100); var fxClear by fxLook.keep("clear", 80)
+    private val f = file("fx"); var plug by Kept(f, "plug", false); var unlock by Kept(f, "unlock", false); val fxLook = Group(f, "fx"); var fx by fxLook.keep("kind", "ripple"); var fxColor by fxLook.keep("color", 0); var fxFor by fxLook.keep("for", 16); var fxSize by fxLook.keep("size", 100); var fxClear by fxLook.keep("clear", 80)
     // Pals
     private val l = file("pals"); var pal by Kept(l, "on", false); val palLook = Group(l, "pal"); var who by palLook.keep("who", "cat"); var palColor by palLook.keep("color", 0xFFFFC23D.toInt()); /** Aikido's eyes. 0 until you choose, then they are mint, or the color your pet already had. */ private var eyesSet by palLook.keep("eyes", 0); var eyes get() = if (eyesSet != 0) eyesSet else if (palColor != 0xFFFFC23D.toInt()) palColor else Stowaway.MINT; set(v) { eyesSet = v }
     private val coats = PalKinds.filter { it.first != "tux" }.associate { it.first to palLook.keep("coat.${it.first}", 0) }
@@ -84,7 +84,7 @@ class Extra(private val s: AccessibilityService, private val scope: CoroutineSco
     fun plugged() { if (k.plug && awake()) scope.launch { play() } }
     fun unlocked() { if (k.unlock) scope.launch { play() } }
     private fun play() { drop(s, fx); fx = null; if (saver || still()) return
-        val v = Fx(s, k.fx, k.fxColor, k.fxFor * 100L, k.fxSize / 100f, k.fxClear / 100f) { drop(s, fx); fx = null }; runCatching { float(s, v, LP.MATCH_PARENT, LP.MATCH_PARENT, Gravity.FILL, 0, 0, false, "effect"); fx = v; v.go() } }
+        val v = Fx(s, k.fx, if (k.fxColor != 0) k.fxColor else NavLook.get(s).capLight, k.fxFor * 100L, k.fxSize / 100f, k.fxClear / 100f) { drop(s, fx); fx = null }; runCatching { float(s, v, LP.MATCH_PARENT, LP.MATCH_PARENT, Gravity.FILL, 0, 0, false, "effect"); fx = v; v.go() } }
     fun stop() { moves.listen(emptySet()); corners(emptyList()); listOf(wave, pal, fx, handle).forEach { drop(s, it) }; wave = null; pal = null; fx = null; handle = null; panel.hide(true); k.flip = null; k.try1 = null }
 }
 

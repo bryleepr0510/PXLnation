@@ -32,7 +32,7 @@ class CapLook internal constructor(c: Context) {
     var round by size.keep("round", 100); var openWide by size.keep("open", 100); var openRound by size.keep("open.round", 40); var rest by size.keep("rest", "hidden")
     // Colors
     val paint = Group(p, "paint")
-    var back by paint.keep("back", "black"); var own by paint.keep("own", 0xFF17483F.toInt()); var alpha by paint.keep("alpha", 100); var accent by paint.keep("accent", 0)
+    var back by paint.keep("back", "black"); var own by paint.keep("own", 0xFF17483F.toInt()); var alpha by paint.keep("alpha", 100); var accent by paint.keep("accent", 0); var chargeColor by paint.keep("charge.color", 0)
     var line by paint.keep("line", 1); var lineColor by paint.keep("line.color", 0); var lineRuns by paint.keep("line.runs", false)
     var text by paint.keep("text", 100); var effect by paint.keep("effect", "none"); var blur by paint.keep("blur", 0)
     // Light under your finger
@@ -127,7 +127,7 @@ val CapEffects = listOf("none" to "None", "pixels" to "Pixels", "halo" to "Halo"
 @Composable fun CapEffect(kind: String, color: Color, modifier: Modifier) {
     if (kind == "none") return
     val now = remember { mutableFloatStateOf(0f) }; val c = LocalContext.current; val moves = remember { android.animation.ValueAnimator.areAnimatorsEnabled() && !c.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode }
-    if (moves) LaunchedEffect(Unit) { val from = withFrameNanos { it }; while (true) withFrameNanos { now.floatValue = (it - from) / 1e9f } }
+    if (moves) LaunchedEffect(Unit) { val from = withFrameNanos { it }; paced(1) { now.floatValue = (it - from) / 1e9f } }
     Canvas(modifier) { effect(kind, color, now.floatValue) }
 }
 private fun noise(x: Int, y: Int) = ((x * 73856093 xor y * 19349663) * 83492791).let { (it ushr 8 and 0xFFFF) / 65535f }

@@ -88,7 +88,7 @@ class CapCards private constructor(private val app: Context) {
 }
 /** What one thing shows in its card. */
 @Composable fun Live(i: Item, k: CapLook, hands: Hands) { val x = LocalContext.current; when (i) {
-                is SongItem -> SongRow(i.s, hands.touch); is TimerItem -> TimerRow(i.t, hands.touch); is PowerItem -> PowerRow(i.p); is NoteItem -> NoteRow(i, k, hands)
+                is SongItem -> SongRow(i.s, hands.touch); is TimerItem -> TimerRow(i.t, hands.touch); is PowerItem -> PowerRow(i.p, k); is NoteItem -> NoteRow(i, k, hands)
                 is TorchItem -> Level(i.icon, "Flashlight", i.level.toFloat() / i.top, hands) { v -> torch(x, v) }
                 is VolumeItem -> Level(i.icon, "Volume", i.level.toFloat() / i.top, hands) { v -> volume(x, v) }
                 is NetItem -> Line(i, "Down ${NetItem.speed(i.down)}  Up ${NetItem.speed(i.up)}"); is DotsItem -> Line(i, "An app is using it now"); is MomentItem -> Line(i, ""); is DayItem -> Line(i, "Nothing going on right now"); is AppsItem -> Dock(k, hands); is CardItem -> {} } }

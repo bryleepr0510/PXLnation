@@ -259,6 +259,7 @@ fun LazyListScope.capPart(which: String, x: android.content.Context, k: CapLook,
                     item { Column(Modifier.padding(top = 3.dp), Arrangement.spacedBy(3.dp)) { Toggle(0, 3, "Replace Android's pop-ups", if (Link.helper == null) "Needs the helper" else if (!k.calls) "Turn on Calls first, so you never miss one" else if (k.notesApps.mode != 0) "Only when all apps are allowed" else "Calls and messages show in the capsule only. Android's come back whenever the capsule can't show", Icons.pill, k.replace) { k.replace = it }; Toggle(1, 3, "Open by themselves", "Shows the whole message right away", Icons.up, k.notesOpen) { k.notesOpen = it }; Pick(2, 3, "Which apps", k.notesApps.say, Icons.grid) { open("rules/notes") } } }
                     item { Note("When Android shows its own pop-up, the capsule waits until it's gone. Notifications never appear in the capsule while the phone is locked.") } }
                 if (k.net) { item { Heading("Network speed") }; item { Stack { Amount("Show it above", k.netOver, 1..50, "${k.netOver / 10f} MB/s") { k.netOver = it } } } }
+                if (cap.charging) { item { Heading("Charging") }; item { ColorPick("Charging color", k.chargeColor, "Same as the capsule") { k.chargeColor = it; OnStage.which = 4 } } }
             }
             "moments" -> {
                 item { Stack { Amount("Stay for", k.momentsFor, 1..8, "${k.momentsFor} s") { k.momentsFor = it } } }

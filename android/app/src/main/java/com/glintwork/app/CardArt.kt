@@ -96,8 +96,8 @@ private class Sketch(private val s: DrawScope, private val ink: Color, private v
 }
 
 /** The chosen live wallpaper across the whole card, darker below so the name stays readable. */
-@Composable fun cosmos(moves: Boolean): Modifier { val look = HomeLook.get(LocalContext.current); val t = remember { mutableFloatStateOf(0f) }; val scene = remember(look.scene) { Scene(look.scene, look.tints(), look.size / 100f, look.count) }; val glide = remember { Glide() }
-    if (moves) LaunchedEffect(Unit) { while (true) withFrameNanos { t.floatValue += glide.tick(it) * look.pace / 100f } }
+@Composable fun cosmos(moves: Boolean): Modifier { val c = LocalContext.current; val look = HomeLook.get(c); val power = remember { Saver(c.getSystemService(android.os.PowerManager::class.java)) }; val t = remember { mutableFloatStateOf(0f) }; val scene = remember(look.scene) { Scene(look.scene, look.tints(), look.size / 100f, look.count) }; val glide = remember { Glide() }
+    if (moves) LaunchedEffect(Unit) { paced(1, power, 3) { t.floatValue += glide.tick(it) * look.pace / 100f } }
     return Modifier.drawBehind { val at = t.floatValue; drawIntoCanvas { scene.glide(glide, look.tints(), look.size / 100f, look.count); scene.draw(it.nativeCanvas, size.width, size.height, at, 0f) }
         drawRect(Brush.verticalGradient(.3f to Color.Transparent, 1f to Color.Black.copy(alpha = .72f))) } }
 

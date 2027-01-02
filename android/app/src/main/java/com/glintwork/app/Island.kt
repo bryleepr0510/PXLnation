@@ -243,18 +243,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         LaunchedEffect(several) { if ((several || opened) && alive) { opened = several; drops.run(several, false, .4f, density.density) } }
         val out by remember { derivedStateOf { apart.value > .01f } }
         if (out) other?.let { o ->
-            // They divide like a cell: a membrane holds them together, gets thinner and lets go.
-            if (split.live.value) Canvas(Modifier.fillMaxSize()) { split.draw(drawContext.canvas.nativeCanvas, density.density, back.value.toArgb(), back.value.alpha, c.primary.toArgb()) }
-            var pressed by remember { mutableStateOf(false) }; val squeeze = animateFloatAsState(if (pressed) .92f else 1f, m.fastSpatialSpec(), label = "squeeze")
-            Box(Modifier.offset { IntOffset(pairX().roundToPx(), top.roundToPx()) }.then(pace).graphicsLayer { scaleX = squeeze.value; scaleY = squeeze.value; shape = RoundedCornerShape(closedRound()); clip = true }
-                .layout { m, _ -> val it = m.measure(Constraints.fixed(pairW().roundToPx(), height.roundToPx())); layout(it.width, it.height) { it.place(0, 0) } }
-                .glints(split, 1, true, k, back).drawWithContent { drawContent(); capLine(lineWide.value * (1f - split.tie.floatValue), lineInk.value, closedRound().toPx(), null, c.primary) }
-                .pointerInput(Unit) { detectTapGestures(onPress = { pressed = true; tryAwaitRelease(); pressed = false }) { other?.let { Buzz.play(ctx, k.buzz); now.single(it) } } }
-                .clearAndSetSemantics { contentDescription = if (o.short == o.name) o.name else "${o.name}, ${o.short}"; role = Role.Button; onClick("Open") { now.single(o); true } }) {
-                CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
-                    Row(Modifier.fillMaxHeight().wrapContentWidth(Alignment.Start, unbounded = true).width(if (asPill) minOf(need, spare) else height).padding(horizontal = if (asPill) 5.dp else 0.dp).graphicsLayer { alpha = ((apart.value - .45f) / .4f).coerceIn(0f, 1f) }, if (asPill) Arrangement.SpaceBetween else Arrangement.Center, Alignment.CenterVertically) {
-                        if (!asPill && o.part() != null) Box(contentAlignment = Alignment.Center) { Ring(o, height - 6.dp); Inside(o, true) { Face(o, k, height - 16.dp) } } else if (!asPill) Inside(o, false) { Face(o, k, height * FACE) } else Face(o, k, height * FACE)
-                        if (asPill) Box(Modifier.padding(end = 6.dp)) { Side(if (o.kind == "music") "bars" else "text", o, k, height * FACE, (spare - height - 8.dp).coerceAtLeast(20.dp)) } } } }
+            SplitPill(o, apart.value, split, k, back, c, m, pace, ::pairX, top, ::pairW, height, ::closedRound, lineWide.value, lineInk.value, ctx, now, asPill, need, spare, density)
         }
         // Each thing that is happening gets a card of its own. They drop out from under the first one.
         if (cardIn && drops.live.value) Canvas(Modifier.fillMaxSize()) { drops.draw(drawContext.canvas.nativeCanvas, density.density, back.value.toArgb(), back.value.alpha, c.primary.toArgb()) }
@@ -312,10 +301,37 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         }
         // Other things that are happening wait beside the capsule.
         val rest = if (open || !here || show.second != null) emptyList() else show.items.drop(1).filter { it.kind !in Show.passing }.take(k.circles)
-        for (i in 0..1) AnimatedVisibility(i < rest.size, Modifier.align(Alignment.TopCenter).offset { IntOffset((sideNow() + wideNow() / 2 + height / 2 + 6.dp + (height + 6.dp) * i).roundToPx(), 0) }.padding(top = top), enter = fadeIn(m.defaultEffectsSpec()) + scaleIn(m.fastSpatialSpec(), .3f), exit = fadeOut(m.fastEffectsSpec()) + scaleOut(m.fastSpatialSpec(), .3f)) {
-            var last by remember { mutableStateOf(rest.getOrNull(i)) }; rest.getOrNull(i)?.let { last = it }
-            last?.let { o -> Box(Modifier.size(height).clip(CircleShape).drawBehind { drawRect(back.value) }.clickable { now.pick(o) }.semantics { contentDescription = "${o.name}, ${o.short}" }, Alignment.Center) { Face(o, k, height - 12.dp); Ring(o, height - 4.dp) } }
-        }
+        ExtraCircles(rest, ::sideNow, ::wideNow, height, top, back, k, now, m)
+    }
+}
+
+@Composable private fun BoxScope.SplitPill(
+    o: Item, apart: Float, split: Bonds, k: CapLook, back: androidx.compose.runtime.State<Color>,
+    c: ColorScheme, m: MotionScheme, pace: Modifier, pairX: () -> Dp, top: Dp, pairW: () -> Dp,
+    height: Dp, closedRound: () -> Dp, lineWide: Float, lineInk: Color, ctx: android.content.Context,
+    now: Hands, asPill: Boolean, need: Dp, spare: Dp, density: androidx.compose.ui.unit.Density
+) {
+    // They divide like a cell: a membrane holds them together, gets thinner and lets go.
+    if (split.live.value) Canvas(Modifier.fillMaxSize()) { split.draw(drawContext.canvas.nativeCanvas, density.density, back.value.toArgb(), back.value.alpha, c.primary.toArgb()) }
+    var pressed by remember { mutableStateOf(false) }; val squeeze = animateFloatAsState(if (pressed) .92f else 1f, m.fastSpatialSpec(), label = "squeeze")
+    Box(Modifier.offset { IntOffset(pairX().roundToPx(), top.roundToPx()) }.then(pace).graphicsLayer { scaleX = squeeze.value; scaleY = squeeze.value; shape = RoundedCornerShape(closedRound()); clip = true }
+        .layout { me, _ -> val it = me.measure(Constraints.fixed(pairW().roundToPx(), height.roundToPx())); layout(it.width, it.height) { it.place(0, 0) } }
+        .glints(split, 1, true, k, back).drawWithContent { drawContent(); capLine(lineWide * (1f - split.tie.floatValue), lineInk, closedRound().toPx(), null, c.primary) }
+        .pointerInput(o) { detectTapGestures(onPress = { pressed = true; tryAwaitRelease(); pressed = false }) { Buzz.play(ctx, k.buzz); now.single(o) } }
+        .clearAndSetSemantics { contentDescription = if (o.short == o.name) o.name else "${o.name}, ${o.short}"; role = Role.Button; onClick("Open") { now.single(o); true } }) {
+        CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+            Row(Modifier.fillMaxHeight().wrapContentWidth(Alignment.Start, unbounded = true).width(if (asPill) minOf(need, spare) else height).padding(horizontal = if (asPill) 5.dp else 0.dp).graphicsLayer { alpha = ((apart - .45f) / .4f).coerceIn(0f, 1f) }, if (asPill) Arrangement.SpaceBetween else Arrangement.Center, Alignment.CenterVertically) {
+                if (!asPill && o.part() != null) Box(contentAlignment = Alignment.Center) { Ring(o, height - 6.dp); Inside(o, true) { Face(o, k, height - 16.dp) } } else if (!asPill) Inside(o, false) { Face(o, k, height * FACE) } else Face(o, k, height * FACE)
+                if (asPill) Box(Modifier.padding(end = 6.dp)) { Side(if (o.kind == "music") "bars" else "text", o, k, height * FACE, (spare - height - 8.dp).coerceAtLeast(20.dp)) } } } }
+}
+
+@Composable private fun BoxScope.ExtraCircles(
+    rest: List<Item>, sideNow: () -> Dp, wideNow: () -> Dp, height: Dp, top: Dp,
+    back: androidx.compose.runtime.State<Color>, k: CapLook, now: Hands, m: MotionScheme
+) {
+    for (i in 0..1) AnimatedVisibility(i < rest.size, Modifier.align(Alignment.TopCenter).offset { IntOffset((sideNow() + wideNow() / 2 + height / 2 + 6.dp + (height + 6.dp) * i).roundToPx(), 0) }.padding(top = top), enter = fadeIn(m.defaultEffectsSpec()) + scaleIn(m.fastSpatialSpec(), .3f), exit = fadeOut(m.fastEffectsSpec()) + scaleOut(m.fastSpatialSpec(), .3f)) {
+        var last by remember { mutableStateOf(rest.getOrNull(i)) }; rest.getOrNull(i)?.let { last = it }
+        last?.let { o -> Box(Modifier.size(height).clip(CircleShape).drawBehind { drawRect(back.value) }.clickable { now.pick(o) }.semantics { contentDescription = "${o.name}, ${o.short}" }, Alignment.Center) { Face(o, k, height - 12.dp); Ring(o, height - 4.dp) } }
     }
 }
 
@@ -396,8 +412,9 @@ private fun shape(i: Item): String = if (i is NetItem) "00.0 MB/s" else i.short.
 @Composable private fun Dot(show: Show, at: Modifier) { val d = Displays.get(LocalContext.current)
     Box(at.size(d.dotSize.dp).border(1.5.dp, Color.Black, CircleShape).padding(1.dp).background(Color(if (show.cam) d.camColor else d.micColor), CircleShape)) }
 val SideKinds = listOf("auto" to "Automatic", "icon" to "Picture", "bars" to "Music bars", "text" to "Main text", "name" to "Name", "ring" to "Progress ring", "clock" to "Clock", "battery" to "Battery", "none" to "Nothing")
-@Composable private fun Side(what: String, i: Item, k: CapLook, size: Dp, room: Dp) { val c = MaterialTheme.colorScheme; val amber = i is PowerItem
-    val tint = if (i.color != 0) Color(if (bright(c.surface.toArgb())) onWhite(i.color) else onBlack(i.color)) else if (amber) Amber else c.primary
+@Composable private fun Side(what: String, i: Item, k: CapLook, size: Dp, room: Dp) { val c = MaterialTheme.colorScheme
+    val ownColor = if (i is PowerItem) k.chargeColor else i.color
+    val tint = Color(if (ownColor != 0) (if (bright(c.surface.toArgb())) onWhite(ownColor) else onBlack(ownColor)) else c.primary.toArgb())
     @Composable fun Say(t: String) = Text(t, Modifier.widthIn(max = room), tint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
     when (what) {
         "none" -> Spacer(Modifier.size(size)); "icon" -> Face(i, k, size)
@@ -413,7 +430,7 @@ val SideKinds = listOf("auto" to "Automatic", "icon" to "Picture", "bars" to "Mu
 /** The picture or icon of something. */
 @Composable private fun Face(i: Item, k: CapLook, size: Dp) { val c = MaterialTheme.colorScheme; val p = i.picture
     if (i is SongItem) Cover(i.s, size, k) else if (i is NoteItem && i.flat && p != null) Sign(i, size) else if (p != null) Image(p, null, Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
-    else { val own = i.color != 0; val b = if (i is PowerItem) Amber else if (own) Color(i.color) else c.primary; Blob(MaterialShapes.Cookie7Sided, size, b, if (i is PowerItem) OnAmber else if (own) (if (bright(i.color)) Color(0xFF10211D) else Color.White) else c.onPrimary) { LineIcon(i.icon, size * .6f) } } }
+    else { val ownColor = if (i is PowerItem) k.chargeColor else i.color; val own = ownColor != 0; val b = if (own) ownColor else c.primary.toArgb(); val fg = if (own) (if (bright(ownColor)) 0xFF10211D.toInt() else -1) else c.onPrimary.toArgb(); Blob(MaterialShapes.Cookie7Sided, size, Color(b), Color(fg)) { LineIcon(i.icon, size * .6f) } } }
 @Composable private fun Ring(i: Item, size: Dp) { val at = running(i); val c = MaterialTheme.colorScheme.primary
     Canvas(Modifier.size(size)) { val p = at() ?: return@Canvas; val o = 2.5.dp.toPx(); val s = Size(this.size.width - o, this.size.height - o); drawArc(c.copy(alpha = .25f), 0f, 360f, false, Offset(o / 2, o / 2), s, style = Stroke(o)); drawArc(c, -90f, 360f * p, false, Offset(o / 2, o / 2), s, style = Stroke(o, cap = StrokeCap.Round)) } }
 
@@ -547,18 +564,21 @@ private fun clock(ms: Float): String { val s = (ms / 1000).toLong(); return if (
     }
 }
 
-@Composable fun PowerRow(p: Power) {
+@Composable fun PowerRow(p: Power, k: CapLook) {
     val c = MaterialTheme.colorScheme
+    val bg = if (k.chargeColor != 0) k.chargeColor else c.primary.toArgb()
+    val fg = if (k.chargeColor != 0) (if (bright(k.chargeColor)) 0xFF10211D.toInt() else -1) else c.onPrimary.toArgb()
+    val line = if (k.chargeColor != 0) (if (bright(c.surface.toArgb())) onWhite(k.chargeColor) else onBlack(k.chargeColor)) else c.primary.toArgb()
     val fill by animateFloatAsState(p.percent / 100f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "charge")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Blob(MaterialShapes.Cookie7Sided, 56.dp, Amber, OnAmber) { LineIcon(Icons.bolt, 28.dp) }
+            Blob(MaterialShapes.Cookie7Sided, 56.dp, Color(bg), Color(fg)) { LineIcon(Icons.bolt, 28.dp) }
             Column {
                 Text("${p.percent}%", color = c.onSurface, style = MaterialTheme.typography.titleLarge)
                 Text(p.minutes?.let { "Full in about ${if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min"}" } ?: "Charging", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        LinearWavyProgressIndicator({ fill.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().clearAndSetSemantics {}, color = Amber, trackColor = c.surfaceContainerHigh)
+        LinearWavyProgressIndicator({ fill.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().clearAndSetSemantics {}, color = Color(line), trackColor = c.surfaceContainerHigh)
     }
 }
 
