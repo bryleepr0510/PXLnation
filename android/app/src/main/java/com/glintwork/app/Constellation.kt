@@ -53,7 +53,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.*
 
 /** What the user chose for the notification cards. */
-class DeckLook private constructor(c: Context) {
+class DeckLook internal constructor(c: Context) {
     private val p = c.getSharedPreferences("cards", Context.MODE_PRIVATE)
     var on by Kept(p, "on", false); val look = Group(p, "deck")
     var style by look.keep("style", "wheel"); var back by look.keep("back", "same"); var glitter by look.keep("glitter", true); var light by look.keep("light", true); var dim by look.keep("dim", 60); /** Stardust on the front card. */ var dust by look.keep("dust", true)
@@ -297,6 +297,11 @@ val DeckExamples by lazy { fun one(key: String, icon: ImageVector, color: Long, 
 @Composable fun DeckPreview(modifier: Modifier, part: Float = .5f, tall: Dp = 420.dp) { val k = DeckLook.get(LocalContext.current); val feed = remember { DeckFeed().apply { update(DeckExamples) } }
     Box(modifier.clipToBounds().clearAndSetSemantics {}, Alignment.BottomCenter) { val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density * part, 1f)) { DeckStage(feed, k, false, remember { DeckHands() }, Modifier.requiredSize(400.dp, tall), true) } } }
+
+/** A card of someone's look for a small picture: its background, its light and glitter, and nothing to read. */
+@Composable fun DeckArt(k: DeckLook, nav: NavLook, cap: CapLook, modifier: Modifier) { val x = LocalContext.current; val body = when (k.back) { "black" -> 0xFF000000.toInt(); "white" -> -1; else -> cap.backColor(x, null) }; val white = bright(body); val ink = if (white) Color.Black else Color.White; val time = remember { mutableFloatStateOf(1f) }
+    Box(modifier.clip(RoundedCornerShape(14.dp)).lit(k, nav, cap, body, k.tint(nav, white, nav.capLight), time, round = 14.dp)) { Row(Modifier.padding(10.dp, 9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Box(Modifier.size(18.dp).background(Color(nav.capLight), androidx.compose.foundation.shape.CircleShape))
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Box(Modifier.size(52.dp, 5.dp).background(ink.copy(alpha = .85f), RoundedCornerShape(3.dp))); Box(Modifier.size(84.dp, 4.dp).background(ink.copy(alpha = .45f), RoundedCornerShape(2.dp))) } } } }
 
 @Composable fun ConstellationScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val x = LocalContext.current; val k = DeckLook.get(x); val nav = NavLook.get(x); val tabs = rememberTabs("Look", "Touch", "When"); LaunchedEffect(Unit) { nav.measure(x) }
     Page("Constellation", back, Modifier.growsFrom(route), flip = main(k.on, "constellation", open) { k.turn(nav, it) }, sub = "Notification cards", tabs = tabs, group = k.look, pin = { Box(Modifier.rise(0).fillMaxWidth().height(sized(212.dp, 250.dp)).clip(RoundedCornerShape(30.dp)).background(Color(0xFF0C2621))) { DeckPreview(Modifier.fillMaxSize(), if (LocalRoomy.current) .6f else .53f, 400.dp) } }) {

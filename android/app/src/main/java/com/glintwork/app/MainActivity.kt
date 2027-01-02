@@ -71,7 +71,9 @@ private fun MainActivity.taken(): String? { val u = when (intent.action) { andro
                     saved.SaveableStateProvider(r) {
                         when {
                             r.startsWith("themes/") -> ThemesScreen(r, open)
-                            r.startsWith("theme/") -> ThemeScreen(r, back)
+                            r.startsWith("theme/") -> ThemeScreen(r, open, back)
+                            r.startsWith("sharelook/") -> ShareLookScreen(r, back)
+                            r.startsWith("review/") -> ReviewScreen(r, back)
                             r.startsWith("maketheme/") -> MakeThemeScreen(r, back)
                             r.startsWith("settings/") -> SettingsScreen(r, look, open, back)
                             r.startsWith("look/") -> LookScreen(r, look, back)

@@ -146,7 +146,7 @@ internal class Dawn { private val ink = RuntimeShader(HORIZON); private val p = 
 
 /** Draws the pill. [fake] is a preview, which also moves while no music plays. */
 class PillView(c: Context, private val k: NavLook, private val fake: Boolean = false) : View(c) {
-    private val d = resources.displayMetrics.density; private val p = Paint(1); private val rim = Paint(1).apply { style = Paint.Style.STROKE }; private val shine = RuntimeShader(SHINE); private val kin by lazy { RuntimeShader(KIN) }; private val dawn by lazy { Dawn() }; private val cap = CapLook.get(c); private var beat = 0f; /** A call the capsule shows right now. The pill beats along. */ var call = Pulse.None; private var called = 0L; private val star = Path(); private val box = RectF()
+    private val d = resources.displayMetrics.density; private val p = Paint(1); private val rim = Paint(1).apply { style = Paint.Style.STROKE }; private val shine = RuntimeShader(SHINE); private val kin by lazy { RuntimeShader(KIN) }; private val dawn by lazy { Dawn() }; private val cap = k.source; private var beat = 0f; /** A call the capsule shows right now. The pill beats along. */ var call = Pulse.None; private var called = 0L; private val star = Path(); private val box = RectF()
     private val glide = Glide(); private val at = FloatArray(24); private val still = !ValueAnimator.areAnimatorsEnabled()
     /** Grows out of Android's pill, and gives a little when you touch it. Never smaller than Android's, which would show. */
     private var push = 0f; private var pushed = 0f

@@ -56,8 +56,6 @@ class Updates private constructor(private val c: Context) {
     private fun fail(why: String, log: String = why) { Link.log("update: $log"); problem = why; stage = Stage.Problem }
 
     /** Asks the release page for the newest version. Runs on a background thread. */
-    /** The list of themes people shared. Null when there is none yet. */
-    fun themes(): String? = open("$FILES/$REPO/main/themes/index.json") { s, _ -> s.readNBytes(1_000_000).decodeToString() }
 
     fun look(): Boolean = synchronized(lock) {
         stage = Stage.Checking
@@ -164,7 +162,6 @@ class Updates private constructor(private val c: Context) {
     @Volatile var onScreen = false
     companion object {
         /** The project's address, and the one it had before it was renamed. A download from anywhere else is refused. */
-        private val FILES get() = if (BuildConfig.DEBUG && SITE.isNotEmpty()) "$SITE/raw" else "https://raw.githubusercontent.com"
         const val REPO = "bryleepr0510/PXLnation"; private val HOMES = listOf(REPO, "bryleepr0510/pixelation"); const val PAGE = "pixelation.updates"
         // Test builds ask a pretend release page on the computer that runs the virtual phone.
         private val API = if (BuildConfig.DEBUG) "http://10.0.2.2:8787" else "https://api.github.com"

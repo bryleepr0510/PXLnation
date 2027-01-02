@@ -96,16 +96,16 @@ private fun trail(tint: Color, core: Color) = stamp { for ((c, half, from) in li
 private fun glow(tint: Color) = stamp { drawCircle(Brush.radialGradient(0f to tint.copy(alpha = .6f), .4f to tint.copy(alpha = .16f), 1f to tint.copy(alpha = 0f), center = Offset(16f, 16f), radius = 16f), 16f, Offset(16f, 16f)) }
 
 /** The line of a song, [at] from 0 to 1. Its light needs more room than its own height, and fades before the words and buttons around it. */
-@Composable fun SongBar(kind: String, at: () -> Float, playing: Boolean, held: Float, modifier: Modifier = Modifier) {
-    val x = LocalContext.current; val k = CapLook.get(x); val c = MaterialTheme.colorScheme; val pale = bright(c.surface.toArgb()); val still = remember { !android.animation.ValueAnimator.areAnimatorsEnabled() }
+@Composable fun SongBar(kind: String, at: () -> Float, playing: Boolean, held: Float, modifier: Modifier = Modifier, /** Whose colors and glitter it uses. */ k: CapLook = CapLook.get(LocalContext.current), /** A picture of a song that plays, standing still. */ pose: Boolean = false) {
+    val x = LocalContext.current; val c = MaterialTheme.colorScheme; val pale = bright(c.surface.toArgb()); val still = remember { !android.animation.ValueAnimator.areAnimatorsEnabled() }
     val tint = if (k.haloColor != 0 && !pale) Color(k.haloColor) else c.primary; val core = if (pale) lerp(tint, Color.White, .84f) else Color(0xFFF6FFFC)
     val fly = kind == "meteor" || kind == "shower"; val shader = remember(fly) { RuntimeShader(if (fly) METEOR else LINES) }; val left = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val saver = remember { Saver(x.getSystemService(android.os.PowerManager::class.java)) }; val time = remember { mutableFloatStateOf(3f) }; val run = remember { mutableFloatStateOf(if (playing && !still && !saver.on()) 1f else 0f) }; val beat = remember { mutableFloatStateOf(0f) }
+    val saver = remember { Saver(x.getSystemService(android.os.PowerManager::class.java)) }; val time = remember { mutableFloatStateOf(3f) }; val run = remember { mutableFloatStateOf(if (pose || playing && !still && !saver.on()) 1f else 0f) }; val beat = remember { mutableFloatStateOf(0f) }
     val bits = remember(kind) { if (kind == "shower" && !still) Breakup() else null }; val looks = remember(tint, core, bits != null) { if (bits != null) trail(tint, core) to glow(tint) else null }; val tick = remember { mutableIntStateOf(0) }; var wide by remember { mutableFloatStateOf(0f) }
     val pull by rememberUpdatedState(held); val spot by rememberUpdatedState(at); val pulled = held > 0f; fun size() = if (kind == "shower") 5.4f + 2f * pull else 6.2f + 2.4f * pull
     // Beam and Quanta only move with the sound, so without it they cost nothing.
     val hears = Sound.live; val moves = !still && (kind != "beam" && kind != "quanta" || hears)
-    LaunchedEffect(playing, moves, hears, bits, bits != null && pulled) { if (!moves) { beat.floatValue = 0f; run.floatValue = if (playing && !still) 1f else 0f; return@LaunchedEffect }; var last = 0L
+    LaunchedEffect(playing, moves, hears, bits, bits != null && pulled) { if (pose) return@LaunchedEffect; if (!moves) { beat.floatValue = 0f; run.floatValue = if (playing && !still) 1f else 0f; return@LaunchedEffect }; var last = 0L
         while (playing || run.floatValue > .004f || beat.floatValue > .004f || bits != null && (pull > 0f || bits.all.isNotEmpty())) { withFrameNanos { }; if (!Beat.due(android.os.SystemClock.uptimeNanos(), 1)) continue; val now = android.os.SystemClock.uptimeNanos(); val dt = if (last == 0L) .016f else ((now - last) / 1e9f).coerceAtMost(.1f); last = now; val off = saver.on()
             run.floatValue += ((if (playing && !off) 1f else 0f) - run.floatValue) * (1 - exp(-dt * 3)); val to = if (!playing || off) 0f else if (hears) max(Sound.level(0), Sound.level(1) * .7f) else 0f
             beat.floatValue += (to - beat.floatValue) * (1 - exp(-dt * if (to > beat.floatValue) 34f else 8f)); time.floatValue = (time.floatValue + dt * run.floatValue) % 600f
