@@ -134,7 +134,7 @@ class Divide(private val dp: Float, private val beat: Float, bounce: Float) { pr
     /** How much of the words in a card shows. */
     fun words(a: Aim?, early: Boolean): Float { val t = t.floatValue; if (!moving.value) return own.floatValue; val solid = ((own.floatValue - .8f) / .2f).coerceIn(0f, 1f); if (closing) return if (early) 1 - Skins.soft(t / .17f) else solid; val q = a?.let { drops[it.key]?.q } ?: return solid; return if (early) Skins.soft((q - .72f) / .25f) * Skins.soft((t - a.after - .16f) / .2f) else solid }
     companion object { const val OPEN = 1.35f; const val SHUT = .74f
-        /** Android opens an app in 450 ms and closes things in about 300. With this, the cards are ready and gone in the same time. */ const val PACE = 2.4f }
+        /** How fast it runs. On a Pixel 11 Pro the cards are ready after about 900 ms. 2.4 took 620 ms, which was too fast to enjoy. */ const val PACE = 1.65f }
 }
 
 /** The membranes between parts of the capsule while something splits off or flows back. The parts draw themselves, this only joins them. */
