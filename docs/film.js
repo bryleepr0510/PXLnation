@@ -28,7 +28,7 @@ const say = (el, a, b, u, c, d) => { const i = a < 0 ? 1 : ss(a, b, u), o = c ? 
 let T = null; const C3 = (base, f, a) => { const c = T ? T.map(x => Math.round(f < 1 ? x * f : x + (255 - x) * (f - 1))) : base; return `rgba(${c},${a})` };
 let hand = [0, 0], bend = 0, touched = -9, aim = [0, 0], lean = [0, 0], last = [0, 0], stir = 0, lit = 0, clock = 20, home = null;
 function draw(u) {
-  const A = P.hero, B = P.shut, C = P.open, a = ss(.12, .95, u), o = ss(1.55, 2.1, u), s = { }; for (const k in A) s[k] = mix(mix(A[k], B[k], a), C[k], o);
+  const A = P.hero, B = P.shut, C = P.open, a = ss(.12, .95, u), o = ss(1.5, 2.05, u), s = { }; for (const k in A) s[k] = mix(mix(A[k], B[k], a), C[k], o);
   const neb = ss(3.25, 3.8, u), drop = neb * (P.phone ? H * .17 : 38), grow = 1 + neb * (Math.min(1.32, W * .94 / P.ow) - 1); // Nebula is the big moment.
   s.l = W / 2 - (W / 2 - s.l) * grow; s.r = W - s.l; s.b = s.t + (s.b - s.t) * grow; s.y = s.t + (s.y - s.t) * grow; s.R *= grow; s.t += drop; s.b += drop; s.y += drop;
   const sp = ss(2.3, 2.85, u) * (1 - ss(3.05, 3.5, u)), th = P.ow * .385, gap = P.ow * .022, ty = s.b + gap - (1 - sp) * (th + gap + 8), ins = (1 - sp) * P.ow * .05;
@@ -40,7 +40,7 @@ function draw(u) {
   g.fill(body); light(s, body, t, neb, a, o, ss(.1, .4, u), 1 + .25 * bass * neb);
   if (!live) return;
   const w = s.r - s.l, shown = ss(.8, .98, u); put(cap, s.l, s.t, w, s.b - s.t, shown); shut.style.opacity = 1 - ss(1.55, 1.78, u); open.style.opacity = ss(1.82, 2.1, u); cap.tabIndex = shown > .6 ? 0 : -1;
-  put(timer, s.l, ty, w, th, ss(.55, .95, sp)); say(beats[0], -1, 0, u, .1, .42); say(bar, -1, 0, u, .1, .42); say(beats[1], .78, 1.02, u, 2.0, 2.25); say(beats[2], 2.35, 2.6, u, 3.05, 3.28); say(beats[3], 3.4, 3.7, u);
+  put(timer, s.l, ty, w, th, ss(.55, .95, sp)); say(beats[0], -1, 0, u, .1, .42); say(bar, -1, 0, u, .1, .42); say(beats[1], .78, 1.02, u, 2.14, 2.34); say(beats[2], 2.35, 2.6, u, 3.05, 3.28); say(beats[3], 3.4, 3.7, u);
   status.style.opacity = ss(.8, 1, u) * (1 - ss(3.2, 3.5, u)); const go = ss(3.1, 3.7, u); [[-60, -10], [70, 14], [-80, 20]].forEach(([x, y], i) => { walls[i].style.transform = `translate(${(x * go).toFixed(2)}vw,${(mix(8 + i * 5, -6 - i * 3, clamp(u / 3.4)) + y * go).toFixed(2)}vh) rotate(${(u * (6 + i * 3)).toFixed(2)}deg)` }) }
 
 // The black shape. With [amp] its long edges swell outward, the same on both sides of the camera, and never inward.
@@ -90,7 +90,7 @@ const here = () => clamp(-film.getBoundingClientRect().top / H, 0, LAST + .6);
 if (g && g.createConicGradient && g.roundRect) {
   live = !calm; if (live) film.classList.add('live'); film.style.height = live ? `${(LAST + 1) * 100}svh` : '';
   const tall = measure(); if (live && (tall > H * .8 || beats.slice(1).some(b => b.offsetHeight > H * .52))) { live = false; film.classList.remove('live'); film.style.height = ''; measure() } // Very large text or a very low window gets the plain page.
-  if (live) { for (const [id, n] of [['capsule', 1.15], ['nebula', 3.95]]) { document.getElementById(id).removeAttribute('id'); const m = document.createElement('span'); m.className = 'mark'; m.id = id; m.style.top = `${n * 100}svh`; film.append(m) } if (/^#(capsule|nebula)$/.test(location.hash)) document.getElementById(location.hash.slice(1)).scrollIntoView({ behavior: 'instant' }) }
+  if (live) { for (const [id, n] of [['capsule', 1.25], ['nebula', 4.1]]) { document.getElementById(id).removeAttribute('id'); const m = document.createElement('span'); m.className = 'mark'; m.id = id; m.style.top = `${n * 100}svh`; film.append(m) } for (const n of [0, 2.1, 2.95]) { const m = document.createElement('span'); m.className = 'mark'; m.style.top = `${n * 100}svh`; film.append(m) } if (/^#(capsule|nebula)$/.test(location.hash)) document.getElementById(location.hash.slice(1)).scrollIntoView({ behavior: 'instant' }) }
   let u = live ? here() : 0, was = 0, run = false, slow = 0, n = 0;
   const tick = ms => { if (!run) return; const dt = Math.min(.05, (ms - was) / 1000 || .016); was = ms; clock += dt; lit = Math.min(1, lit + dt / 1.5); const go = 1 - Math.exp(-dt * 11), to = here(); u += (to - u) * go; if (Math.abs(to - u) < .0006) u = to;
     if (clock - touched > 2.5) { const k = ss(3.5, 3.9, u); aim = [Math.sin(clock * .8) * .42 * k, Math.cos(clock * .55) * .3 * k] } // Nobody is tilting it, so Nebula shows it by itself, slowly.
@@ -99,7 +99,7 @@ if (g && g.createConicGradient && g.roundRect) {
   if (live) { new IntersectionObserver(e => { const on = e[0].isIntersecting; if (on && !run) { run = true; was = performance.now(); u = here(); requestAnimationFrame(tick) } run = on }).observe(stage);
     addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hand = [e.clientX, e.clientY - stage.getBoundingClientRect().top], touched = clock, aim = [e.clientX / W - .5, e.clientY / H - .5].map(x => x * 1.3) }, { passive: true });
     addEventListener('deviceorientation', e => { if (e.gamma == null) return; home = home || [e.gamma, e.beta]; home[0] += (e.gamma - home[0]) * .004; home[1] += (e.beta - home[1]) * .004; touched = clock; aim = [clamp((e.gamma - home[0]) / 32, -1, 1), clamp((e.beta - home[1]) / 32, -1, 1)] });
-    cap.onclick = () => scrollTo({ top: film.offsetTop + H * (u < 1.8 ? 2.15 : u < 2.9 ? 2.95 : 1.2), behavior: 'smooth' }); beats[0].addEventListener('focusin', () => { if (here() > .2) scrollTo({ top: 0 }) });
+    cap.onclick = () => { const to = film.offsetTop + H * (u < 1.8 ? 2.1 : u < 2.9 ? 2.95 : 1.25); window.glideTo ? glideTo(to) : scrollTo({ top: to, behavior: 'smooth' }) }; beats[0].addEventListener('focusin', () => { if (here() > .2) scrollTo({ top: 0 }) });
     let sec = 1495; setInterval(() => { if (!run) return; sec = sec > 1 ? sec - 1 : 1495; $('#left').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` }, 1000) }
   else { lit = 1; draw(0) }
   let w0 = W; new ResizeObserver(() => { if (stage.clientWidth === w0 && (!live || stage.clientHeight === H)) return; w0 = stage.clientWidth; measure(); if (!live) draw(0) }).observe(stage); document.fonts && document.fonts.ready.then(() => { measure(); if (!live) draw(0) });
