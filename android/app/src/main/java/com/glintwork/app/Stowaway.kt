@@ -8,6 +8,7 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
@@ -30,18 +31,21 @@ internal class Stowaway {
         when (mood) {
             "dance" -> { val w = sin(t * 4.1f); b = music ?: abs(w); h = b * 4; q = if (b < .25f) -.05f * (1 - b / .25f) else .02f; r = w * 8; tl = sin(t * 4.1f - .7f); sm = 1f }
             "happy" -> { h = abs(sin(t * 6)) * 5; r = sin(t * 3) * 6; tl = sin(t * 6 - .7f) * .9f; sm = 1f }
-            "eat" -> { q = sin(t * 3) * .02f; b = (sin(t * 3) + 1) / 2; tl = sin(t * 1.3f) * .35f; next = 33 }
-            "hungry" -> { sg = 1f; tl = sin(t * .7f) * .12f; e = -.9f; s = max(s, .45f); next = 50 }
-            "sleep" -> { s = 1f; q = sin(t * 1.1f) * .025f; tl = sin(t * .5f) * .06f; next = 66 }
+            "eat" -> { val at = t % 16; val on = at < 6.28f; if (on) { b = (1 - cos(at * 3)) / 2; q = b * .03f; tl = sin(at) * .35f } else tl = 0f; next = rest(on, 42, 16 - at, blink) }
+            "hungry" -> { val at = t % 24; val on = at < 8.97f; sg = 1f; tl = if (on) sin(at * .7f) * .12f else 0f; e = -.9f; s = max(s, .45f); next = rest(on, 100, 24 - at, blink) }
+            // Two slow breaths, then it lies still for a while. Nothing is drawn until the next ones.
+            "sleep" -> { val at = t % 30; val on = at < 11.42f; s = 1f; q = if (on) (1 - cos(at * 1.1f)) * .019f else 0f; tl = if (on) sin(at * .55f) * .06f else 0f; next = rest(on, 100, 30 - at, null) }
             // Resting: for a few seconds it wags, twitches an ear and looks around. In between it sits still and only blinks, so it costs next to nothing.
             else -> { val at = t % gap; val on = soft(at / .6f) * (1 - soft((at - 3.2f) / .8f)); tl = .2f + sin(at * 2.1f) * .55f * on; l = (if ((t / gap).toInt() % 2 == 0) -1 else 1) * soft((at - .8f) / .3f) * (1 - soft((at - 2.8f) / .3f)); e = if (at in 1.4f..1.75f) sin((at - 1.4f) / .35f * deg) * .5f else 0f; q = sin(at * 2) * .012f * on
-                next = if (at < 4.2f) 33 else if (blink < .24f) 0 else (minOf(3.7f - blink, gap - at) * 1000).toLong().coerceIn(16, 4000) }
+                next = rest(at < 4.2f, 33, gap - at, blink) }
         }
         if (still) { hop = 0f; squash = 0f; tilt = 0f; tail = .2f; ear = if (sg > 0) -.9f else 0f; look = 0f; shut = if (mood == "sleep") 1f else if (sg > 0) .45f else 0f; smile = sm; sag = sg; beat = .5f; return 2000 }
         val f = if (fresh) 1f else 1 - exp(-dt * 16); fresh = false; fun to(a: Float, z: Float) = a + (z - a) * f
         hop = to(hop, h); squash = to(squash, q); tilt = to(tilt, r); tail = to(tail, tl); ear = to(ear, e); look = to(look, l); shut += (s - shut) * if (f == 1f) 1f else 1 - exp(-dt * 40); smile = to(smile, sm); sag = to(sag, sg); beat = to(beat, b)
         // Still on its way from one mood to the next.
-        return if (abs(sag - sg) + abs(smile - sm) + abs(hop - h) + abs(tail - tl) > .02f && next > 33) 16 else next }
+        return if (abs(sag - sg) + abs(smile - sm) + abs(hop - h) + abs(tail - tl) + abs(squash - q) + abs(ear - e) > .05f && next > 33 || abs(shut - s) > .03f) 16 else next }
+    /** When to draw again: every [ms] while it moves, then not before the next blink or the next movement, which starts in [left] seconds. */
+    private fun rest(moves: Boolean, ms: Long, left: Float, blink: Float?): Long = if (moves) ms else if (blink != null && blink < .24f) 0 else (minOf(if (blink == null) left else 3.7f - blink, left) * 1000).toLong().coerceIn(16, 30_000)
 
     // The colors of the one being drawn: coat, shade, pale parts, and the light.
     private var who = "tux"; private var coat = FUR; private var shade = LEG; private var pale = WHITE; private var lit = MINT; private val tux get() = who == "tux"

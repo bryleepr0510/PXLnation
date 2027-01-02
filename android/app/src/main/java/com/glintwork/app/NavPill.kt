@@ -155,6 +155,7 @@ class PillView(c: Context, private val k: NavLook, private val fake: Boolean = f
     private val all = Extras.get(c); private val drift = Idle { !fake && all.rests }; /** The light lives a little longer than the glitter. Then it settles into its steady shape, and nothing is drawn any more. */ private val breath = Idle(15_000L, 1.2f, 4f) { !fake && all.rests }; private fun wake() { drift.wake(); breath.wake() }
     /** Lets the light and its glitter move again for a while. */ fun stir() { wake(); if (isAttachedToWindow) postInvalidateOnAnimation() }
     /** For a small preview: how far the pill sits above the bottom, and the widest it may be, in dp. 0 is like on the real screen. */ var lift = 0f; var narrow = 0f
+    /** One timer for the next picture. Asking again replaces it, so they never add up. */ private val next = Runnable { invalidate() }; private fun later(ms: Long) { removeCallbacks(next); postDelayed(next, ms) }
     /** Something changed: draw until it has settled. */
     fun kick() { until = SystemClock.uptimeMillis() + 1500; wake(); postInvalidateOnAnimation() }
     /** 0 at its place, 1 gone with the app that a swipe carries away. */ private var trip = 0f; /** Where the app goes: up, or -1 and 1 to a side. */ var side = 0
@@ -196,7 +197,7 @@ class PillView(c: Context, private val k: NavLook, private val fake: Boolean = f
         if (!fake) Sky.time = t
         // The light breathes on for a while after the glitter has gone to rest. It is so slow that a few pictures a second are enough.
         val breathes = k.alive && !breath.sleeps && !calm && style == "capsule" && cap.halo > 0 && cap.haloLevel > 0
-        if (ms < until || mix > 0 || playing && !calm || Sky.veil > 0 && !fake) postInvalidateOnAnimation() else if (breathes && (drift.sleeps || cap.glitter == 0)) postInvalidateDelayed(80) else if (!calm && !drift.sleeps && (style == "glitter" || style == "capsule" && cap.halo > 0 && cap.glitter > 0 || k.moves && (style == "grad" || style == "glow"))) postInvalidateDelayed(33) else last = 0
+        if (ms < until || mix > 0 || playing && !calm || Sky.veil > 0 && !fake) postInvalidateOnAnimation() else if (breathes && (drift.sleeps || cap.glitter == 0)) later(80) else if (!calm && !drift.sleeps && (style == "glitter" || style == "capsule" && cap.halo > 0 && cap.glitter > 0 || k.moves && (style == "grad" || style == "glow"))) later(33) else last = 0
     }
     private fun colors(): IntArray { val a = glide.color("one", k.one); val b = glide.color("two", k.two); return if (k.three == 0) intArrayOf(a, b) else intArrayOf(a, b, glide.color("three", k.three)) }
     private fun sweep(t: Float): Shader { val l = colors(); val s = LinearGradient(box.left, 0f, box.right, 0f, l, null, Shader.TileMode.MIRROR); if (k.moves && !(saver && !fake)) s.setLocalMatrix(Matrix().apply { setTranslate(box.width() * 2 * (t / 9f % 1f), 0f) }); return s }

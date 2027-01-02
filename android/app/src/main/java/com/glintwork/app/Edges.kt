@@ -51,6 +51,7 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
     /** What you see of a strip: its line, with the light and glitter of the capsule and the navigation pill around it. */
     private inner class Shimmer(val side: Extras.Side) : View(s) {
         private val nav = NavLook.get(s); private val ink = StripInk(all, nav, CapLook.get(s)); private val drift = Idle { all.rests }; var wide = 0f
+        /** One timer for the next picture, so they never add up. */ private val next = Runnable { invalidate() }
         fun stir() { drift.wake(); invalidate() }
         /** Where your finger is, in this window. */ var finger = 0f
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; requestedFrameRate = 30f }
@@ -62,7 +63,7 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
             val right = side.id == "right"; val w = thick(); val full = ink.round(w, all.lensForce, d); val lens = if (all.stripLens && wide > .01f) w / 2 + (full - w / 2) * wide.coerceAtMost(1.15f) else 0f
             val gap = 3 * d + w / 2 + if (all.stripLens) (full - w / 2 + 2 * d) * wide.coerceAtLeast(0f) else 0f; val base = if (all.seen) all.stripAlpha / 100f else 0f; val moves = !calm && ValueAnimator.areAnimatorsEnabled()
             ink.draw(c, if (right) width - gap else gap, height / 2f, right, w, (side.tall - 20) * d, finger - height / 2f, lens, d, (base + (1 - base) * wide).coerceIn(0f, 1f), all.stripMatch, all.stripSparkle, if (all.stripMatch) nav.hue else all.stripColor, moves, drift.t)
-            if (all.stripSparkle && moves && !drift.sleeps) postInvalidateDelayed(33) }
+            if (all.stripSparkle && moves && !drift.sleeps) { removeCallbacks(next); postDelayed(next, 33) } }
     }
 
     private inner class Strip(val side: Extras.Side) : View(s) {

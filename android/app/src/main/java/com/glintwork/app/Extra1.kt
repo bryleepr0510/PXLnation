@@ -187,7 +187,10 @@ class Pal(c: Context, private val k: More, private val mood: String? = null, pri
     private var is1 = "idle"; private var asked = 0L
     override fun onTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) { happy = SystemClock.uptimeMillis() + 2500; asked = 0; Buzz.play(context, 1); invalidate() }; return true }
     override fun onDraw(g: Canvas) { val ms = SystemClock.uptimeMillis(); glide?.tick(ms * 1_000_000); if (ms - asked > 900) { is1 = now(); asked = ms }; val t = (ms - born) / 1000f; val dt = if (last == 0L) .016f else min((ms - last) / 1000f, .05f); last = ms
-        val wait = pet.step(t, dt, is1, 18 - k.lively / 8f, if (Sound.live) Sound.level(0) else null, still); val color = k.coat(who); pet.draw(g, width.toFloat(), who, glide?.color("coat", color) ?: color)
+        val wait = pet.step(t, dt, is1, 24 - k.lively / 8f, if (Sound.live) Sound.level(0) else null, still); val color = k.coat(who); shown = who to color; pet.draw(g, width.toFloat(), who, glide?.color("coat", color) ?: color)
         // At least once a second it looks whether its mood changed.
-        if (wait <= 16) postInvalidateOnAnimation() else postInvalidateDelayed(wait.coerceAtMost(1000)) }
+        removeCallbacks(look); if (wait <= 16) postInvalidateOnAnimation() else { due = ms + wait; postDelayed(look, wait.coerceAtMost(1000)) } }
+    // Looking costs next to nothing, drawing does. So it only draws when something changes.
+    private var due = 0L; private var shown = "" to 0; private val look: Runnable = object : Runnable { override fun run() { val left = due - SystemClock.uptimeMillis(); if (left <= 8 || now() != is1 || shown != who to k.coat(who)) { asked = 0; invalidate() } else postDelayed(this, left.coerceAtMost(1000)) } }
+    override fun onDetachedFromWindow() { removeCallbacks(look); super.onDetachedFromWindow() }
 }

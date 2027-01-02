@@ -218,9 +218,9 @@ class CapsuleService : AccessibilityService() {
         // Android only says which app is in front while a module needs to know.
         scope.launch { snapshotFlow { watching }.collect { w -> serviceInfo = serviceInfo?.apply { eventTypes = if (w) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0 } ?: return@collect; if (!w) { front = ""; nightFor(this@CapsuleService, "") } } }
         // Moving the slider makes the real strip bulge for a moment, so you see what you choose.
-        // Glitter at the edges moves when something happens: the screen comes on, something arrives or ends, or an app opens.
-        scope.launch { snapshotFlow { Triple(lit, locked, view().items.map { it.id }) }.collect { stir() } }
-        scope.launch { snapshotFlow { x.rests }.drop(1).collect { stir() } }
+        // Glitter at the edges moves when something happens: the screen comes on, something arrives, or an app opens. Something that leaves is no news, or every pop-up would count twice.
+        scope.launch { var was: Triple<Boolean, Boolean, Set<String>>? = null; snapshotFlow { Triple(lit, locked, view().items.map { it.id }.toSet()) }.collect { now -> val old = was; was = now; if (old == null || old.first != now.first || old.second != now.second) stir("screen") else if (!old.third.containsAll(now.third)) stir("news") } }
+        scope.launch { snapshotFlow { x.rests }.drop(1).collect { stir("setting") } }
         scope.launch { snapshotFlow { x.lensForce }.drop(1).collectLatest { strips.demo(true); delay(900); strips.demo(false) } }
         scope.launch { snapshotFlow { listOf(x.edges && !locked && (!sideways || x.stripSide) && (x.stripApps.mode == 0 || x.stripApps.allows(front)), x.seen, x.left.on, x.left.place, x.left.tall, x.right.on, x.right.place, x.right.tall, x.thick, x.stripColor, x.stripAlpha, x.stripMatch, if (x.stripMatch) listOf(nav.hue, nav.body) else 0, x.stripSparkle, x.stripLens, if (x.stripSparkle) listOf(nav.follows, nav.hue, CapLook.get(this@CapsuleService).run { listOf(halo, haloLevel, glitter, glitterSize, haloStyle, holeSpin) }) else 0, saver, x.touchWide, x.stripBy) }.collect { strips.calm = saver; strips.draw(it[0] as Boolean) } }
         scope.launch { snapshotFlow { x.flashes }.drop(1).collect { if (!getSystemService(android.os.PowerManager::class.java).isInteractive) { if (x.glowDark) DarkLight.show(this@CapsuleService, x.flashFrom) else Link.log("stays dark: switched off") } else if (x.glowLocked || !Locked.now(this@CapsuleService)) glow.light(x.glowLook, x.flashColor) else Link.log("no edge light: locked") } }
@@ -357,11 +357,14 @@ class CapsuleService : AccessibilityService() {
     private val gates by lazy { Gates.get(this) }; private val gate by lazy { Gate(this) }; private val rules by lazy { Rules.get(this) }; private val ears by lazy { Ears(this) }
     private var front by mutableStateOf(""); private var battery = -1
     private val keyboards by lazy { getSystemService(android.view.inputmethod.InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet() }
-    private fun stir() { if (lit) { navPill.stir(); strips.stir() } }
+    private fun stir(why: String) { if (lit) { Link.log("light: $why"); navPill.stir(); strips.stir() } }
+    /** The screen that was in front last, so the light only wakes for another one. */ private var stage = ""
     /** The only thing read from an event is the name of the app that came to the front. */
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         val pkg = e?.packageName?.toString() ?: return
-        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != packageName) stir()
+        // Toasts, pop-ups, the keyboard and the notification panel send this too. Only another screen wakes the light.
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != "com.android.systemui" && pkg != "android" && pkg !in keyboards) { val kind = e.className?.toString().orEmpty(); val now = "$pkg/$kind"
+            if (now != stage && !kind.startsWith("android.") && (pkg != packageName || kind == MainActivity::class.java.name)) { stage = now; if (pkg != packageName) stir("app") } }
         // The notification panel lies under Skyline's touch area. While it is down, swipes have to reach it. Any app that comes to the front means it is gone.
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { if (pkg != "com.android.systemui") { if (pkg != packageName) navPill.aside(false) } else if (e.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_APPEARED != 0) navPill.aside(true) else if (e.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED != 0) navPill.aside(false) }
         // A new screen in front: the home app at the start of a swipe, and again, or the next app, at its end.
