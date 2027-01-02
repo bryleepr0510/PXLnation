@@ -24,7 +24,15 @@ There are four edge styles. Colors come from your accent, the camera light or th
 
 ## Themes
 
-Tap Themes to try a whole look at once. Keep it, or undo it and get yours back. There are six to start with, including a white one with a black hole. You can also name your own look and share it as a small file. A theme only holds colors and effects, never your apps, gestures or permissions.
+Tap Themes to try a whole look at once. Keep it, or undo it and get yours back. There are six to start with, including a white one with a black hole. You can also name and save your own. A theme only holds colors and effects, never your apps, gestures or permissions.
+
+### Community
+
+Made a look you love? Tap **Share your look** in Themes. You don't need an account. Every look is checked by a person before it shows up, and you can take yours out again at any time. Everyone else can try it with one tap, and undo it just as fast.
+
+<p align="center"><img src="docs/community.png" width="680" alt="Three looks from Community: Andromeda in violet, Polar Light in lime green and Cherry Moon in white and pink"></p>
+
+[Try all three on the web page](https://bryleepr0510.github.io/PXLnation/#community).
 
 ## Event Horizon
 
@@ -123,7 +131,7 @@ Each permission is only asked for when a module needs it.
 | Helper, recommended | HiLight, glitter that moves to music, per-app volume, letting the capsule replace Android's pop-ups, and a few others. You start it once through Wireless debugging |
 | Run in the background | Staying ready for the next song or call while Android saves battery |
 | Phone, optional | Feeling when a call connects or ends |
-| Internet | Looking for updates on this page, and downloading them |
+| Internet | Looking for updates on this page, downloading them, and sharing and finding looks in Community |
 
 Most module pages in the app also have a "What it can see" section.
 
