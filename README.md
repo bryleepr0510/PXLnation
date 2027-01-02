@@ -54,6 +54,16 @@ Your own look for the navigation pill. Skyline covers Android's own pill with yo
 
 <p align="center"><img src="docs/pill-styles.png" width="640" alt="The six pill styles: Solid, Gradient, Glow, Glitter, Music and Battery"></p>
 
+## Constellation
+
+Your notifications, right above your thumb. They climb out of Skyline as cards, so you never have to reach for the top of the screen. Read one, answer it, or snooze it for later. Flick a card aside to dismiss it, or hold the button below to clear them all.
+
+Pick one of three styles: Wheel, Side to side or Stack. You also choose which touch on Skyline opens them. [Try it on the web page](https://bryleepr0510.github.io/PXLnation/#constellation).
+
+## Stowaways
+
+Pick a small friend to live at the top of your screen: a cat, Aikido the tuxedo cat, a robot, a bean, a frog or a chick. It dances to your music, sleeps at night, and looks worried when your battery runs low. You can change its color, its size and where it sits. [Meet all six](https://bryleepr0510.github.io/PXLnation/#stowaways).
+
 ## Any color you like
 
 Choose a ready color or mix your own. Skyline can take its color, light and glitter from Event Horizon, or have a look of its own.
@@ -82,7 +92,6 @@ Also in there:
 
 | Name | What it does |
 |---|---|
-| Constellation | Your notifications as cards near your thumb, opened with a touch on Skyline |
 | Pulsar | HiLight effects and alerts for the Pixel 11 Pro, Pro XL and Pro Fold |
 | Resonance | A wave along the edge of the screen that follows your music and can bend around the corners |
 | Cosmos | Live wallpapers with shapes that move as you go home |
@@ -90,7 +99,7 @@ Also in there:
 | Airlock | Asks for your screen lock before an app opens |
 | Cryo | Freezes an app until you need it |
 
-There are also widgets, volume button shortcuts, a side panel, automations, and a pixel cat that sits at the top of your screen.
+There are also widgets, volume button shortcuts, a side panel and automations.
 
 ## Install
 
