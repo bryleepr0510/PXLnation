@@ -1,4 +1,4 @@
-<p align="center"><img src="icon/icon.svg" width="112" alt="PXLnation icon"></p>
+<p align="center"><img src="docs/icon.png" width="112" alt="PXLnation icon"></p>
 <h1 align="center">PXLnation</h1>
 <p align="center"><b>Explore the universe in your Pixel.</b><br>Customize it without root.</p>
 <p align="center"><a href="https://github.com/bryleepr0510/PXLnation/releases/latest"><b>Download the latest version</b></a></p>
@@ -82,6 +82,7 @@ Also in there:
 
 | Name | What it does |
 |---|---|
+| Constellation | Your notifications as cards near your thumb, opened with a touch on Skyline |
 | Pulsar | HiLight effects and alerts for the Pixel 11 Pro, Pro XL and Pro Fold |
 | Resonance | A wave along the edge of the screen that follows your music and can bend around the corners |
 | Cosmos | Live wallpapers with shapes that move as you go home |
