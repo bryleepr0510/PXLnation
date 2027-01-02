@@ -35,7 +35,7 @@ class Skins { private val born = HashMap<String, Float>()
 
 /** Every body and membrane as one surface, so each join flows. A lens on an Orbit strip melts into it in the same way. */
 private const val GOO = """
-uniform float4 box[14]; uniform float4 how[14]; uniform float4 spot[5]; uniform float only; uniform float glow; uniform float dp; uniform float foot; uniform float body1;
+uniform float4 box[14]; uniform float4 how[14]; uniform float only; uniform float glow; uniform float dp; uniform float foot; uniform float body1;
 layout(color) uniform half4 ink; layout(color) uniform half4 pill; layout(color) uniform half4 tint;
 // One body: how far p is from it. The z of how widens both ends of a membrane. Its w is 10 for one that lies across, plus where it is thinnest.
 // A membrane that has let go has less than no width in its middle, so it opens there first.
@@ -46,34 +46,35 @@ half4 main(float2 p) {
     float d = 100000.0; float plain = 100000.0;
     for (int i = 0; i < 14; i++) { float e = body(p, box[i], how[i]); d = join(d, e, how[i].y); plain = min(plain, e + step(7.5, float(i)) * 100000.0); }
     float inside = clamp(0.5 - d, 0.0, 1.0); float seen = inside * mix(1.0, clamp(plain + 1.0, 0.0, 1.0) * clamp((plain - d) * 2.0, 0.0, 1.0), only);
-    float lamp = 0.0; for (int i = 0; i < 5; i++) { float2 v = (p - spot[i].xy) / float2(spot[i].z, max(spot[i].z * 0.5, 9.0 * dp)); lamp += spot[i].w * exp(-min(dot(v, v) * 2.4, 20.0)); }
-    float3 c = mix(float3(ink.rgb), float3(pill.rgb), smoothstep(foot - 16.0 * dp, foot - 3.0 * dp, p.y)); c = mix(c, float3(tint.rgb), clamp(lamp, 0.0, 0.7));
+    float3 c = mix(float3(ink.rgb), float3(pill.rgb), smoothstep(foot - 16.0 * dp, foot - 3.0 * dp, p.y));
     // Only a soft light behind it: it begins gently, so there is never a line around the shape.
     float o = clamp(d / dp, 0.0, 30.0); float out1 = glow * (1.0 - inside) * exp(-o / 9.0) * (1.0 - smoothstep(12.0, 30.0, o));
     float a = seen * body1; return half4(half3(c * a + float3(tint.rgb) * out1), half(a + out1));
 }"""
 
 /** Draws the liquid. Only used while something moves: at rest, everything is an ordinary card again. */
-class Goo { private val shader = RuntimeShader(GOO); private val p = Paint(); private val box = FloatArray(56); private val how = FloatArray(56); private val spot = FloatArray(20)
+class Goo { private val shader = RuntimeShader(GOO); private val p = Paint(); private val box = FloatArray(56); private val how = FloatArray(56)
     /** [only] leaves out what the bodies draw themselves. Below [foot], the liquid has Skyline's color. */
-    fun pour(g: Canvas, drops: List<Drop>, necks: List<Neck>, dp: Float, ink: Int, tint: Int, glow: Float, light: Float = 0f, only: Boolean = false, pill: Int = ink, foot: Float = 1e6f, alpha: Float = 1f) {
+    fun pour(g: Canvas, drops: List<Drop>, necks: List<Neck>, dp: Float, ink: Int, tint: Int, glow: Float, only: Boolean = false, pill: Int = ink, foot: Float = 1e6f, alpha: Float = 1f) {
         val d = drops.take(8); val n = necks.take(6); if (d.isEmpty()) return; var left = 1e6f; var top = 1e6f; var right = 0f; var low = 0f
         // The first 8 places are for bodies and the last 6 for membranes. Empty ones lie far away, so the drawing always does the same work.
-        for (i in 0..13) put(i, -90000f, -90000f, 1f, 1f, 0f, 0f, 0f, 0f); for (i in 0..4) { spot[i * 4] = 0f; spot[i * 4 + 1] = 0f; spot[i * 4 + 2] = 10f; spot[i * 4 + 3] = 0f }
+        for (i in 0..13) put(i, -90000f, -90000f, 1f, 1f, 0f, 0f, 0f, 0f)
         d.forEachIndexed { i, b -> put(i, b.x, b.y, b.w / 2, b.h / 2, min(b.r, min(b.w, b.h) / 2), b.melts, 0f, 0f); left = min(left, b.x - b.w / 2); right = max(right, b.x + b.w / 2); top = min(top, b.y - b.h / 2); low = max(low, b.y + b.h / 2) }
         n.forEachIndexed { i, b -> if (b.across) put(8 + i, b.x, b.y, b.long, b.half, b.round, b.k, b.flare, 10f + b.lean) else put(8 + i, b.x, b.y, b.half, b.long, b.round, b.k, b.flare, b.lean) }
-        val lit = if (light > 0) n.filter { it.n > 0 }.take(5) else emptyList(); lit.forEachIndexed { i, b -> val thin = 1 - b.n; spot[i * 4] = b.x; spot[i * 4 + 1] = b.y; spot[i * 4 + 2] = (if (b.across) 10 * dp else 16 * dp + b.half * .7f); spot[i * 4 + 3] = light * .55f * thin }
-        shader.setFloatUniform("box", box); shader.setFloatUniform("how", how); shader.setFloatUniform("spot", spot); shader.setFloatUniform("only", if (only) 1f else 0f); shader.setFloatUniform("glow", glow)
+        shader.setFloatUniform("box", box); shader.setFloatUniform("how", how); shader.setFloatUniform("only", if (only) 1f else 0f); shader.setFloatUniform("glow", glow)
         shader.setFloatUniform("dp", dp); shader.setFloatUniform("foot", foot); shader.setFloatUniform("body1", alpha); shader.setColorUniform("ink", ink or (0xFF shl 24)); shader.setColorUniform("pill", pill or (0xFF shl 24)); shader.setColorUniform("tint", tint or (0xFF shl 24))
         p.shader = shader; val m = 30 * dp; g.drawRect(left - m, top - m, right + m, low + m, p) }
     private fun put(i: Int, x: Float, y: Float, w: Float, h: Float, r: Float, k: Float, flare: Float, across: Float) { val j = i * 4; box[j] = x; box[j + 1] = y; box[j + 2] = if (abs(w) < .01f) .01f else w; box[j + 3] = if (abs(h) < .01f) .01f else h; how[j] = r; how[j + 1] = max(k, .05f); how[j + 2] = flare; how[j + 3] = across }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** One speck of Event Horizon's glitter: a fine point, and thin rays for the moment it catches the light. */
+    private fun speck(g: Canvas, x: Float, y: Float, r: Float, shown: Float, wink: Float) { dot.alpha = (255 * shown * (.5f + .5f * wink)).toInt(); g.drawCircle(x, y, r * .62f, dot); dot.alpha = (255 * shown * (.12f + .22f * wink)).toInt(); g.drawCircle(x, y, r * 1.2f, dot)
+        if (wink > .35f) { val l = r * (1.1f + 1.5f * wink); dot.strokeWidth = r * .3f; dot.alpha = (150 * shown * wink * wink).toInt(); g.drawLine(x - l, y, x + l, y, dot); g.drawLine(x, y - l, x, y + l, dot) } }
     /**
      * Our glitter inside one body, never outside of it. It rides along, carries on when the body stops, and bounces back off the far wall, slower than it came.
      * Places are shares of the body, so it stays inside while the body grows. [side] points from the far wall to where the body came from: 1 is down or right, -1 is up or left.
      * [age] is in seconds since the body set off. When it flows [back], the glitter sinks the other way.
      */
-    fun inside(g: Canvas, seed: Int, b: Drop, n: Int, across: Boolean, side: Int, age: Float, back: Boolean, strong: Float, dp: Float, color: Int) { if (age <= 0 || strong < .03f) return
+    fun inside(g: Canvas, seed: Int, b: Drop, n: Int, across: Boolean, side: Int, age: Float, back: Boolean, strong: Float, dp: Float, color: Int, grain: Float = 1f) { if (age <= 0 || strong < .03f) return
         fun rnd(a: Int, c: Int): Float { val s = sin(a * 127.1f + c * 311.7f) * 43758.547f; return s - floor(s) }
         val edge = min(5 * dp, min(b.w, b.h) * .28f); val w = b.w / 2 - edge; val h = b.h / 2 - edge; if (w <= 0 || h <= 0) return; val r = (min(b.r, min(b.w, b.h) / 2) - edge).coerceIn(0f, min(w, h))
         repeat(n) { j -> val k = seed * 17 + j * 5 + 3; val late = .14f * rnd(k, 1); val u = age - late; if (u <= 0) return@repeat
@@ -84,7 +85,7 @@ class Goo { private val shader = RuntimeShader(GOO); private val p = Paint(); pr
             // Round corners are walls too.
             val cx = abs(x) - (w - r); val cy = abs(y) - (h - r); if (cx > 0 && cy > 0) { val l = sqrt(cx * cx + cy * cy); if (l > r) { x = (w - r + cx / l * r) * (if (x < 0) -1 else 1); y = (h - r + cy / l * r) * (if (y < 0) -1 else 1) } }
             val shown = strong * (.62f + .38f * rnd(k, 5)) * Skins.soft(u / .16f) * (1 - Skins.soft((u - (if (back) .25f else .85f)) / (if (back) .25f else .5f))); if (shown < .03f) return@repeat
-            dot.color = color; dot.alpha = (255 * shown.coerceIn(0f, 1f)).toInt(); g.drawCircle(b.x + x, b.y + y, (.6f + .75f * rnd(k, 6)) * dp, dot) } }
+            dot.color = color; val wink = (.5f + .5f * sin(age * (3.2f + 4 * rnd(k, 7)) + rnd(k, 8) * 40)).pow(3); speck(g, b.x + x, b.y + y, (.58f + .5f * rnd(k, 6).pow(2)) * dp * grain, shown.coerceIn(0f, 1f), wink) } }
 }
 
 /** Where a body of the dividing cards ends up, and when it leaves, in seconds. */
@@ -123,10 +124,12 @@ class Divide(private val dp: Float, private val beat: Float, bounce: Float) { pr
         val scale = kotlin.coroutines.coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor?.takeIf { it > 0 } ?: 1f; var was = 0L; val end = if (out) SHUT else OPEN
         while (t.floatValue < end) androidx.compose.runtime.withFrameNanos { now -> val dt = if (was == 0L) 0f else min((now - was) / 1e9f, .034f); was = now; val next = min(end, t.floatValue + dt * beat / scale * Tempo.slow); androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { t.floatValue = next; step(aims(), pill) } }
         Sky.veil = 0f; if (out) { own.floatValue = 0f; dim.floatValue = 0f } else rest(true) }
-    fun draw(g: Canvas, goo: Goo, ink: Int, pill: Int, tint: Int, light: Float, glitter: Int) { val t = t.floatValue; if (!moving.value || all.isEmpty()) return; val sky = all[0]
-        goo.pour(g, all, necks, dp, ink, tint, .2f * light * (1 - own.floatValue), light, pill = pill, foot = sky.y - sky.h / 2)
+    fun draw(g: Canvas, goo: Goo, ink: Int, pill: Int, tint: Int, light: Float, glitter: Int, grain: Float = 1f) { val t = t.floatValue; if (!moving.value || all.isEmpty()) return; val sky = all[0]
+        goo.pour(g, all, necks, dp, ink, tint, .2f * light * (1 - own.floatValue), pill = pill, foot = sky.y - sky.h / 2)
+        // It streams through what still holds two cards together, too.
+        if (glitter != 0) necks.forEachIndexed { i, b -> if (b.n > .12f && b.half > 2 * dp) goo.inside(g, 30 + i, Drop(b.x, b.y, 2 * b.half, b.gap + 12 * dp, 2 * dp, 1f), 12, false, 1, if (closing) t else t - (set.getOrNull(i)?.after ?: 0f), closing, Skins.soft(b.n * 2.5f), dp, glitter, grain) }
         // It stays in the cards until they are cards of their own again, and fades with the liquid.
-        if (glitter != 0) set.forEachIndexed { i, a -> drops[a.key]?.let { goo.inside(g, i + 1, it, if (a.button) 3 else 9, false, 1, if (closing) t else t - a.after - .04f, closing, if (closing) 1f else 1 - Skins.soft((own.floatValue - .55f) / .45f), dp, glitter) } } }
+        if (glitter != 0) set.forEachIndexed { i, a -> drops[a.key]?.let { goo.inside(g, i + 1, it, if (a.button) 6 else 30, false, 1, if (closing) t else t - a.after - .04f, closing, if (closing) 1f else 1 - Skins.soft((own.floatValue - .55f) / .45f), dp, glitter, grain) } } }
     /** How much of the words in a card shows. */
     fun words(a: Aim?, early: Boolean): Float { val t = t.floatValue; if (!moving.value) return own.floatValue; val solid = ((own.floatValue - .8f) / .2f).coerceIn(0f, 1f); if (closing) return if (early) 1 - Skins.soft(t / .17f) else solid; val q = a?.let { drops[it.key]?.q } ?: return solid; return if (early) Skins.soft((q - .72f) / .25f) * Skins.soft((t - a.after - .16f) / .2f) else solid }
     companion object { const val OPEN = 1.75f; const val SHUT = .74f }
@@ -144,8 +147,8 @@ class Bonds { val live = androidx.compose.runtime.mutableStateOf(false); val t =
         for (i in 1 until l.size) { val a = l[i - 1]; val b = l[i]; val gap = if (across) b.x - b.w / 2 - a.x - a.w / 2 else b.y - b.h / 2 - a.y - a.h / 2; val key = "$i"; val s = skins.of(key, t.floatValue, gap, hold, closing, 26 * dp); if (s != null) most = max(most, s)
             made += Drop(b.x, b.y, b.w, b.h, b.r, b.q, b.melts * (1 - gap / (4 * dp)).coerceIn(0f, 1f)); if (s != null && gap > 0) Skins.between(a, b, across, s, dp, hold)?.let { n += it } }
         drops = made; necks = n; return most }
-    fun draw(g: Canvas, dp: Float, ink: Int, alpha: Float, tint: Int, light: Float) { t.floatValue; if (!live.value) return; now(); if (drops.size < 2) return; goo.pour(g, drops, necks, dp, ink, tint, 0f, light, only = true, alpha = alpha)
+    fun draw(g: Canvas, dp: Float, ink: Int, alpha: Float, tint: Int) { t.floatValue; if (!live.value) return; now(); if (drops.size < 2) return; goo.pour(g, drops, necks, dp, ink, tint, 0f, only = true, alpha = alpha)
     }
     /** The glitter inside the [i]th part, which is [w] by [h] and draws itself. */
-    fun glitter(g: Canvas, i: Int, w: Float, h: Float, dp: Float, across: Boolean, color: Int) { val t = t.floatValue; if (live.value) goo.inside(g, i, Drop(w / 2, h / 2, w, h, min(h / 2, 28 * dp), 1f), if (across) 4 else 9, across, -1, t - .06f * i, back, if (across) .75f else 1f, dp, color) }
+    fun glitter(g: Canvas, i: Int, w: Float, h: Float, dp: Float, across: Boolean, color: Int, grain: Float = 1f) { val t = t.floatValue; if (live.value) goo.inside(g, i, Drop(w / 2, h / 2, w, h, min(h / 2, 28 * dp), 1f), if (across) 8 else 28, across, -1, t - .06f * i, back, if (across) .75f else 1f, dp, color, grain) }
 }

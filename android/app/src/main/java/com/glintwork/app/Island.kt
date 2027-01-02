@@ -244,7 +244,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
         val out by remember { derivedStateOf { apart.value > .01f } }
         if (out) other?.let { o ->
             // They divide like a cell: a membrane holds them together, gets thinner and lets go.
-            if (split.live.value) Canvas(Modifier.fillMaxSize()) { split.draw(drawContext.canvas.nativeCanvas, density.density, back.value.toArgb(), back.value.alpha, c.primary.toArgb(), sparkle) }
+            if (split.live.value) Canvas(Modifier.fillMaxSize()) { split.draw(drawContext.canvas.nativeCanvas, density.density, back.value.toArgb(), back.value.alpha, c.primary.toArgb()) }
             var pressed by remember { mutableStateOf(false) }; val squeeze = animateFloatAsState(if (pressed) .92f else 1f, m.fastSpatialSpec(), label = "squeeze")
             Box(Modifier.offset { IntOffset(pairX().roundToPx(), top.roundToPx()) }.then(pace).graphicsLayer { scaleX = squeeze.value; scaleY = squeeze.value; shape = RoundedCornerShape(closedRound()); clip = true }
                 .layout { m, _ -> val it = m.measure(Constraints.fixed(pairW().roundToPx(), height.roundToPx())); layout(it.width, it.height) { it.place(0, 0) } }
@@ -257,7 +257,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
                         if (asPill) Box(Modifier.padding(end = 6.dp)) { Side(if (o.kind == "music") "bars" else "text", o, k, height * FACE, (spare - height - 8.dp).coerceAtLeast(20.dp)) } } } }
         }
         // Each thing that is happening gets a card of its own. They drop out from under the first one.
-        if (cardIn && drops.live.value) Canvas(Modifier.fillMaxSize()) { drops.draw(drawContext.canvas.nativeCanvas, density.density, back.value.toArgb(), back.value.alpha, c.primary.toArgb(), sparkle) }
+        if (cardIn && drops.live.value) Canvas(Modifier.fillMaxSize()) { drops.draw(drawContext.canvas.nativeCanvas, density.density, back.value.toArgb(), back.value.alpha, c.primary.toArgb()) }
         if (cardIn && others.isNotEmpty()) Column(Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (topNow() + highNow()).roundToPx()) }.width(wide).onSizeChanged { tail = it.height }.pointerInput(Unit) { cardTouch(0.dp, ::push, ::let) { now.close() } }) {
             others.forEachIndexed { i, o -> key(o.id) { val slim = o is AppsItem && !k.dockNames
                 Box(Modifier.padding(top = 8.dp).then(if (slim) Modifier.align(Alignment.CenterHorizontally) else Modifier.fillMaxWidth()).onSizeChanged { sizes[o.id] = it }.graphicsLayer { translationY = -(1f - fall(i)) * 64.dp.toPx() - pull.value * 24.dp.toPx(); alpha = (fall(i) * if (alive) 8f else 1.6f).coerceIn(0f, 1f); scaleX = size(i, this.size.width); scaleY = scaleX; transformOrigin = TransformOrigin(.5f, 0f); shape = RoundedCornerShape(minOf(openRound(), 32.dp)); clip = true }
@@ -320,7 +320,7 @@ class Hands(val act: (String) -> Unit, val close: () -> Unit, val away: () -> Un
 }
 
 /** The glitter that bounces around inside what just split off. It lies behind the words, so it is never taken for a part of them. */
-private fun Modifier.glints(b: Bonds, i: Int, across: Boolean, k: CapLook, back: androidx.compose.runtime.State<Color>) = drawBehind { drawRect(back.value); if (k.glitter > 0 && k.halo > 0) b.glitter(drawContext.canvas.nativeCanvas, i, size.width, size.height, density, across, if (bright(back.value.toArgb())) 0xFF14352B.toInt() else -1) }
+private fun Modifier.glints(b: Bonds, i: Int, across: Boolean, k: CapLook, back: androidx.compose.runtime.State<Color>) = drawBehind { drawRect(back.value); if (k.glitter > 0 && k.halo > 0) b.glitter(drawContext.canvas.nativeCanvas, i, size.width, size.height, density, across, if (bright(back.value.toArgb())) 0xFF14352B.toInt() else -1, k.glitterSize / 100f) }
 
 /** Keeps the outline moving with a song or timer. Read only while drawing. */
 @Composable private fun running(i: Item?): (() -> Float?) {
