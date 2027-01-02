@@ -11,7 +11,7 @@ const val REST = 40f
  * One slow, even beat for everything that keeps moving while nothing is touched. Each picture costs about the same however little changes in it,
  * so all of it shares the same few. They always fall on every second or third refresh of the screen: 40 a second at 120 Hz, 45 at 90 Hz, 30 at 60 Hz.
  */
-private object Beat { private var at = 0L; private var n = 0
+internal object Beat { private var at = 0L; private var n = 0
     /** Whether something that moves on every [every]th beat may draw in the frame of [now]. Only used on the main thread. */
     fun due(now: Long, every: Int): Boolean { if (now != at && now - at >= 21_500_000L) { at = now; n++ }; return now == at && n % every == 0 } }
 

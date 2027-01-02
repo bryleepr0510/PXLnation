@@ -24,21 +24,27 @@ fun Picks.color(name: String) = lines().firstOrNull { it.substringBefore('\t') =
 fun Picks.names() = lines().map { it.substringBefore('\t') }.filter { it.isNotEmpty() }
 fun Picks.put(name: String, color: Int?) = (lines().filter { it.isNotEmpty() && it.substringBefore('\t') != name } + listOfNotNull(color?.let { "$name\t$it" })).joinToString("\n")
 
-/** The color a notification should glow in, or null. A person wins over their app. */
+/** The color a notification should glow in, 0 for Pulsar's own, or null for no glow. A person wins over their app. With nothing chosen, everything that alerts you glows. */
 fun HiLight.colorFor(n: StatusBarNotification): Int? {
-    if (!alerts) return null
+    if (!on) return null
     val x = n.notification.extras; val who = listOfNotNull(x.getCharSequence(Notification.EXTRA_TITLE), x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)).map { it.toString().trim().lowercase() }
-    return people.names().firstOrNull { it.trim().lowercase() in who }?.let { people.color(it) } ?: apps.color(n.packageName)
+    people.names().firstOrNull { it.trim().lowercase() in who }?.let { return people.color(it)?.let { HiLight.hue(it) } }
+    if (apps.names().isNotEmpty() || people.names().isNotEmpty()) return apps.color(n.packageName)?.let { HiLight.hue(it) }
+    return if (tone == "pulsar") 0 else vivid(n.notification.color)
 }
+/** App colors are made for screens and are often dark. On a light only the hue counts, and a gray has none. */
+fun vivid(c: Int): Int { val v = FloatArray(3); android.graphics.Color.colorToHSV(c, v); if (c == 0 || v[1] < .2f || v[2] < .08f) return 0; v[1] = v[1].coerceAtLeast(.55f); v[2] = 1f; return android.graphics.Color.HSVToColor(v) }
 
 fun LazyListScope.hiLightMore(light: HiLight, hears: Boolean, open: (String) -> Unit) {
-    item { Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Toggle(0, 3, "Glow for notifications", "${light.alertFor} seconds, even when Pulsar is off", Icons.bell, light.alerts) { if (it && !hears) open("capsetup/pulse") else light.more(alerts = it) }
-        Pick(1, 3, "Apps", light.apps.names().size.let { if (it == 0) "None yet" else "$it chosen" }, Icons.grid) { open("lightapps/row") }
-        Pick(2, 3, "People", light.people.names().let { if (it.isEmpty()) "None yet" else it.joinToString(", ") }, Icons.user) { open("lightpeople/row") } } }
-    if (light.alerts) { item { Column { Heading("How an alert glows"); Choices(Effect.entries.mapIndexed { i, e -> i to e.label }, light.alertEffect) { light.alertEffect = it } } }
-        item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("Speed", light.alertSpeed, 25..200, "${light.alertSpeed}%") { light.alertSpeed = it }; Amount("For how long", light.alertFor, 2..60, "${light.alertFor} s") { light.alertFor = it } } }
-        item { Button({ light.flash(light.color) }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(56.dp)), enabled = Link.helper != null, shapes = ButtonDefaults.shapes()) { Text("Try an alert", style = MaterialTheme.typography.titleMedium) } } }
+    item { Note("Dark until something arrives. Opening or dismissing it ends the glow early.") }
+    if (!hears) item { Column(Modifier.padding(top = 12.dp)) { Pick(0, 1, "Allow notification access", "Pulsar can't see what arrives without it", Icons.bell) { open("capsetup/pulse") } } }
+    val some = light.apps.names().isNotEmpty() || light.people.names().isNotEmpty()
+    item { Column { Heading("Glows for"); Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Pick(0, 2, "Apps", light.apps.names().size.let { if (it > 0) "$it chosen" else if (some) "None" else "Everything that alerts you" }, Icons.grid) { open("lightapps/row") }
+        Pick(1, 2, "People", light.people.names().let { if (it.isEmpty()) "None chosen" else it.joinToString(", ") }, Icons.user) { open("lightpeople/row") } } } }
+    if (!some) item { Column { Heading("Color"); Choices(listOf("app" to "The app's color", "pulsar" to "Pulsar's color"), light.tone) { light.tone = it } } }
+    item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) { Amount("For how long", light.alertFor, 2..60, "${light.alertFor} s") { light.alertFor = it } } }
+    item { Button({ light.flash("try", 0) }, modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = tall(56.dp)), enabled = Link.helper != null && light.on, shapes = ButtonDefaults.shapes()) { Text("Try an alert", style = MaterialTheme.typography.titleMedium) } }
     item { Heading("Quiet hours") }
     item { Hours("No lights while you sleep", if (light.quiet) "Pulsar stays dark between these times" else "", light.quiet, light.from, light.until, { light.more(quiet = it) }, { light.more(from = it) }, { light.more(until = it) }) }
 }

@@ -70,7 +70,7 @@ class AppRule(private val prefs: SharedPreferences, val id: String, val title: S
     fun allows(pkg: String) = when (mode) { 1 -> pkg in chosen; 2 -> pkg !in chosen; else -> true }
     val say get() = when (mode) { 1 -> "Only ${chosen.size} chosen"; 2 -> "All except ${chosen.size}"; else -> "All apps" }
     companion object {
-        fun of(c: Context, id: String): AppRule = when (id) { "glow" -> Extras.get(c).glowApps; "dark" -> Extras.get(c).darkApps; "cap" -> CapLook.get(c).apps; "notes" -> CapLook.get(c).notesApps; "strip" -> Extras.get(c).stripApps; "edgeglass" -> GlassLook.get(c).apps; "pulse" -> Alerts.get(c).pulseApps; else -> error("no app rule called $id") }
+        fun of(c: Context, id: String): AppRule = when (id) { "glow" -> Extras.get(c).glowApps; "dark" -> Extras.get(c).darkApps; "cap" -> CapLook.get(c).apps; "notes" -> CapLook.get(c).notesApps; "strip" -> Extras.get(c).stripApps; "cards" -> DeckLook.get(c).apps; "edgeglass" -> GlassLook.get(c).apps; "pulse" -> Alerts.get(c).pulseApps; else -> error("no app rule called $id") }
     }
 }
 

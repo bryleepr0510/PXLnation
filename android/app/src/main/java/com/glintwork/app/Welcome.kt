@@ -65,7 +65,7 @@ private val Messages = Wish("notes", "Messages in Event Horizon", "Read and repl
 private val OrbitWish = Wish("edges", "Orbit", "Slide along the edge to change the brightness", Icons.swipe, setOf(Need.Draw, Need.Light))
 private val Skyline = Wish("navpill", "Skyline", "Your colors on the navigation pill", Icons.home, setOf(Need.Draw))
 private val Flare = Wish("glow", "Flare", "The screen's edge lights up for notifications", Icons.light, setOf(Need.Draw, Need.Hear))
-private val Pulsar = Wish("hilight", "Pulsar", "The HiLight on the back glows in your color", Icons.bolt, setOf(Need.Helper))
+private val Pulsar = Wish("hilight", "Pulsar", "The HiLight on the back glows when something arrives", Icons.bolt, setOf(Need.Helper, Need.Hear))
 
 /** The walkthrough someone sees when they open the app for the first time. Updates never start it. */
 class Welcome private constructor(private val c: Context) {

@@ -36,7 +36,7 @@ val Findable = Everything + Merged.map { it to Sections[0] }
 class HomeTop private constructor(private val c: Context) {
     private var picked by Kept(c.getSharedPreferences("look", Context.MODE_PRIVATE), "home.top", "")
     /** Pixel pals stand in on phones without the lights. */
-    private val first get() = listOf("capsule", "glow", "edges", "navpill", *(if (HiLight.get(c).has == HiLight.Has.No) arrayOf("pal", "scenes") else arrayOf("hilight", "pal")))
+    private val first get() = listOf("capsule", "glow", "edges", "navpill", "constellation", "stardust", *(if (HiLight.get(c).has == HiLight.Has.No) arrayOf("pal", "scenes") else arrayOf("hilight", "pal")))
     /** A switch flipped off and on again saved the first cards of that time, which wasn't a choice. Cleared once, so anyone can still pick exactly those cards later. */
     private var tidied by Kept(c.getSharedPreferences("look", Context.MODE_PRIVATE), "home.tidied", false)
     init { if (!tidied) { val old = setOf("capsule", "glow", "edges", "scenes"); if (picked.split(',').toSet().let { it == old + "hilight" || it == old + "pal" }) picked = ""; tidied = true } }
@@ -49,7 +49,7 @@ class HomeTop private constructor(private val c: Context) {
 val Night @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < .5f) Color(0xFF1B2925) else Color(0xFF0C1614)
 
 @Composable fun isOn(route: String): Boolean { val x = LocalContext.current; val live = Capsule.get(x).live
-    return when (route) { "capsule" -> Capsule.get(x).showing; "glow" -> live && Extras.get(x).glow; "edges" -> live && Extras.get(x).edges; "navpill" -> live && NavLook.get(x).on; "hilight" -> HiLight.get(x).glowing; "nebula" -> Capsule.get(x).showing && CapLook.get(x).let { it.edges != "off" || it.shimmer != "off" }; "pal" -> live && More.get(x).pal; "wave" -> live && More.get(x).wave; "popups" -> Capsule.get(x).showing && CapLook.get(x).notes; else -> false } }
+    return when (route) { "capsule" -> Capsule.get(x).showing; "glow" -> live && Extras.get(x).glow; "edges" -> live && Extras.get(x).edges; "navpill" -> live && NavLook.get(x).on; "constellation" -> live && Capsule.get(x).hears && DeckLook.get(x).on; "hilight" -> HiLight.get(x).glowing; "nebula" -> Capsule.get(x).showing && CapLook.get(x).let { it.edges != "off" }; "stardust" -> CapLook.get(x).dusts && Capsule.get(x).showing || CapLook.get(x).shimmer != "off" && DeckLook.get(x).dust && isOn("constellation"); "pal" -> live && More.get(x).pal; "wave" -> live && More.get(x).wave; "popups" -> Capsule.get(x).showing && CapLook.get(x).notes; else -> false } }
 
 /** The capsule itself, drawn with the person's own choices. */
 @Composable fun CapsuleHero(modifier: Modifier, open: (String) -> Unit) {
@@ -68,7 +68,7 @@ val Night @Composable get() = if (MaterialTheme.colorScheme.background.luminance
 
 @Composable fun TopCard(m: Module, s: Section, place: Pair<Boolean, Boolean>, modifier: Modifier, open: (String) -> Unit) {
     val x = LocalContext.current; val r = m.route!!; val route = "$r/home"; val on = isOn(r); val (card, ink) = hue(s); val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>()
-    val shows = r == "glow" || r == "hilight" || r == "navpill" || r == "nebula" || r == "stardust" || r == "wave" || r == "scenes" || r == "pal"
+    val shows = r == "glow" || r == "hilight" || r == "navpill" || r == "constellation" || r == "nebula" || r == "stardust" || r == "wave" || r == "scenes" || r == "pal"
     val plain = Plain[r]
     val bg by animateColorAsState(if (shows) Night else if (on) Amber else card, spec, label = "card"); val fg by animateColorAsState(if (shows) Color(0xFFE3F3EC) else if (on) OnAmber else ink, spec, label = "ink")
     val (upper, left) = place; val tight = if (upper) (if (left) 2 else 3) else (if (left) 1 else 0)
@@ -79,9 +79,9 @@ val Night @Composable get() = if (MaterialTheme.colorScheme.background.luminance
         drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, 30.dp.toPx(), at.coerceAtMost(1f), look.tone(NavLook.get(x)), !moves) } }
     SpringCard(List(4) { if (it == tight) 10.dp else 30.dp }, bg, modifier.fillMaxHeight().growsFrom(route), fg, { open(route) }) { pressed ->
         // The box keeps the card from stretching the picture, so the pill stays above the name.
-        if (r == "navpill") Box { PillArt() }
+        if (r == "navpill") Box { PillArt() } else if (r == "stardust") DustArt()
         Column(art.fillMaxWidth().heightIn(min = sized(108.dp, 148.dp)).padding(sized(14.dp, 16.dp)), Arrangement.SpaceBetween) {
-            if (r == "navpill") Spacer(Modifier.height(sized(38.dp, 56.dp))) else if (r == "hilight") Lights(HiLight.get(x)) { if (moves) (t.floatValue * 1000).toLong() + 1500 else 1500L } else if (r == "glow" || r == "scenes") Spacer(Modifier.height(sized(40.dp, 56.dp))) else CardArt(r, fg, bg)
+            if (r == "navpill") Spacer(Modifier.height(sized(38.dp, 56.dp))) else if (r == "stardust") Spacer(Modifier.height(sized(52.dp, 76.dp))) else if (r == "hilight") Lights(HiLight.get(x)) { if (moves) (t.floatValue * 1000).toLong() + 1500 else 1500L } else if (r == "glow" || r == "scenes") Spacer(Modifier.height(sized(40.dp, 56.dp))) else CardArt(r, fg, bg)
             Column(Modifier.padding(top = sized(6.dp, 14.dp))) {
                 Text(m.name, style = MaterialTheme.typography.titleLarge)
                 Text(if (on) (if (plain != null) "On. $plain" else "On") else plain ?: m.what, style = MaterialTheme.typography.bodyMedium)

@@ -5,7 +5,6 @@ import android.view.SurfaceControl;
 // The complete list of things the helper can do. There is no "run any command" on purpose.
 interface IHelper {
     int lightCount();
-    oneway void setHiLight(boolean on, int effect, int rgb, float brightness);
     oneway void stop();
     // Turns single apps down. Levels are 0 to 100.
     oneway void setAppVolumes(in String[] apps, in int[] levels);
@@ -23,8 +22,6 @@ interface IHelper {
     boolean pauseApp(String app, boolean paused);
     // Reports how loud one music app is, for the bars in the capsule. Null stops it.
     oneway void listen(ISound to, String app);
-    // HiLight with every option: one color per light, speed in percent, comet length in lights, and direction.
-    oneway void setLights(boolean on, int effect, in int[] colors, float brightness, int speed, int size, boolean back);
     // Takes one screenshot, only when a gesture you chose asks for it. Nothing is kept.
     ParcelFileDescriptor capture();
     // Reads the Quick Settings layout, or puts a saved one in place.
@@ -40,4 +37,6 @@ interface IHelper {
     // The empty frame the glass is shown in. PXLnation hangs it below Android's own gestures, so going back still works.
     SurfaceControl glassFrame();
     oneway void glass(int band, int percent, int sides, int width, int top, int bottom);
+    // HiLight: one color per light, speed in percent, comet length in lights, and direction. Only ever for a limited time, at most a minute, and the helper ends it by itself. 0 ends it now.
+    oneway void glow(int ms, int effect, in int[] colors, float brightness, int speed, int size, boolean back);
 }

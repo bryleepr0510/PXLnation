@@ -46,7 +46,7 @@ class CapLook internal constructor(c: Context) {
     private var dustPaint by paint.keep("shimmer.paint", "edges")
     /** Where Stardust takes its colors from. Nebula's, until you choose. */
     var shimmerPaint get() = if (dustPaint == "edges") edgePaint else dustPaint; set(v) { dustPaint = v }
-    var edges by paint.keep("edge", "off"); var edgeForce by paint.keep("edge.force", 75); var edgePaint by paint.keep("edge.paint", "wall"); var edgeGlitter by paint.keep("edge.glitter", true); var shimmer by paint.keep("shimmer", "off"); /** How bright the shimmer is, and how far it spreads from the camera. */ var shimmerForce by paint.keep("shimmer.force", 100); var shimmerReach by paint.keep("shimmer.reach", 100)
+    var edges by paint.keep("edge", "off"); var edgeForce by paint.keep("edge.force", 75); var edgePaint by paint.keep("edge.paint", "wall"); var edgeGlitter by paint.keep("edge.glitter", true); var shimmer by paint.keep("shimmer", "off"); /** Stardust on the open capsule, and the colors it had before it was switched off. */ var dustHere by paint.keep("shimmer.here", true); var dustWas by Kept(p, "shimmer.was", "ours"); val dusts get() = shimmer != "off" && dustHere; /** How bright the shimmer is, and how far it spreads from the camera. */ var shimmerForce by paint.keep("shimmer.force", 100); var shimmerReach by paint.keep("shimmer.reach", 100)
     // Motion. Bounce -1 follows the choice for the whole app.
     val motion = Group(p, "motion")
     var speed by motion.keep("speed", 100); var bounce by motion.keep("bounce", -1); var opens by motion.keep("opens", "grow"); var arrives by motion.keep("arrives", "grow")
@@ -66,7 +66,7 @@ class CapLook internal constructor(c: Context) {
     var order by ways.keep("order", Kinds.joinToString(",") { it.id }); val apps = AppRule(p, "cap", "Where the capsule shows")
     // Sides and music
     val sides = Group(p, "sides")
-    var leftIs by sides.keep("left", "auto"); var rightIs by sides.keep("right", "auto"); var bars by sides.keep("bars", 4); var barStyle by sides.keep("style", "bars"); var barColor by sides.keep("color", 0); var react by sides.keep("react", 100)
+    var leftIs by sides.keep("left", "auto"); var rightIs by sides.keep("right", "auto"); var bars by sides.keep("bars", 4); var barStyle by sides.keep("style", "bars"); /** The line of a song on the open card, one of [SongBars]. */ var songBar by sides.keep("song", "meteor"); var barColor by sides.keep("color", 0); var react by sides.keep("react", 100)
     var cover by sides.keep("cover", "cookie"); var spin by sides.keep("spin", false)
     /** Every look and behavior above, saved under one name. */
     val whole = Group(p, "whole").adopt(size, paint, motion, touch, ways, sides, shut, many)

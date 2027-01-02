@@ -185,7 +185,7 @@ class Lean { val x = mutableFloatStateOf(0f); val y = mutableFloatStateOf(0f); v
  * Glitter with depth. Three layers shift against each other as the phone tilts, one light moves over the card, and each speck is a tiny mirror
  * that flashes only when it throws that light at you, and a glint runs along the rim. The black itself stays black.
  */
-private val SHINE = "uniform float2 at; uniform float r; uniform float2 size; uniform float corner; uniform float2 lean; uniform float e; uniform float level; uniform float2 reach; uniform float4 words; uniform float quiet; uniform float rainbow; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float pale;\nlayout(color) uniform half4 c0; layout(color) uniform half4 c1; layout(color) uniform half4 c2; layout(color) uniform half4 c3;\n" + RND + """
+private val SHINE = "uniform float2 at; uniform float r; uniform float2 size; uniform float corner; uniform float2 lean; uniform float e; uniform float level; uniform float2 reach; uniform float4 words; uniform float quiet; uniform float rainbow; uniform float time; uniform float glit; uniform float grit; uniform float dp; uniform float pale; uniform float up;\nlayout(color) uniform half4 c0; layout(color) uniform half4 c1; layout(color) uniform half4 c2; layout(color) uniform half4 c3;\n" + RND + """
 float near1(float q, float i, float n) { float d = abs(q - i); d = min(d, n - d); d = clamp(1.0 - d, 0.0, 1.0); return d * d * (3.0 - 2.0 * d); }
 float3 pearl(float h, float w, float n) { h = fract(h / 360.0); float3 white = float3(0.94, 1.0, 0.98);
     if (rainbow > 0.5) return mix(white, 0.62 + 0.38 * cos(6.2831853 * (h + float3(0.0, 0.67, 0.33))), w);
@@ -206,11 +206,11 @@ float4 mirrors(float2 q0, float n, float ring, float speed, float seed, float sm
     return float4(pearl(h, e * (1.0 - 0.38 * min(1.0, f * 1.2)), 5.0) * s, s);
 }
 half4 main(float2 p) {
-    float2 q = p - at; float len = length(q); if (len <= r) return half4(0.0); float2 lamp = at + float2(lean.x * 185.0, 66.0 + lean.y * 130.0) * dp; float3 c = float3(0.0);
+    float2 q = p - at; float len = length(q); if (len <= r) return half4(0.0); float2 lamp = at + float2(lean.x * 185.0, 66.0 - 148.0 * up + lean.y * 130.0) * dp; float3 c = float3(0.0);
     float hue = lean.x * 430.0 + lean.y * 300.0;
-    float2 b = abs(p - size * 0.5) - size * 0.5 + corner; float d = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - corner; float g = (p.x - lamp.x) / (62.0 * dp); c += pearl(hue, 0.85, 4.0) * smoothstep(-1.8 * dp, -0.5 * dp, d) * exp(-g * g) * 0.85 * e * min(level, 1.15) * smoothstep(0.35, 0.8, reach.x / (222.0 * dp));
+    float2 b = abs(p - size * 0.5) - size * 0.5 + corner; float d = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - corner; float g = (p.x - lamp.x) / (62.0 * dp); c += pearl(hue, 0.85, 4.0) * smoothstep(-1.8 * dp, -0.5 * dp, d) * exp(-g * g) * 0.85 * e * min(level, 1.15) * smoothstep(0.35, 0.8, reach.x / (222.0 * dp)) * step(0.0, corner); // A picture without a card has no rim.
     float2 t = q / reach; float see = smoothstep(0.0, 0.45, 1.0 - length(t)); 
-    if (see > 0.01 && glit > 0.0) { float calm = mix(1.0, 0.55, smoothstep(38.0, 50.0, p.y / dp));
+    if (see > 0.01 && glit > 0.0) { float calm = mix(1.0, 0.55, smoothstep(38.0, 50.0, p.y / dp) * (1.0 - up));
         float2 in1 = smoothstep(words.xy - 13.0 * dp, words.xy + 6.0 * dp, p) * (1.0 - smoothstep(words.zw - 6.0 * dp, words.zw + 16.0 * dp, p)); calm *= 1.0 - quiet * in1.x * in1.y;
         float4 s = mirrors(q, 22.0, 7.0 * dp, 0.34, 3.0, 1.0, 1.0, 0.0, lamp) + mirrors(q, 22.0, 7.0 * dp, 0.34, 3.0, 1.0, 1.0, -1.0, lamp) + mirrors(q, 22.0, 7.0 * dp, 0.34, 3.0, 1.0, 1.0, 1.0, lamp) + mirrors(q, 47.0, 3.6 * dp, 0.42, 71.0, 0.6, 0.5, 0.0, lamp) + mirrors(q, 71.0, 2.4 * dp, 0.5, 143.0, 0.42, 0.18, 0.0, lamp) * 0.85;
         c += s.rgb * see * calm * level * min(1.0, e * 1.5) * 1.4; }
@@ -224,19 +224,19 @@ half4 main(float2 p) {
 fun reachOf(k: CapLook, e: Float, r: Float, dp: Float): Offset { val f = k.shimmerReach / 100f; return Offset(r + (12 + (44 + 150 * e) * f) * dp, r + (9 + (4 + 106 * e) * f) * dp) }
 
 /** The shimmer of the open card. [words] is where its text is, in dp, and stays calmer. */
-@Composable fun Modifier.shimmer(k: CapLook, lean: Lean, drift: Drift, open: () -> Float, at: Place, cam: RectF, words: Rect, quiet: Float, song: Song?): Modifier {
+@Composable fun Modifier.shimmer(k: CapLook, lean: Lean, drift: Drift, open: () -> Float, at: Place, cam: RectF, words: Rect, quiet: Float, song: Song?, /** For a light that shines up from below, like Skyline: how far it is from the middle. */ below: (() -> Float)? = null): Modifier {
     val c = MaterialTheme.colorScheme; val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>(); val inks = pearls(source(k, c.primary, song, k.shimmerPaint), k.shimmerPaint == "glow").mapIndexed { i, it -> animateColorAsState(it, spec, label = "pearl$i") }
     val shader = remember { RuntimeShader(SHINE) }
     val pale = bright(c.surface.toArgb()); return drawBehind { shader.setFloatUniform("pale", if (pale) 1f else 0f); val e = (lean.e.floatValue * (open() * 2 - 1).coerceIn(0f, 1f)); if (e < .01f) return@drawBehind
-        shader.setFloatUniform("at", cam.centerX() - at.left(), cam.centerY() - at.top()); shader.setFloatUniform("r", cam.width() / 2 * k.haloFit / 100f); shader.setFloatUniform("size", size.width, size.height); shader.setFloatUniform("corner", at.round())
-        shader.setFloatUniform("lean", lean.x.floatValue, lean.y.floatValue); shader.setFloatUniform("e", e); shader.setFloatUniform("level", k.shimmerForce / 100f); reachOf(k, e, cam.width() / 2, density).let { shader.setFloatUniform("reach", it.x, it.y) }; shader.setFloatUniform("words", words.left * density, words.top * density, min(words.right * density, size.width), words.bottom * density); shader.setFloatUniform("quiet", quiet); shader.setFloatUniform("rainbow", if (k.shimmer == "rainbow") 1f else 0f)
+        val r = if (below != null) 4 * density else cam.width() / 2; if (below != null) shader.setFloatUniform("at", size.width / 2 + below(), size.height + 5 * density) else shader.setFloatUniform("at", cam.centerX() - at.left(), cam.centerY() - at.top()); shader.setFloatUniform("up", if (below != null) 1f else 0f); shader.setFloatUniform("r", if (below != null) r else r * k.haloFit / 100f); shader.setFloatUniform("size", size.width, size.height); shader.setFloatUniform("corner", at.round())
+        shader.setFloatUniform("lean", lean.x.floatValue, lean.y.floatValue); shader.setFloatUniform("e", e); shader.setFloatUniform("level", k.shimmerForce / 100f); reachOf(k, e, r, density).let { shader.setFloatUniform("reach", it.x, it.y) }; shader.setFloatUniform("words", words.left * density, words.top * density, min(words.right * density, size.width), if (below != null) size.height - words.bottom * density else words.bottom * density); shader.setFloatUniform("quiet", quiet); shader.setFloatUniform("rainbow", if (k.shimmer == "rainbow") 1f else 0f)
         shader.setFloatUniform("time", drift.time.floatValue); shader.setFloatUniform("glit", (if (k.halo > 0) k.glitter else 45) / 100f); shader.setFloatUniform("grit", k.glitterSize / 100f); shader.setFloatUniform("dp", density); inks.forEachIndexed { i, it -> shader.setColorUniform("c$i", it.value.toArgb()) }
         drawRect(ShaderBrush(shader)) }
 }
 
 /** Event Horizon's two big effects, as live pictures of themselves. Everything else on the page is a plain setting. */
 @Composable fun FeatureCards(k: CapLook, modifier: Modifier, open: (String) -> Unit) { val tall = LocalDensity.current.fontScale > 1.3f
-    val nebula = EdgeStyles.firstOrNull { it.first == k.edges && it.first != "off" }?.second; val dust = Shimmers.firstOrNull { it.first == k.shimmer && it.first != "off" }?.second
+    val nebula = EdgeStyles.firstOrNull { it.first == k.edges && it.first != "off" }?.second; val dust = Shimmers.firstOrNull { it.first == k.shimmer && k.dusts }?.second
     @Composable fun one(tilt: Boolean, m: Modifier) = FeatureCard(k, tilt, if (tilt) "Stardust" else "Nebula", if (tilt) "Glitter that changes color as you tilt" else "Edges that dance to your music", (if (tilt) dust else nebula)?.let { "On. $it" } ?: "Off. Tap to try it", m) { open(if (tilt) "tilt" else "edges") }
     if (tall) Column(modifier) { one(false, Modifier.fillMaxWidth()); one(true, Modifier.fillMaxWidth()) } else Row(modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(14.dp)) { one(false, Modifier.weight(1f).fillMaxHeight()); one(true, Modifier.weight(1f).fillMaxHeight()) } }
 

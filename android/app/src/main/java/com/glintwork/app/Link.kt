@@ -35,7 +35,7 @@ object Link {
         lights = h.lightCount()
         helper = h; stopped = false
         log("helper connected, lights=$lights")
-        HiLight.get(c).send(); AppVolumes.get(c).send()
+        AppVolumes.get(c).send()
         kotlin.concurrent.thread { if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != 0) log("settings allowed=${runCatching { h.allowSettings() }.getOrDefault(false)}") }
     }
 }
@@ -53,47 +53,53 @@ object Sound {
 }
 
 /** Modules that only work while the helper runs. Everything else stays as it is without it. */
-fun needsHelper(c: Context) = GlassReady && GlassLook.get(c).on || NavLook.get(c).run { on && !match && style == "music" } || HiLight.get(c).let { (it.on || it.alerts) && it.has != HiLight.Has.No } || AppVolumes.get(c).needed || Displays.get(c).tidy || Displays.get(c).rateApps.isNotEmpty() || More.get(c).wave || CapLook.get(c).let { it.oneChip || Capsule.get(c).on && it.replaces }
+fun needsHelper(c: Context) = GlassReady && GlassLook.get(c).on || NavLook.get(c).run { on && !match && style == "music" } || HiLight.get(c).let { it.on && it.has != HiLight.Has.No } || AppVolumes.get(c).needed || Displays.get(c).tidy || Displays.get(c).rateApps.isNotEmpty() || More.get(c).wave || CapLook.get(c).let { it.oneChip || Capsule.get(c).on && it.replaces }
 
 /** What the user chose for HiLight. Remembered after a restart. */
 class HiLight private constructor(private val c: Context) {
     private val prefs = c.getSharedPreferences("hilight", Context.MODE_PRIVATE)
-    /** The user wants it on. It only glows while the helper is running. */
-    var on by mutableStateOf(prefs.getBoolean("on", false)); private set
+    /** Pulsar reacts to notifications while the helper runs, and is dark otherwise. Notifications once had a switch of their own. */
+    var on by mutableStateOf(prefs.getBoolean("on", false) || !prefs.contains("always") && prefs.getBoolean("alerts", false)); private set
+    init { if (prefs.contains("always") || prefs.contains("alerts")) prefs.edit().putBoolean("on", on).remove("always").remove("alerts").apply() }
     /** Everything about how it looks. The first values are what older versions saved. */
     val look = Group(prefs, "look")
     var effect by look.keep("effect", prefs.getInt("effect", 0).coerceIn(0, Effect.entries.lastIndex)); var level by look.keep("level", (prefs.getFloat("brightness", .6f) * 100).toInt().coerceIn(10, 100))
     var color by look.keep("color", hue(prefs.getInt("color", 0))); var second by look.keep("second", 0); var each by look.keep("each", "")
     var speed by look.keep("speed", 100); var size by look.keep("size", 3); var back by look.keep("back", false)
-    /** How an alert glows: which effect, how fast and for how many seconds. */
-    var alertEffect by look.keep("alert.effect", 0); var alertSpeed by look.keep("alert.speed", 100); var alertFor by look.keep("alert.for", 8)
+    /** For how many seconds it glows. */
+    var alertFor by look.keep("alert.for", 8)
     val brightness get() = level / 100f
     /** One color per light. Light 0 is at the top, and a second color fades in towards the bottom. */
     fun colors(): IntArray { val own = each.split(',').mapNotNull { it.toIntOrNull() }; if (own.size == 8) return own.toIntArray()
         return IntArray(8) { i -> if (second == 0) color else androidx.core.graphics.ColorUtils.blendARGB(color, second, (1 - kotlin.math.cos(Math.PI * i / 4).toFloat()) / 2) } }
-    var alerts by mutableStateOf(prefs.getBoolean("alerts", false)); private set
+    /** "app" glows in the color of the app, "pulsar" in the colors chosen here. */ var tone by look.keep("alert.tone", "app")
     var apps by mutableStateOf(prefs.getString("apps", "")!!); private set
     var people by mutableStateOf(prefs.getString("people", "")!!); private set
     var quiet by mutableStateOf(prefs.getBoolean("quiet", false)); private set
     /** Minutes after midnight. */
     var from by mutableIntStateOf(prefs.getInt("from", 22 * 60)); private set
     var until by mutableIntStateOf(prefs.getInt("until", 7 * 60)); private set
-    private val main = android.os.Handler(android.os.Looper.getMainLooper()); private val rest = Runnable { flashing = null; send() }; private var flashing: Int? = null
-    fun more(alerts: Boolean = this.alerts, apps: String = this.apps, people: String = this.people, quiet: Boolean = this.quiet, from: Int = this.from, until: Int = this.until) {
-        this.alerts = alerts; this.apps = apps; this.people = people; this.quiet = quiet; this.from = from; this.until = until
-        prefs.edit().putBoolean("alerts", alerts).putString("apps", apps).putString("people", people).putBoolean("quiet", quiet).putInt("from", from).putInt("until", until).apply(); send()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper()); private val rest = Runnable { flashing = null }; private var flashing: String? = null
+    private val awake by lazy { c.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pixelation:pulsar").apply { setReferenceCounted(false) } }
+    fun more(apps: String = this.apps, people: String = this.people, quiet: Boolean = this.quiet, from: Int = this.from, until: Int = this.until) {
+        this.apps = apps; this.people = people; this.quiet = quiet; this.from = from; this.until = until
+        prefs.edit().putString("apps", apps).putString("people", people).putBoolean("quiet", quiet).putInt("from", from).putInt("until", until).apply(); if (hushed) dark()
     }
     private fun minute() = java.util.Calendar.getInstance().run { get(java.util.Calendar.HOUR_OF_DAY) * 60 + get(java.util.Calendar.MINUTE) }
     val hushed get() = quiet && within(from, until)
-    /** Glows for one notification, then goes back to what it was. */
-    fun flash(color: Int) { if (hushed) return; main.removeCallbacks(rest); flashing = color; send(); main.postDelayed(rest, alertFor.coerceIn(2, 60) * 1000L); Link.log("hilight alert color=$color") }
-    /** Wakes at the next edge of the quiet hours. Android may do it a few minutes late. */
-    private fun plan() { val m = c.getSystemService(android.app.AlarmManager::class.java); val i = android.app.PendingIntent.getBroadcast(c, 8, Intent(c, RuleClock::class.java).setAction("quiet"), android.app.PendingIntent.FLAG_IMMUTABLE)
-        if (!quiet || !on) return m.cancel(i); val now = minute(); val wait = listOf(from, until).minOf { ((it - now - 1).mod(1440)) + 1 }; val s = java.util.Calendar.getInstance().get(java.util.Calendar.SECOND)
-        m.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + (wait * 60L - s) * 1000 + 500, i) }
+    /** Glows for the notification [key]. 0 means Pulsar's own colors. */
+    fun flash(key: String, color: Int) { if (!on || hushed) return; brief(key, alertFor.coerceIn(2, 60) * 1000, if (color == 0) colors() else intArrayOf(hue(color))); Link.log("pulsar alert for ${alertFor}s") }
+    /** Shows a change on the real lights for a moment. */
+    fun preview() { if (on) brief("preview", 4000, colors()) }
+    /** The notification [key] was opened or dismissed, so its glow has done its job. */
+    fun gone(key: String) { if (flashing == key) dark() }
+    private fun dark() { main.removeCallbacks(rest); flashing = null; runCatching { Link.helper?.glow(0, 0, colors(), brightness, 100, 1, false) }; if (awake.isHeld) awake.release() }
+    // The helper ends the glow itself. The phone only has to stay awake until then, or its clock would stop with the lights on.
+    private fun brief(key: String, ms: Int, colors: IntArray) { val h = Link.helper ?: return; main.removeCallbacks(rest); flashing = key; awake.acquire(ms + 1000L)
+        runCatching { h.glow(ms, effect, colors, brightness, speed, size, back) }.onFailure { Link.log("glow failed: $it") }; main.postDelayed(rest, ms.toLong()) }
     val glowing get() = on && Link.helper != null && Link.lights > 0
 
-    fun set(on: Boolean) { this.on = on; prefs.edit().putBoolean("on", on).apply(); send() }
+    fun set(on: Boolean) { this.on = on; prefs.edit().putBoolean("on", on).apply(); if (!on) dark() }
     enum class Has { Yes, No, Unsure }
     /**
      * Whether this phone has HiLight. The helper knows for certain. Before it runs, only the model name can tell,
@@ -106,8 +112,6 @@ class HiLight private constructor(private val c: Context) {
         (Regex("Pixel (\\d+)").find(Build.MODEL)?.groupValues?.get(1)?.toIntOrNull() ?: 0) <= 11 -> Has.No
         else -> Has.Unsure
     }
-    fun send() { val f = flashing; runCatching { Link.helper?.setLights(f != null || on && !hushed, if (f != null) alertEffect else effect, if (f != null) intArrayOf(hue(f)) else colors(), brightness, if (f != null) alertSpeed else speed, size, back) }.onFailure { Link.log("send failed: $it") }; plan() }
-
     companion object {
         val colors = listOf("Amber" to 0xFFC23D, "Coral" to 0xFF7A66, "Pink" to 0xF58AC8, "Blue" to 0x6FA8FF, "Teal" to 0x3FD6B4)
         /** Older versions saved the number of a color instead of the color itself. */

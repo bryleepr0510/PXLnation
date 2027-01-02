@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -31,9 +32,8 @@ import kotlin.math.sin
     when (route) {
         "pal" -> { val k = More.get(x); Box(m) { key(k.who) { AndroidView({ Pal(it, k, "idle", k.who) }, Modifier.size(high)) } } }
         "wave" -> { val k = More.get(x); Box(m) { key(k.shape, k.waveMatch) { AndroidView({ Wave(it, k, true, k.shape to "bottom") }, Modifier.fillMaxSize()) } } }
-        "stardust" -> { val k = CapLook.get(x); CapTheme(k, null, dark = true) { BoxWithConstraints(m) { val d = LocalDensity.current.density; val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat(); val cam = RectF(w / 2 - 11 * d, h / 2 - 11 * d, w / 2 + 11 * d, h / 2 + 11 * d); val lean = rememberLean(ValueAnimator.areAnimatorsEnabled(), true); val drift = remember { Drift() }; val at = remember(w, h) { Place({ 0f }, { 0f }, { w }, { h }, { 0f }) }
-            Box(Modifier.fillMaxSize().cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else MaterialTheme.colorScheme.primary, cam, { 0f }, { 0f }, false, false, drift = drift).shimmer(k, lean, drift, { 1f }, at, cam, androidx.compose.ui.geometry.Rect(0f, 900f, 1f, 901f), 0f, null)) } } }
         "nebula" -> { val k = CapLook.get(x); Box(m, Alignment.Center) { CapTheme(k, Example.song) { Island(Example, k, true, false, 24.dp, high / 2, Hands({}, {}, {}, {}), out0 = true) } } }
+        "constellation" -> DeckPreview(m, high.value / 185f, 200.dp)
         "widgets" -> { val two = remember { listOf("battery", "month").map { paintWidget(x, it, 200, 200).first.asImageBitmap() } }; Row(m, Arrangement.spacedBy(8.dp)) { two.forEach { Image(it, null, Modifier.size(high)) } } }
         else -> { val face = remember { x.resources.getFont(R.font.google_sans_flex) }; Canvas(m.clipToBounds()) { Sketch(this, ink, paper, face).draw(route) } }
     } }
@@ -100,3 +100,9 @@ private class Sketch(private val s: DrawScope, private val ink: Color, private v
     if (moves) LaunchedEffect(Unit) { while (true) withFrameNanos { t.floatValue += glide.tick(it) * look.pace / 100f } }
     return Modifier.drawBehind { val at = t.floatValue; drawIntoCanvas { scene.glide(glide, look.tints(), look.size / 100f, look.count); scene.draw(it.nativeCanvas, size.width, size.height, at, 0f) }
         drawRect(Brush.verticalGradient(.3f to Color.Transparent, 1f to Color.Black.copy(alpha = .72f))) } }
+
+/** Stardust fills its whole card, like a small sky with the camera in it. The words below stay easy to read. */
+@Composable fun DustArt() { val k = CapLook.get(LocalContext.current); CapTheme(k, null, dark = true) { val d = LocalDensity.current.density; var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize(1, 1)) }; val lean = rememberLean(ValueAnimator.areAnimatorsEnabled(), true); val drift = remember { Drift() }; val high = sized(38.dp, 54.dp)
+    val at = remember { Place({ 0f }, { 0f }, { size.width.toFloat() }, { size.height.toFloat() }, { -1f }) }; val cam = remember(size, high) { RectF(size.width / 2f - 11 * d, (high.value - 11) * d, size.width / 2f + 11 * d, (high.value + 11) * d) }; val words = high.value + 24
+    Box(Modifier.fillMaxSize().onSizeChanged { size = it }.clearAndSetSemantics {}.cameraLight(k, if (k.haloColor != 0) Color(k.haloColor) else MaterialTheme.colorScheme.primary, cam, { 0f }, { 0f }, false, false, drift = drift)
+        .shimmer(k, lean, drift, { 1f }, at, cam, androidx.compose.ui.geometry.Rect(0f, words, 2000f, 2000f), .5f, null)) } }

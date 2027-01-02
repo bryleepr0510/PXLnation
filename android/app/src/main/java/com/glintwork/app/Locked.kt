@@ -31,7 +31,7 @@ private val LockedOk = setOf("none", "volume", "volpanel", "flash", "play", "nex
 object Locked {
     /** Asked fresh each time, so it can never be out of date. */
     fun now(c: Context) = c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-    fun allows(c: Context, id: String) = id in LockedOk || !now(c)
+    fun allows(c: Context, id: String) = id in LockedOk || id == "cards" && DeckLook.get(c).lock || !now(c)
     internal var then: (() -> Unit)? = null
 
     /** Runs [go] once Android says the phone is unlocked. If the owner doesn't unlock it, nothing happens. */

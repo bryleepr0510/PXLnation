@@ -137,8 +137,12 @@ fun torch(x: Context, v: Float) { val m = x.getSystemService(CameraManager::clas
 /** The back flashlight, and how many levels it has. */
 fun lamp(m: CameraManager): Pair<String, Int>? = runCatching { m.cameraIdList.firstNotNullOfOrNull { id -> val k = m.getCameraCharacteristics(id); if (k[android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE] == true && k[android.hardware.camera2.CameraCharacteristics.LENS_FACING] == android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK) id to (k[android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL] ?: 1) else null } }.getOrNull()
 
+/** Sends what you wrote, the same way Android's own reply box does. */
+fun NoteItem.answer(x: Context, text: String) { val (go, input) = reply ?: return; val out = Intent(); RemoteInput.addResultsToIntent(arrayOf(input), out, Bundle().apply { putCharSequence(input.resultKey, text.trim()) }); RemoteInput.setResultsSource(out, RemoteInput.SOURCE_FREE_FORM_INPUT)
+    runCatching { go.send(x, 0, out) }.onSuccess { Link.log("reply sent to $pkg") }.onFailure { Link.log("reply to $pkg failed: ${it.javaClass.simpleName}") } }
+
 /** The picture at the start of every card. */ val HEAD = 56.dp
-private val EndCall = Color(0xFFD32F35); private val TakeCall = Color(0xFF1A7F45)
+internal val EndCall = Color(0xFFD32F35); internal val TakeCall = Color(0xFF1A7F45)
 /** How long a call has lasted, second by second. */
 @Composable private fun lasting(i: NoteItem): String { var t by remember(i) { mutableStateOf(i.short) }; LaunchedEffect(i) { while (true) { t = i.short; delay(1000) } }; return t }
 @Composable private fun NoteRow(i: NoteItem, k: CapLook, hands: Hands) { val c = MaterialTheme.colorScheme; val x = LocalContext.current
@@ -149,8 +153,7 @@ private val EndCall = Color(0xFFD32F35); private val TakeCall = Color(0xFF1A7F45
             Column(Modifier.weight(1f)) { Text(i.name, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge); val sub = if (i.kind == "call" && i.since != null) "${i.text.ifEmpty { "Call" }}  ${lasting(i)}" else i.text; if (sub.isNotEmpty()) Text(sub, color = c.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")) } }
         i.progress?.let { LinearWavyProgressIndicator({ it }, Modifier.fillMaxWidth().clearAndSetSemantics {}, color = c.primary, trackColor = c.surfaceContainerHigh) }
         if (typing) { LetGo { Link.log("reply: keyboard closed"); typing = false; hands.typing(false) }; DisposableEffect(Unit) { Link.log("reply to ${i.pkg} started"); onDispose { Link.log("reply box closed") } } }
-        if (typing) { fun send() { val (go, input) = i.reply ?: return; if (text.isBlank()) return
-                val out = Intent(); RemoteInput.addResultsToIntent(arrayOf(input), out, Bundle().apply { putCharSequence(input.resultKey, text.trim()) }); RemoteInput.setResultsSource(out, RemoteInput.SOURCE_FREE_FORM_INPUT); runCatching { go.send(x, 0, out) }.onSuccess { Link.log("reply sent to ${i.pkg}") }.onFailure { Link.log("reply to ${i.pkg} failed: ${it.javaClass.simpleName}") }; hands.typing(false); hands.close() }
+        if (typing) { fun send() { if (i.reply == null || text.isBlank()) return; i.answer(x, text); hands.typing(false); hands.close() }
             Typing("Reply to ${i.name}", text, { text = it; hands.touch() }, ImeAction.Send, true) { send() } }
         val some = i.actions.take(if (i.reply != null) 2 else 3)
         if (!typing && (some.isNotEmpty() || i.reply != null)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
@@ -161,7 +164,7 @@ private val EndCall = Color(0xFFD32F35); private val TakeCall = Color(0xFF1A7F45
             // Last, so it sits under the thumb, where Android has it too.
             if (i.reply != null) Do("Reply") { typing = true; hands.typing(true) } }
     } }
-@Composable private fun Typing(hint: String, text: String, set: (String) -> Unit, end: ImeAction, /** Has a button to send, and room for more lines. */ sends: Boolean = false, done: () -> Unit) { val f = remember { FocusRequester() }
+@Composable internal fun Typing(hint: String, text: String, set: (String) -> Unit, end: ImeAction, /** Has a button to send, and room for more lines. */ sends: Boolean = false, done: () -> Unit) { val f = remember { FocusRequester() }
     OutlinedTextField(text, set, Modifier.fillMaxWidth().focusRequester(f), placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = !sends, maxLines = if (sends) 4 else 1, shape = RoundedCornerShape(28.dp),
         trailingIcon = if (!sends) null else { { androidx.compose.material3.FilledIconButton(done, Modifier.padding(end = 4.dp), enabled = text.isNotBlank()) { LineIcon(Icons.send, 22.dp) } } }, keyboardOptions = KeyboardOptions(imeAction = end, capitalization = if (sends) androidx.compose.ui.text.input.KeyboardCapitalization.Sentences else androidx.compose.ui.text.input.KeyboardCapitalization.None), keyboardActions = KeyboardActions { done() })
     LaunchedEffect(Unit) { delay(150); runCatching { f.requestFocus() } } }
@@ -199,7 +202,7 @@ fun qr(text: String): ImageBitmap? = runCatching { val g = QRCodeWriter().encode
 
 /** When the keyboard goes away, the capsule lets go of it. Otherwise it would swallow the next Back. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable private fun LetGo(gone: () -> Unit) {
+@Composable internal fun LetGo(gone: () -> Unit) {
     val up = WindowInsets.isImeVisible; var was by remember { mutableStateOf(false) }; val focus = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(up) { if (up) was = true else if (was) { was = false; focus.clearFocus(); gone() } }
 }

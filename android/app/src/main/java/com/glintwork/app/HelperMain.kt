@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Parcel
 import android.os.Process
+import android.os.SystemClock
 import java.io.File
 import java.io.RandomAccessFile
 import kotlin.concurrent.thread
@@ -52,7 +53,8 @@ object HelperMain {
 
         val me = app()
         if (me == null || me.uid < Process.FIRST_APPLICATION_UID) { log("PXLnation is not installed"); System.exit(1); return }
-        val lights = Lights()
+        // Only test builds may pretend, on phones without these lights. Nothing lights up, it is only written down.
+        val lights = Lights(if (BuildConfig.DEBUG && File(DIR, "pretend-lights").exists()) 8 else 0)
         Runtime.getRuntime().addShutdownHook(Thread { lights.close(); tidy(false) })
         val helper = Helper(me.uid, lights)
         // We are not PXLnation ourselves, so our own call must be refused. If it isn't, don't run at all.
@@ -73,7 +75,7 @@ object HelperMain {
                 else -> {
                     missing = 0
                     val pid = runCatching { appPid() }.getOrElse { log("pid failed: ${root(it)}"); 0 }
-                    if (pid != seen) { tidy(false); icons(false); popUps(false); noGlass() }
+                    if (pid != seen) { lights.clear(); tidy(false); icons(false); popUps(false); noGlass() }
                     if (pid != 0 && pid != seen) runCatching { deliver(helper) }
                         .onSuccess { seen = pid; log("connected to app pid $pid") }.onFailure { log("deliver failed: ${root(it)}") }
                 }
@@ -135,15 +137,11 @@ object HelperMain {
             return super.onTransact(code, data, reply, flags)
         }
         override fun lightCount() = lights.count
-        override fun setHiLight(on: Boolean, effect: Int, rgb: Int, brightness: Float) {
-            val e = Effect.entries.getOrNull(effect) ?: return
-            if (!brightness.isFinite()) return
-            lights.show(if (on) Show(e, intArrayOf((0xFF shl 24) or (rgb and 0xFFFFFF)), brightness.coerceIn(.1f, 1f), 100, 3, false) else null)
-        }
-        override fun setLights(on: Boolean, effect: Int, colors: IntArray?, brightness: Float, speed: Int, size: Int, back: Boolean) {
+        override fun glow(ms: Int, effect: Int, colors: IntArray?, brightness: Float, speed: Int, size: Int, back: Boolean) {
+            if (ms <= 0) return lights.glow(null, 0)
             val e = Effect.entries.getOrNull(effect) ?: return
             if (!brightness.isFinite() || colors == null || colors.size !in 1..16) return
-            lights.show(if (on) Show(e, IntArray(colors.size) { (0xFF shl 24) or (colors[it] and 0xFFFFFF) }, brightness.coerceIn(.1f, 1f), speed.coerceIn(25, 200), size.coerceIn(1, 8), back) else null)
+            lights.glow(Show(e, IntArray(colors.size) { (0xFF shl 24) or (colors[it] and 0xFFFFFF) }, brightness.coerceIn(.1f, 1f), speed.coerceIn(25, 200), size.coerceIn(1, 8), back), ms.coerceAtMost(60_000))
         }
         private val volumes by lazy { Volumes(service("audio", "android.media.IAudioService"), ::names, ::log) }
         override fun setAppVolumes(apps: Array<String>, levels: IntArray) { if (apps.size == levels.size && apps.size < 500) volumes.set(apps.zip(levels.toList()).associate { (a, l) -> a to l.coerceIn(0, 100) / 100f }) }
@@ -259,11 +257,13 @@ object HelperMain {
      * Holds the lights only while there is something to show. Android's own HiLight effects are paused meanwhile,
      * so the lights go back to Android as soon as ours stop.
      */
-    private class Lights {
+    private class Lights(private val pretend: Int) {
         private val iface = Class.forName("android.hardware.lights.ILightsManager")
         private val token = Binder()
         private val lock = Object()
+        /** What glows now. Its end is kept here, so it ends even if PXLnation is gone by then. Nothing can glow without an end. */
         private var show: Show? = null
+        private var until = 0L
         private var open = false
         private var since = 0L
         private val svc = runCatching { service("lights", "android.hardware.lights.ILightsManager") }.getOrNull()
@@ -271,11 +271,12 @@ object HelperMain {
         @Suppress("UNCHECKED_CAST")
         private val ids = runCatching { (iface.getMethod("getLights").invoke(svc) as List<Light>).filter { it.type == 10 && it.hasRgbControl() }.sortedBy { it.ordinal }.map { it.id }.toIntArray() }
             .getOrElse { log("no lights: ${root(it)}"); IntArray(0) }
-        val count = ids.size
+        val count = if (pretend > 0) pretend else ids.size
 
         init { if (count > 0) thread(isDaemon = true, name = "lights") { loop() } }
 
-        fun show(s: Show?) = synchronized(lock) { show = s; lock.notifyAll() }
+        fun glow(s: Show?, ms: Int) = synchronized(lock) { show = s; until = SystemClock.elapsedRealtime() + ms; lock.notifyAll() }
+        fun clear() = synchronized(lock) { show = null; lock.notifyAll() }
 
         private fun loop() = synchronized(lock) {
             while (true) {
@@ -286,24 +287,26 @@ object HelperMain {
 
         /** Draws one frame and returns how long to wait. 0 means until something changes. */
         private fun frame(): Long {
+            val left = until - SystemClock.elapsedRealtime(); if (left <= 0) show = null
             val s = show ?: run { release(); return 0 }
             val now = System.currentTimeMillis()
-            if (!open) { iface.getMethod("openSession", IBinder::class.java, Int::class.javaPrimitiveType).invoke(svc, token, 0); open = true; since = now }
+            if (!open) { if (pretend == 0) iface.getMethod("openSession", IBinder::class.java, Int::class.javaPrimitiveType).invoke(svc, token, 0); open = true; since = now; log("lights on for ${left / 100 / 10f} s") }
             // From Pixel Halo: after 20 seconds of light, ease down to 55% over the next 10.
             val rest = 1.0 - 0.45 * ((now - since - 20_000) / 10_000.0).coerceIn(0.0, 1.0)
             push(Effects.render(s.effect, s.colors, s.brightness, now, s.speed, s.size, s.back, count).map { Effects.scale(it, rest) })
-            return if (s.effect == Effect.SOLID && now - since > 30_000) 2000 else 33
+            return (if (s.effect == Effect.SOLID && now - since > 30_000) 2000L else 33L).coerceAtMost(left).coerceAtLeast(1)
         }
 
         private fun push(colors: List<Int>) {
+            if (pretend > 0) return
             iface.getMethod("setLightStates", IBinder::class.java, IntArray::class.java, Array<LightState>::class.java)
                 .invoke(svc, token, ids, Array(count) { LightState.Builder().setColor(colors[it]).build() })
         }
 
         private fun release() {
             if (!open) return
-            open = false
-            iface.getMethod("closeSession", IBinder::class.java).invoke(svc, token)
+            open = false; log("lights off")
+            if (pretend == 0) iface.getMethod("closeSession", IBinder::class.java).invoke(svc, token)
         }
         fun close() = synchronized(lock) { show = null; runCatching { release() } }
     }

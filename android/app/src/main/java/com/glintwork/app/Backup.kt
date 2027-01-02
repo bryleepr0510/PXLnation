@@ -18,16 +18,16 @@ import org.json.JSONObject
 object Looks {
     fun all(c: Context): List<Triple<String, String, Group>> = listOf(Triple("cap", "Event Horizon", CapLook.get(c).whole), Triple("glow", "Flare", Extras.get(c).glowLook.g), Triple("strip", "Orbit", Extras.get(c).edgeLook),
         Triple("light", "Pulsar", HiLight.get(c).look), Triple("mix", "App volumes", AppVolumes.get(c).mix), Triple("paper", "Cosmos", HomeLook.get(c).paper),
-        Triple("wave", "Resonance", More.get(c).waveLook), Triple("fx", "Effects", More.get(c).fxLook), Triple("pal", "Pixel pal", More.get(c).palLook), Triple("panel", "Side panel", More.get(c).panelLook), Triple("nav", "Skyline", NavLook.get(c).look), Triple("bar", "Status bar extras", Extras2.get(c).barLook))
+        Triple("wave", "Resonance", More.get(c).waveLook), Triple("fx", "Effects", More.get(c).fxLook), Triple("pal", "Pixel pal", More.get(c).palLook), Triple("panel", "Side panel", More.get(c).panelLook), Triple("nav", "Skyline", NavLook.get(c).look), Triple("deck", "Constellation", DeckLook.get(c).look), Triple("bar", "Status bar extras", Extras2.get(c).barLook))
     /** Saved looks as actions, "look:module:name". */
     fun acts(c: Context) = all(c).flatMap { (id, title, g) -> g.names.map { Act("look:$id:$it", "$title: $it", Icons.heart) } } + Extras2.get(c).tileSets.map { Act("look:tiles:$it", "Quick Settings: $it", Icons.grid) }
     fun use(c: Context, act: String) { val (id, name) = act.removePrefix("look:").split(':', limit = 2); if (id == "tiles") { kotlin.concurrent.thread { Extras2.get(c).run { tileSet(name).takeIf { it.isNotEmpty() }?.let(::useTiles) }?.let { Link.log("tiles: $it") } }; return }; all(c).firstOrNull { it.first == id }?.third?.use(name) ?: return
-        if (id == "light") HiLight.get(c).send(); if (id == "mix") AppVolumes.get(c).send(); Link.log("look $id changed") }
+        if (id == "mix") AppVolumes.get(c).send(); Link.log("look $id changed") }
 }
 
 /** PXLnation's own choices in one file. Android's settings, the pairing and today's counts never go in. */
 object Backup {
-    private val files = listOf("alerts", "capsule", "display", "extras", "gates", "hilight", "homelook", "look", "rules", "tools", "volumes", "gestures", "panel", "pals", "fx", "wave", "volpanel", "profiles", "barextras", "sounds", "tiles", "navpill", "edgeglass")
+    private val files = listOf("alerts", "capsule", "display", "extras", "gates", "hilight", "homelook", "look", "rules", "tools", "volumes", "gestures", "panel", "pals", "fx", "wave", "volpanel", "profiles", "barextras", "sounds", "tiles", "navpill", "edgeglass", "cards")
     private const val KIND = "pixelation-backup"
     /** Who and which apps you lock is nobody else's business, so it is left out unless asked for. */
     private fun private(file: String, key: String) = file == "gates" && key.startsWith("lock") || file == "hilight" && key.contains("people")

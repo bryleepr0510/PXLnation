@@ -1,10 +1,11 @@
 <resources>
     <color name="page">#E6F2E8</color>
-    <color name="icon_back">#0B0F14</color>
+    <color name="icon_back">#040E0C</color>
     <color name="pine">#0F3A35</color>
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/page</item>
         <item name="android:windowSplashScreenBackground">@color/icon_back</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_open</item>
     </style>
     <style name="Clear" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>

@@ -40,26 +40,29 @@ class Strips(private val s: AccessibilityService, private val doer: Doer) {
         else Strip(side).let { v -> runCatching { wm.addView(v, lp); views[side.id] = v }.onFailure { Link.log("no edge strip: $it") } }
         // What you see has a window of its own that lets every touch through, so light and lens have room and never get in the way.
         val strip = views[side.id] ?: return@forEach; val room = (48 * d).toInt(); val now = strip.shimmer
-        if (now != null) { val p = now.layoutParams as LP; p.x = aside; p.y = lp.y - room; p.height = h + 2 * room; runCatching { wm.updateViewLayout(now, p) }; now.invalidate() }
+        if (now != null) { val p = now.layoutParams as LP; p.x = aside; p.y = lp.y - room; p.height = h + 2 * room; runCatching { wm.updateViewLayout(now, p) }; now.stir() }
         else Shimmer(side).let { v -> runCatching { float(s, v, (72 * d).toInt(), h + 2 * room, lp.gravity, aside, lp.y - room, false, "${side.id} edge picture"); strip.shimmer = v }.onFailure { Link.log("no strip picture: $it") } }
     }
 
+    /** Something happened, so the glitter moves again for a while. */ fun stir() = views.values.forEach { it.shimmer?.stir() }
     /** Shows the lens on the strips without a finger. */
     fun demo(on: Boolean) = views.values.forEach { it.demo(on) }
 
     /** What you see of a strip: its line, with the light and glitter of the capsule and the navigation pill around it. */
     private inner class Shimmer(val side: Extras.Side) : View(s) {
-        private val nav = NavLook.get(s); private val ink = StripInk(all, nav, CapLook.get(s)); var wide = 0f
+        private val nav = NavLook.get(s); private val ink = StripInk(all, nav, CapLook.get(s)); private val drift = Idle { all.rests }; var wide = 0f
+        fun stir() { drift.wake(); invalidate() }
         /** Where your finger is, in this window. */ var finger = 0f
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; requestedFrameRate = 30f }
         fun grown(to: Float) { if ((to > .01f) != (wide > .01f)) requestedFrameRate = if (to > .01f) REQUESTED_FRAME_RATE_CATEGORY_HIGH else 30f; wide = to; invalidate() }
         /** How thick the line is now. With the lens it steps inward, so the circle has room on both sides. */
         private fun thick() = (all.thick + (if (all.stripLens) 4 else 9) * wide).coerceAtMost(all.touchWide - 4f) * d
         override fun onDraw(c: Canvas) { if (!all.seen && wide < .05f) return
+            if (wide > .01f) drift.wake(); drift.tick()
             val right = side.id == "right"; val w = thick(); val full = ink.round(w, all.lensForce, d); val lens = if (all.stripLens && wide > .01f) w / 2 + (full - w / 2) * wide.coerceAtMost(1.15f) else 0f
             val gap = 3 * d + w / 2 + if (all.stripLens) (full - w / 2 + 2 * d) * wide.coerceAtLeast(0f) else 0f; val base = if (all.seen) all.stripAlpha / 100f else 0f; val moves = !calm && ValueAnimator.areAnimatorsEnabled()
-            ink.draw(c, if (right) width - gap else gap, height / 2f, right, w, (side.tall - 20) * d, finger - height / 2f, lens, d, (base + (1 - base) * wide).coerceIn(0f, 1f), all.stripMatch, all.stripSparkle, if (all.stripMatch) nav.hue else all.stripColor, moves)
-            if (all.stripSparkle && moves) postInvalidateDelayed(33) }
+            ink.draw(c, if (right) width - gap else gap, height / 2f, right, w, (side.tall - 20) * d, finger - height / 2f, lens, d, (base + (1 - base) * wide).coerceIn(0f, 1f), all.stripMatch, all.stripSparkle, if (all.stripMatch) nav.hue else all.stripColor, moves, drift.t)
+            if (all.stripSparkle && moves && !drift.sleeps) postInvalidateDelayed(33) }
     }
 
     private inner class Strip(val side: Extras.Side) : View(s) {

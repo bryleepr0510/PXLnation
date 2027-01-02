@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
     var skip by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableIntStateOf(-1) }
     val waits = waitsForLight()
-    val what = route.substringAfter('/'); val music = what == "card"; val n = if (music || what == "glow") 2 else 1
+    val what = route.substringAfter('/'); val music = what == "card"; val n = if (music || what == "glow" || what == "constellation") 2 else 1
     val lone = what == "pulse" || what == "snooze"
     val at = if (lone) (if (hears) 2 else 1) else if (!draws) 0 else if (n == 2 && !hears && !skip) 1 else 2
     var last by remember { mutableIntStateOf(at) }
@@ -82,11 +82,11 @@ import kotlinx.coroutines.launch
         life.lifecycle.addObserver(see); onDispose { life.lifecycle.removeObserver(see) }
     }
     fun act() { tried = at; stuck = -1; if (at == 0) askDraw(x) else askHear(x) }
-    val steps = listOf(if (music) "Let it draw around the camera" else if (n == 2) "Let it draw on the screen's edge" else "Let it work over other apps", if (music) "Let it see music, timers and calls" else "Let it see notifications arrive").let { if (lone) it.drop(1) else it.take(n) }
+    val steps = listOf(if (music) "Let it draw around the camera" else if (n == 2 && what != "constellation") "Let it draw on the screen's edge" else "Let it work over other apps", if (music) "Let it see music, timers and calls" else "Let it see notifications arrive").let { if (lone) it.drop(1) else it.take(n) }
     val (title, text) = when (at) {
         0 -> steps[0] to "On the next page, tap PXLnation, turn on the top switch, then tap Allow. Android's warning is the same for every app that asks for this. PXLnation can't read your screen."
         1 -> steps.last() to "On the next page, turn on the switch, then tap Allow. Android only shows " + (if (music) "music, timers and calls" else "this") + " to apps with notification access. PXLnation saves and sends nothing."
-        else -> if (!music) (if (n == 2 && !hears) "One thing is missing" to "Without notification access, the edge can't light up for notifications." else "Ready to use" to "It's switched on. Go back to choose what it does.") else "Event Horizon is ready" to if (hears) "Play a song, start a timer or plug in your charger, and it grows out of the camera. Choose below what else it may show." else "Plug in your charger and it grows out of the camera. Music, timers and calls stay off until you allow notification access."
+        else -> if (!music) (if (n == 2 && !hears) "One thing is missing" to (if (what == "constellation") "Without notification access, there are no cards to show." else "Without notification access, the edge can't light up for notifications.") else "Ready to use" to "It's switched on. Go back to choose what it does.") else "Event Horizon is ready" to if (hears) "Play a song, start a timer or plug in your charger, and it grows out of the camera. Choose below what else it may show." else "Plug in your charger and it grows out of the camera. Music, timers and calls stay off until you allow notification access."
     }
     Page(if (at == 2) "All set" else if (music) "Set up Event Horizon" else "Quick setup", back, Modifier.growsFrom(route), foot = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -119,3 +119,7 @@ import kotlinx.coroutines.launch
         }
     }
 }
+
+/** The switch for resting glitter. One setting for both, and [both] names them. */
+@Composable fun RestRow(both: String) { val x = Extras.get(androidx.compose.ui.platform.LocalContext.current)
+    Column(Modifier.padding(top = 12.dp)) { Toggle(0, 1, "Glitter rests", if (x.rests) "Moves when something happens, then stands still to save battery. For $both" else "Keeps moving all the time. For $both", Icons.loop, x.rests) { x.rests = it } } }

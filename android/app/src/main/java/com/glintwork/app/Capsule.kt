@@ -129,8 +129,19 @@ class CapsuleListener : NotificationListenerService() {
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { rebind(it.orEmpty()) }
     private var art: Pair<Bitmap, ImageBitmap>? = null
 
+    /** What the cards show: the same as Android's own list, in its order, without music, which has a place of its own. Read only while they open. */
+    fun cards(locked: Boolean): List<DeckNote> = runCatching { val all = activeNotifications.orEmpty().toList(); val rank = currentRanking; val place = rank.orderedKeys.withIndex().associate { it.value to it.index }; val k = DeckLook.get(this); val r = Ranking()
+        all.filter { n -> val o = n.notification; n.packageName != packageName && k.apps.allows(n.packageName) && !o.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) && rank.getRanking(n.key, r) && r.importance >= NotificationManager.IMPORTANCE_LOW && !r.isSuspended
+            && !(o.flags and Notification.FLAG_GROUP_SUMMARY != 0 && all.any { it.groupKey == n.groupKey && it.key != n.key }) }.sortedBy { place[it.key] ?: 999 }.sortedBy { !it.isClearable }.take(60).mapNotNull { n -> val o = n.notification; rank.getRanking(n.key, r)
+            val item = noteItem(this, n, if (o.category == Notification.CATEGORY_CALL && n.isOngoing) "call" else "note", level = if (locked) lockLevel(this, o, r) else 0) ?: return@mapNotNull null; val say = if (locked) item.locked("android") ?: return@mapNotNull null else item
+            DeckNote(say, n.postTime, n.isClearable, o.flags and Notification.FLAG_AUTO_CANCEL != 0, r.channel?.id ?: o.channelId.orEmpty(), say.actions) } }.onFailure { Link.log("cannot read the cards: $it") }.getOrDefault(emptyList())
+    /** The heading of a group goes together with its last notification, as in Android's own list. */
+    fun dismiss(keys: List<String>) = runCatching { val all = activeNotifications.orEmpty(); val gone = all.filter { it.key in keys }; val left = all.filter { it.key !in keys }
+        val heads = left.filter { h -> h.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0 && h.isClearable && gone.any { it.groupKey == h.groupKey } && left.none { it.groupKey == h.groupKey && it.key != h.key } }
+        cancelNotifications((keys + heads.map { it.key }).toTypedArray()) }.onFailure { Link.log("cannot dismiss: $it") }
+    companion object { /** The running one, while Android lets it listen. */ @Volatile var now: CapsuleListener? = null; /** Told about every change while the cards are open. */ @Volatile var cardsChanged: (() -> Unit)? = null }
     override fun onListenerConnected() {
-        capsule.hears = true
+        capsule.hears = true; now = this
         Alerts.get(this).run { sweep = { runCatching { activeNotifications.orEmpty().forEach { hush(it) } } }; sweep?.invoke() }
         runCatching {
             sessions.removeOnActiveSessionsChangedListener(changed)
@@ -145,7 +156,7 @@ class CapsuleListener : NotificationListenerService() {
     private val count: Runnable = Runnable { capsule.icons = runCatching { val r = Ranking(); val all = currentRanking; activeNotifications.orEmpty().filter { all.getRanking(it.key, r) && r.importance >= NotificationManager.IMPORTANCE_LOW }.distinctBy { it.groupKey }.size }.getOrDefault(0) }
     private fun recount() { main.removeCallbacks(count); main.postDelayed(count, 300) }
     override fun onDestroy() { forget(); super.onDestroy() }
-    private fun forget() {
+    private fun forget() { if (now === this) now = null
         runCatching { sessions.removeOnActiveSessionsChangedListener(changed) }
         watched.forEach { (c, cb) -> c.unregisterCallback(cb) }; watched.clear(); timings.clear(); art = null; main.removeCallbacks(gapOver); gapSince = 0
         capsule.hears = false; capsule.song = null; capsule.timer = null; capsule.note = null; capsule.call = null; capsule.record = null; loads.clear(); capsule.loads = emptyList()
@@ -204,14 +215,14 @@ class CapsuleListener : NotificationListenerService() {
         val f = n.notification.flags; val now = SystemClock.elapsedRealtime(); val before = lit[n.key]
         if (f and Notification.FLAG_GROUP_SUMMARY != 0 || before != null && (f and Notification.FLAG_ONLY_ALERT_ONCE != 0 || now - before < 5_000)) return
         val r = Ranking(); if (!currentRanking.getRanking(n.key, r) || r.importance < NotificationManager.IMPORTANCE_DEFAULT || !r.matchesInterruptionFilter()) return
-        lit[n.key] = now; tone?.let { h.flash(it) }; if (light && Alerts.get(this).pulseApps.allows(n.packageName)) Alerts.get(this).flash(); if (!x.glow || !x.glowApps.allows(n.packageName)) return; x.flashColor = x.glowApps.colors.color(n.packageName) ?: n.notification.color.let { if (it == 0 || x.glowLook.match) 0 else it or 0xFF000000.toInt() }; x.flashFrom = n.packageName; x.flashes++
+        lit[n.key] = now; tone?.let { h.flash(n.key, it) }; if (light && Alerts.get(this).pulseApps.allows(n.packageName)) Alerts.get(this).flash(); if (!x.glow || !x.glowApps.allows(n.packageName)) return; x.flashColor = x.glowApps.colors.color(n.packageName) ?: n.notification.color.let { if (it == 0 || x.glowLook.match) 0 else it or 0xFF000000.toInt() }; x.flashFrom = n.packageName; x.flashes++
     }
     private fun hush(n: StatusBarNotification): Boolean {
         if (!runCatching { Alerts.get(this).sort(n) { runCatching { val r = Ranking(); currentRanking.getRanking(n.key, r); r.channel?.name?.toString() }.getOrNull() } }.getOrDefault(false)) return false
         snoozeNotification(n.key, Alerts.get(this).snoozeFor * 3_600_000L); Link.log("snoozed ${n.notification.channelId}"); return true
     }
     override fun onNotificationPosted(n: StatusBarNotification) {
-        recount(); if (hush(n)) return
+        recount(); cardsChanged?.invoke(); if (hush(n)) return
         // Read even with calls turned off, only so that nothing covers Answer and Decline.
         if (n.notification.category == Notification.CATEGORY_CALL) { val type = n.notification.extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
             if (type == 1 || type == 0 && n.notification.fullScreenIntent != null && !n.notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) { if (capsule.rings != n.key) capsule.ringBanner = peeks(n); capsule.rings = n.key } else if (capsule.rings == n.key) capsule.rings = null }
@@ -270,7 +281,7 @@ class CapsuleListener : NotificationListenerService() {
         capsule.banner = true; aside = n.key; main.removeCallbacks(back); main.postDelayed(back, bannerTime())
     }
     private val popped = mutableMapOf<String, Long>()
-    override fun onNotificationRemoved(n: StatusBarNotification) { recount(); if (capsule.alarm?.key == n.key) capsule.alarm = null; peeked -= n.key; if (waiting?.first == n.key) { main.removeCallbacks(waiting!!.second); waiting = null }; if (aside == n.key) { main.removeCallbacks(back); main.postDelayed(back, 400) }; lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
+    override fun onNotificationRemoved(n: StatusBarNotification) { recount(); cardsChanged?.invoke(); HiLight.get(this).gone(n.key); if (capsule.alarm?.key == n.key) capsule.alarm = null; peeked -= n.key; if (waiting?.first == n.key) { main.removeCallbacks(waiting!!.second); waiting = null }; if (aside == n.key) { main.removeCallbacks(back); main.postDelayed(back, 400) }; lit -= n.key; popped -= n.key; if (capsule.note?.key == n.key) capsule.note = null; if (capsule.call?.key == n.key) capsule.call = null; if (capsule.rings == n.key) capsule.rings = null; if (capsule.record?.key == n.key) capsule.record = null; if (loads.remove(n.key) != null) capsule.loads = loads.values.toList(); if (timings.remove(n.key) != null) pickTimer() }
     /** Running before paused, countdowns before stopwatches, and the one that ends first. */
     private fun pickTimer() { capsule.timer = timings.values.minWithOrNull(compareBy({ it.zero == null }, { it.up }, { it.left() })) }
 

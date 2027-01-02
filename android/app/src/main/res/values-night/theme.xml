@@ -3,5 +3,6 @@
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/page</item>
         <item name="android:windowSplashScreenBackground">@color/icon_back</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_open</item>
     </style>
 </resources>

@@ -106,8 +106,9 @@ fun LazyListScope.about(can: String, project: String, by: String, open: (String)
         if (tabs.on("Look")) {
         item { Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { Toggle(0, 4, "Show the strips", if (x.seen) "A thin line on the edge" else "Hidden until you touch them", Icons.light, x.seen) { x.seen = it }
             Toggle(1, 4, "Match Skyline", if (x.stripMatch) "Its color and a soft glow" else "Off, so the strips have their own color", Icons.heart, x.stripMatch) { x.stripMatch = it }
-            Toggle(2, 4, "Glitter", "The same as on the capsule and the pill. Uses a little more battery", Icons.light, x.stripSparkle) { x.stripSparkle = it }
+            Toggle(2, 4, "Glitter", "The same as on the capsule and the pill", Icons.light, x.stripSparkle) { x.stripSparkle = it }
             Toggle(3, 4, "Lens", "The strip bulges around your finger while you use it", Icons.search, x.stripLens) { x.stripLens = it } } }
+        if (x.stripSparkle) item { RestRow("Orbit and Skyline") }
         if (x.stripMatch) item { Column { Heading("Background"); Choices(listOf("same" to "Same as Skyline", "black" to "Black", "white" to "White"), x.stripBack) { x.stripBack = it } } }
         if (x.seen && !x.stripMatch) item { ColorPick("Color", x.stripColor, null) { x.stripColor = it } }
         if (x.stripLens || x.seen) item { Column(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp)) {

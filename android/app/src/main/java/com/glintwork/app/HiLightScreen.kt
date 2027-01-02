@@ -48,10 +48,10 @@ import kotlin.math.sin
     val running = Link.helper != null
     val none = light.has == HiLight.Has.No
     val extra = rememberMore(); var which by remember { mutableIntStateOf(0) }
-    // The real lights follow every change, also a reset or a saved look.
-    LaunchedEffect(Unit) { snapshotFlow { light.look.write().toString() }.drop(1).collect { light.send() } }
-    val tabs = rememberTabs("Look", "Alerts"); val on = light.glowing
-    val flip = Flip(on, if (light.on && !running && !none) "Waiting for the helper" else if (on && light.hushed) "Dark until quiet hours end" else "", !none) { if (!none) { if (!running) open("setup/hilight") else light.set(it) } }
+    // The real lights show every change for a moment, also a reset or a saved look.
+    LaunchedEffect(Unit) { snapshotFlow { light.look.write().toString() }.drop(1).collect { light.preview() } }; DisposableEffect(Unit) { onDispose { light.gone("preview") } }
+    val tabs = rememberTabs("Look", "When"); val on = light.glowing
+    val flip = Flip(on, if (light.on && !running && !none) "Waiting for the helper" else if (on && light.hushed) "Dark until quiet hours end" else if (on && !hears) "Needs notification access" else "", !none) { if (!none) { if (!running) open("setup/hilight") else { light.set(it); if (it && !hears) open("capsetup/pulse") } } }
     Page("Pulsar", back, Modifier.growsFrom(route), flip = flip, sub = "HiLight", tabs = tabs, group = light.look, pin = { Ring(light, Modifier.rise(0)) }) {
         if (none) item {
             Surface(Modifier.rise(1).padding(bottom = 12.dp).fillMaxWidth(), RoundedCornerShape(36.dp), c.secondaryContainer, c.onSecondaryContainer) {
@@ -80,10 +80,7 @@ import kotlin.math.sin
             }
         }
         looks(light.look)
-        item {
-            Text("The lights glow until you turn this off, and dim a little after 20 seconds. Android's own HiLight effects, such as for calls, pause while it's on.",
-                Modifier.rise(8).padding(8.dp, 16.dp, 8.dp, 0.dp), c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        }
+        item { Note("A change shows on the real lights for 4 seconds while Pulsar is on.") }
         item { Heading("About this module") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -92,7 +89,7 @@ import kotlin.math.sin
             }
         }
         }
-        if (tabs.on("Alerts")) { if (!none) hiLightMore(light, hears, open) }
+        if (tabs.on("When")) { if (!none) hiLightMore(light, hears, open) }
     }
 }
 

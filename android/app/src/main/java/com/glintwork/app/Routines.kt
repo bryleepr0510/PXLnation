@@ -87,7 +87,7 @@ class Rules private constructor(private val app: Context) {
     fun ring() { val due = Calendar.getInstance().apply { timeInMillis = p.getLong("next", 0) }.run { get(Calendar.HOUR_OF_DAY) * 60 + get(Calendar.MINUTE) }; fire("time") { it.with == "$due" }; alarm() }
     companion object { @Volatile private var one: Rules? = null; fun get(c: Context) = one ?: synchronized(this) { one ?: Rules(c.applicationContext).also { one = it } } }
 }
-class RuleClock : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { when (i.action) { null -> Rules.get(c).ring(); "quiet" -> HiLight.get(c).send(); else -> { Rules.get(c).alarm(); HiLight.get(c).send() } } } }
+class RuleClock : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { when (i.action) { null -> Rules.get(c).ring(); "quiet" -> {}; else -> Rules.get(c).alarm() } } }
 
 /** Hears headphones come and go. The first call only says what is already there. */
 class Ears(private val c: Context) : AudioDeviceCallback() {

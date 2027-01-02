@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private fun clock() = TimerItem(Timing("ex", "Timer", android.os.SystemClock.elapsedRealtime() + 299_000, 0, false, emptyList(), null), 300_000)
-private fun examples() = listOf("Music" to Example, "Two at once" to Show(listOf(Example.items[0], clock())), "Timer" to Show(listOf(clock())),
+fun examples() = listOf("Music" to Example, "Two at once" to Show(listOf(Example.items[0], clock())), "Timer" to Show(listOf(clock())),
     "Message" to Show(listOf(NoteItem("ex", "note", "", "Sam", "Are we still on for lunch?", 0, null, emptyList(), null, null, null, null, app = "Messages"))), "Charging" to Show(listOf(PowerItem(Power(72, 38)))),
     "Long message" to Show(listOf(NoteItem("ex2", "note", "", "Dinner moved to half past seven", "", 0, null, emptyList(), null, null, null, null, app = "Messages"))))
 
@@ -48,7 +48,7 @@ private object OnStage { var which by mutableIntStateOf(0); var peek by mutableS
     val stays = remember { android.os.SystemClock.uptimeMillis().let { val s = it - OnStage.seen < 1500; if (!s) { which = start; peek = false } else if (start != 0) which = start else if ((which == 5 || which == 1) && picks) which = 0; s } }; DisposableEffect(Unit) { onDispose { OnStage.seen = android.os.SystemClock.uptimeMillis() } }; LaunchedEffect(Unit) { while (true) { OnStage.seen = android.os.SystemClock.uptimeMillis(); kotlinx.coroutines.delay(1000) } }
     val buzz = LocalHapticFeedback.current; val show = arrange(all[which].second.items, k)
     // Changing how the open card looks opens it, so you can see the change.
-    LaunchedEffect(Unit) { snapshotFlow { listOf(k.openWide, k.openRound, k.effect, k.opens, k.shimmer, k.shimmerForce, k.shimmerReach) }.collect { if (it != first.value) { if (first.value != null) peek = true; first.value = it } } }
+    LaunchedEffect(Unit) { snapshotFlow { listOf(k.openWide, k.openRound, k.effect, k.opens, k.shimmer, k.shimmerForce, k.shimmerReach, k.songBar) }.collect { if (it != first.value) { if (first.value != null && picks && first.value?.last() != it.last()) which = 0; if (first.value != null) peek = true; first.value = it } } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // A finger that starts on the preview belongs to it, so the page underneath stays put. The capsule inside hears each move first.
         val keep = Modifier.pointerInput(Unit) { awaitEachGesture { val from = awaitFirstDown(false).position; var slides = false; while (true) { val e = awaitPointerEvent(); if (e.changes.none { it.pressed }) break
@@ -70,11 +70,11 @@ private val first = mutableStateOf<List<Any>?>(null)
     // Looked up again each time you come back from Android's settings.
     var deaf by remember { mutableStateOf(!cap.hears && !cap.hearAllowed()) }
     androidx.lifecycle.compose.LifecycleResumeEffect(cap.hears) { deaf = !cap.hears && !cap.hearAllowed(); onPauseOrDispose { } }
-    val tabs = rememberTabs(*CapTabs.map { it.second }.toTypedArray(), start = CapTabs.firstOrNull { it.first == route.substringAfter("cap/", if (route.startsWith("nebula/")) "edges" else if (route.startsWith("stardust/")) "tilt" else if (route.startsWith("popups/")) "shows" else "") }?.second)
+    val tabs = rememberTabs(*CapTabs.map { it.second }.toTypedArray(), start = CapTabs.firstOrNull { it.first == route.substringAfter("cap/", if (route.startsWith("nebula/")) "edges" else if (route.startsWith("popups/")) "shows" else "") }?.second)
     val flip = Flip(cap.showing, if (!cap.live) "Needs a quick setup first" else if (cap.on && deaf) "One step left. It can't show music or messages yet" else "") { if (!cap.live) { cap.on = true; open("capsetup/card") } else cap.on = it }
     Page("Event Horizon", back, Modifier.growsFrom(route), flip = flip, sub = "The capsule at the camera", tabs = tabs, group = k.whole, pin = { Stage(k) }) {
         if (cap.showing && deaf) item { Button({ open("capsetup/card") }, modifier = Modifier.padding(bottom = 4.dp).fillMaxWidth().heightIn(min = tall(64.dp)), shapes = ButtonDefaults.shapes()) { Text("Allow notification access", style = MaterialTheme.typography.titleMedium) } }
-        CapTabs.forEach { (id, name) -> if (tabs.on(name)) { if (id == "light") item { FeatureCards(k, Modifier.padding(top = 2.dp)) { to -> tabs.now = CapTabs.indexOfFirst { it.first == to } } }
+        CapTabs.forEach { (id, name) -> if (tabs.on(name)) { if (id == "light") item { FeatureCards(k, Modifier.padding(top = 2.dp)) { to -> if (to == "tilt") open("stardust/capsule") else tabs.now = CapTabs.indexOfFirst { it.first == to } } }
             if (id != "more") capPart(id, x, k, cap, emptyList(), emptyList(), open)
             if (id == "shows") { item { Heading("More to show") }; item { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Pick(0, 5, "Short pop-ups", k.moments.lines().count { it.isNotEmpty() }.let { if (it == 0) "Headphones, Wi-Fi, low battery and more" else "$it on" }, Icons.bell) { open("cap/moments") }
@@ -96,7 +96,7 @@ private val first = mutableStateOf<List<Any>?>(null)
     }
 }
 /** The parts of the page, in the order most people look for them. */
-val CapTabs = listOf("light" to "Light", "look" to "Colors", "edges" to "Nebula", "tilt" to "Stardust", "size" to "Size", "sides" to "Sides", "shows" to "Shows", "touch" to "Touch", "more" to "More")
+val CapTabs = listOf("light" to "Light", "look" to "Colors", "edges" to "Nebula", "size" to "Size", "sides" to "Sides", "shows" to "Shows", "touch" to "Touch", "more" to "More")
 
 @Composable private fun Stack(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(3.dp), content = content)
 
@@ -181,18 +181,12 @@ fun LazyListScope.capPart(which: String, x: android.content.Context, k: CapLook,
                 if (k.edges != "off") item { Column { Heading("Colors from"); Choices(EdgePaints, k.edgePaint) { k.edgePaint = it } } }
                 item { Note("Rests in Battery Saver and when Android's animations are off.") }
             }
-            "tilt" -> {
-                item { Column { Heading("Tilt shimmer"); Choices(Shimmers, k.shimmer) { k.shimmer = it }; Note(if (k.shimmer == "off") "The open capsule's glitter changes color as the phone moves. Held still, it turns white again." else "Turns white again when you hold still. The preview sways by itself.") } }
-                if (k.shimmer != "off") item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("Shimmer strength", k.shimmerForce, 20..200, "${k.shimmerForce}%") { k.shimmerForce = it }
-                    Amount("Reach", k.shimmerReach, 0..200, if (k.shimmerReach == 0) "At the camera" else if (k.shimmerReach == 200) "Whole capsule" else "${k.shimmerReach}%") { k.shimmerReach = it } } } }
-                if (k.shimmer == "ours") item { Column { Heading("Colors from"); Choices(EdgePaints, k.shimmerPaint) { k.shimmerPaint = it } } }
-                item { Note("Rests in Battery Saver and when Android's animations are off.") }
-            }
             "sides" -> {
                 item { Column { Heading("Left"); Choices(SideKinds, k.leftIs) { k.leftIs = it } } }
                 item { Column { Heading("Right"); Choices(SideKinds, k.rightIs) { k.rightIs = it } } }
                 item { Column { Heading("Music bars"); Choices(BarStyles, k.barStyle) { k.barStyle = it } } }
                 item { Column(Modifier.padding(top = 12.dp)) { Stack { Amount("How many", k.bars, 3..8, "${k.bars}") { k.bars = it }; Amount("How strongly they react", k.react, 50..150, "${k.react}%") { k.react = it } } } }
+                item { Column { Heading("Song bar"); Choices(SongBars, k.songBar) { k.songBar = it } } }
                 item { ColorPick("Bar color", k.barColor, "Same as the accent") { k.barColor = it } }
                 item { Column { Heading("Album cover"); Choices(CoverShapes, k.cover) { k.cover = it }; Spacer(Modifier.height(12.dp)); Toggle(0, 1, "Spin like a record", "While music plays", Icons.loop, k.spin) { k.spin = it } } }
                 looks(k.sides)

@@ -40,7 +40,7 @@ class Kept<T : Any>(private val prefs: SharedPreferences, private val key: Strin
 }
 
 /** Edge swipes, edge lighting and buttons. */
-class Extras internal constructor(c: Context) {
+class Extras internal constructor(private val c: Context) {
     private val p = c.getSharedPreferences("extras", Context.MODE_PRIVATE)
     /** Sliding changed the volume until 0.3.16. Whoever used the strips before then keeps that. */
     init { if (!p.contains("edges.v17")) p.edit().apply { if (p.contains("edges") && !p.contains("right.to") && p.getBoolean("right.slide", true)) putString("right.to", "volume"); if (p.contains("edges") && !p.contains("strip.match")) putBoolean("strip.match", false); putBoolean("edges.v17", true) }.apply() }
@@ -56,6 +56,7 @@ class Extras internal constructor(c: Context) {
     /** How far the strips stand from the edge of the screen, in dp. For a case whose lip keeps the finger away from it. */ var inset by edgeLook.keep("inset", 0)
     /** The strips as quiet relatives of the navigation pill: its colors and a little glow that stands still. */ var stripMatch by edgeLook.keep("match", true)
     /** The strips' own background, or Skyline's. */ var stripBack by edgeLook.keep("back", "same"); fun stripBody(nav: NavLook) = when (stripBack) { "black" -> 0xFF000000.toInt(); "white" -> -1; else -> nav.body }
+    /** Whether the glitter of the strips and the navigation pill stands still when nothing happens. */ var rests by Kept(p, "glitter.rests", true)
     private var sparkles by edgeLook.keep("sparkles", "match")
     private var lens by edgeLook.keep("lens", "match")
     /** The capsule's lens: the strip and its light bow around your finger. Comes along with the pill's look, like the glitter. */ var stripLens get() = if (lens == "match") stripMatch else lens == "on"; set(v) { lens = if (v) "on" else "off" }
@@ -92,22 +93,22 @@ class Extras internal constructor(c: Context) {
     private val d = Displays.get(c); private val nav = NavLook.get(c); private val k = CapLook.get(c); private val cards = CapCards.get(c)
     /** Reads or saves an action by its place, such as "left" or "up". */
     fun act(key: String) = if (key.startsWith("nav.")) nav.act(key.drop(4)) else if (key.startsWith("cap.")) k.act(key.drop(4)) else if (key.startsWith("card.")) "" else if (key.startsWith("g.")) more(key).value else when (key) { "left" -> left.act; "right" -> right.act; "up" -> up; "shortleft" -> d.shortLeft; "shortright" -> d.shortRight; else -> down }
-    fun act(key: String, v: String) { if (key.startsWith("nav.")) nav.act(key.drop(4), v) else if (key.startsWith("cap.")) k.act(key.drop(4), v) else if (key.startsWith("g.")) more(key).value = v else if (key.startsWith("card.")) cards.all.firstOrNull { it.id == key.drop(5) }?.let { if (v != "none") cards.save(it.copy(data = (it.data.lines().filter { l -> l.isNotEmpty() } + v).distinct().take(8).joinToString("\n"))) } else when (key) { "left" -> left.act = v; "right" -> right.act = v; "up" -> up = v; "shortleft" -> d.shortLeft = v; "shortright" -> d.shortRight = v; else -> down = v } }
+    fun act(key: String, v: String) { if (v == "cards") DeckLook.get(c).on = true; if (key.startsWith("nav.")) nav.act(key.drop(4), v) else if (key.startsWith("cap.")) k.act(key.drop(4), v) else if (key.startsWith("g.")) more(key).value = v else if (key.startsWith("card.")) cards.all.firstOrNull { it.id == key.drop(5) }?.let { if (v != "none") cards.save(it.copy(data = (it.data.lines().filter { l -> l.isNotEmpty() } + v).distinct().take(8).joinToString("\n"))) } else when (key) { "left" -> left.act = v; "right" -> right.act = v; "up" -> up = v; "shortleft" -> d.shortLeft = v; "shortright" -> d.shortRight = v; else -> down = v } }
     companion object { @Volatile private var one: Extras? = null; fun get(c: Context) = one ?: synchronized(this) { one ?: Extras(c.applicationContext).also { one = it } } }
 }
 
 class Act(val id: String, val name: String, val icon: ImageVector)
 val Acts = listOf(Act("none", "Nothing", Icons.pill), Act("volume", "Show the volume panel", Icons.sound), Act("flash", "Flashlight on or off", Icons.light), Act("play", "Play or pause", Icons.play), Act("next", "Next song", Icons.following), Act("prev", "Previous song", Icons.previous),
-    Act("back", "Back", Icons.back), Act("home", "Home screen", Icons.home), Act("recents", "Recent apps", Icons.grid), Act("shade", "Notifications", Icons.down), Act("quick", "Quick Settings", Icons.down), Act("power", "Power menu", Icons.bolt), Act("lock", "Lock the phone", Icons.lock), Act("panel", "Side panel", Icons.grid), Act("studio", "Screenshot studio", Icons.drop), Act("volpanel", "PXLnation's volume panel", Icons.sound), Act("shot", "Take a screenshot", Icons.grid))
+    Act("back", "Back", Icons.back), Act("home", "Home screen", Icons.home), Act("recents", "Recent apps", Icons.grid), Act("shade", "Notifications", Icons.down), Act("quick", "Quick Settings", Icons.down), Act("power", "Power menu", Icons.bolt), Act("lock", "Lock the phone", Icons.lock), Act("panel", "Side panel", Icons.grid), Act("studio", "Screenshot studio", Icons.drop), Act("volpanel", "PXLnation's volume panel", Icons.sound), Act("cards", "Notification cards", Icons.cards), Act("shot", "Take a screenshot", Icons.grid))
 fun actName(c: Context, id: String): String = if (id == "cap:open") "Open the capsule" else if (id.startsWith("look:")) Looks.acts(c).firstOrNull { it.id == id }?.name ?: "Deleted look" else if (id.startsWith("rule:")) Rules.get(c).all.firstOrNull { it.id == id.drop(5) }?.let { "Run " + it.name.ifEmpty { "a rule" } } ?: "Deleted rule" else if (id.startsWith("app:")) runCatching { c.packageManager.run { getApplicationLabel(getApplicationInfo(id.drop(4), 0)) } }.getOrNull()?.let { "Open $it" } ?: "App not installed" else Acts.firstOrNull { it.id == id }?.name ?: "Nothing"
 
 class Doer(private val s: AccessibilityService) {
-    /** Opens or closes the capsule. */ var capsule: (() -> Unit)? = null
+    /** Opens or closes the capsule. */ var capsule: (() -> Unit)? = null; /** The same for the notification cards. */ var cards: (() -> Unit)? = null
     private val audio = s.getSystemService(AudioManager::class.java)
     /** [own] is an automation that started by itself. Everything else is a touch, and a locked phone allows only a few of those. */
     fun run(id: String, own: Boolean = false) { if (!own && !Locked.allows(s, id)) { Locked.ask(s, id) { run(id) }; return }; runCatching {
         when (id) {
-            "none" -> {}; "cap:open" -> capsule?.invoke()
+            "none" -> {}; "cap:open" -> capsule?.invoke(); "cards" -> cards?.invoke()
             "volume" -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
             "flash" -> torch(); "panel" -> More.get(s).flip?.invoke(); "studio" -> ShotActivity.take(s); "volpanel" -> Extras2.get(s).showVol?.invoke()
             "play" -> media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); "next" -> media(KeyEvent.KEYCODE_MEDIA_NEXT); "prev" -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
