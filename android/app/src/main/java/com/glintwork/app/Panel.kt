@@ -145,10 +145,10 @@ fun androidx.compose.foundation.lazy.LazyListScope.ours(sees: String) = item { C
         ours("When charging starts and when the phone is unlocked.") } }
 
 @Composable fun PalScreen(route: String, open: (String) -> Unit, back: () -> Unit) { val k = More.get(LocalContext.current); var mood by remember { mutableStateOf("happy") }
-    Page("Pixel pals", back, Modifier.growsFrom(route), flip = main(k.pal, "pal", open) { k.pal = it }, group = k.palLook, pin = { Stand(128) { Blend(k.who, Modifier.size(112.dp), true) { who -> Blend(mood) { AndroidView({ x -> Pal(x, k, it, who) }, Modifier.size(112.dp)) } } } }) {
+    Page("Stowaways", back, Modifier.growsFrom(route), flip = main(k.pal, "pal", open) { k.pal = it }, group = k.palLook, pin = { Stand(128) { Blend(k.who, Modifier.size(112.dp), true) { who -> Blend(mood) { AndroidView({ x -> Pal(x, k, it, who) }, Modifier.size(112.dp)) } } } }) {
         item { Column { Heading("Moods"); Choices(listOf("idle" to "Resting", "dance" to "Music", "eat" to "Charging", "hungry" to "Low battery", "sleep" to "Night", "happy" to "Petted"), mood) { mood = it } } }
         item { Column { Heading("Who"); Choices(PalKinds, k.who) { k.who = it } } }
-        item { ColorPick(if (k.who == "tux") "Eye color" else "Color", k.palColor, null) { k.palColor = it } }
+        item { ColorPick(if (k.who == "tux") "Eye color" else "Color", k.coat(k.who), null) { k.coat(k.who, it) } }
         item { Sliders { Amount("Size", k.palSize, 20..96, "${k.palSize}") { k.palSize = it }; Amount("Left or right", k.palX, 0..100, "${k.palX}%") { k.palX = it }; Amount("Lower on the screen", k.palY, 0..300, "${k.palY}") { k.palY = it }; Amount("Energy", k.lively, 0..100, if (k.lively < 35) "Sleepy" else if (k.lively > 65) "Playful" else "Normal") { k.lively = it } } }
         item { Column(Modifier.padding(top = 16.dp)) { Toggle(0, 1, "Tap to pet", "Off lets touches go through to the app underneath", Icons.heart, k.pet) { k.pet = it } } }
         looks(k.palLook)

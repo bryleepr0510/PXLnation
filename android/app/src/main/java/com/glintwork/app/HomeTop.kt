@@ -35,7 +35,7 @@ val Findable = Everything + Merged.map { it to Sections[0] }
 /** The modules on the home screen. Everyone can choose their own. */
 class HomeTop private constructor(private val c: Context) {
     private var picked by Kept(c.getSharedPreferences("look", Context.MODE_PRIVATE), "home.top", "")
-    /** Pixel pals stand in on phones without the lights. */
+    /** Stowaways stand in on phones without the lights. */
     private val first get() = listOf("capsule", "glow", "edges", "navpill", "constellation", "stardust", *(if (HiLight.get(c).has == HiLight.Has.No) arrayOf("pal", "scenes") else arrayOf("hilight", "pal")))
     /** A switch flipped off and on again saved the first cards of that time, which wasn't a choice. Cleared once, so anyone can still pick exactly those cards later. */
     private var tidied by Kept(c.getSharedPreferences("look", Context.MODE_PRIVATE), "home.tidied", false)

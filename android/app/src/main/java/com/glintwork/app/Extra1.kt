@@ -32,7 +32,12 @@ class More private constructor(private val c: Context) {
     // Charging and unlock effects
     private val f = file("fx"); var plug by Kept(f, "plug", false); var unlock by Kept(f, "unlock", false); val fxLook = Group(f, "fx"); var fx by fxLook.keep("kind", "ripple"); var fxColor by fxLook.keep("color", 0xFFFFC23D.toInt()); var fxFor by fxLook.keep("for", 16); var fxSize by fxLook.keep("size", 100); var fxClear by fxLook.keep("clear", 80)
     // Pals
-    private val l = file("pals"); var pal by Kept(l, "on", false); val palLook = Group(l, "pal"); var who by palLook.keep("who", "cat"); var palColor by palLook.keep("color", 0xFFFFC23D.toInt()); var palSize by palLook.keep("size", 34); var palX by palLook.keep("x", 50); var palY by palLook.keep("y", 52); var lively by palLook.keep("lively", 50); var pet by palLook.keep("pet", false)
+    private val l = file("pals"); var pal by Kept(l, "on", false); val palLook = Group(l, "pal"); var who by palLook.keep("who", "cat"); var palColor by palLook.keep("color", 0xFFFFC23D.toInt()); /** Aikido's eyes. 0 until you choose, then they are mint, or the color your pet already had. */ private var eyesSet by palLook.keep("eyes", 0); var eyes get() = if (eyesSet != 0) eyesSet else if (palColor != 0xFFFFC23D.toInt()) palColor else Stowaway.MINT; set(v) { eyesSet = v }
+    private val coats = PalKinds.filter { it.first != "tux" }.associate { it.first to palLook.keep("coat.${it.first}", 0) }
+    /** Every pet has a color of its own, or the one you had already chosen for all of them. For Aikido, it is the eyes. */
+    fun coat(id: String) = coats[id]?.value?.let { if (it != 0) it else if (palColor != 0xFFFFC23D.toInt()) palColor else Stowaway.natural(id) } ?: eyes
+    fun coat(id: String, color: Int) { val own = coats[id]; if (own == null) eyes = color else own.value = color }
+    var palSize by palLook.keep("size", 34); var palX by palLook.keep("x", 50); var palY by palLook.keep("y", 52); var lively by palLook.keep("lively", 50); var pet by palLook.keep("pet", false)
     // Side panel
     private val s = file("panel"); var panel by Kept(s, "on", false); val panelLook = Group(s, "panel"); var right by panelLook.keep("right", true); var handle by panelLook.keep("handle", true); var handleAt by panelLook.keep("at", 35); var handleTall by panelLook.keep("tall", 110); var handleColor by panelLook.keep("color", 0xFFFFC23D.toInt()); var handleClear by panelLook.keep("clear", 60)
     var wide by panelLook.keep("wide", 300); var pages by panelLook.keep("pages", "apps,tools,music,notes"); var columns by panelLook.keep("columns", 3); var panelApps by Kept(s, "apps", ""); var panelNote by Kept(s, "note", "")
@@ -170,42 +175,19 @@ private class Handle(c: Context, private val k: More, private val open: () -> Un
     override fun onTouchEvent(e: MotionEvent): Boolean { when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { x0 = e.rawX; did = false }; MotionEvent.ACTION_MOVE -> if (!did && (if (k.right) x0 - e.rawX else e.rawX - x0) > 16 * d) { did = true; Buzz.play(context, 2); open() }; MotionEvent.ACTION_UP -> if (!did && abs(e.rawX - x0) < 8 * d) open() }; return true }
 }
 
-/** Twelve by twelve pixels each. # is the body, o the dark parts, + the light parts. */
-private val Sprites = mapOf(
-    // k black fur, w white fur, e eyes, n nose. Only the jaw is white, the muzzle stays black.
-    "tux" to listOf(".k........k.", ".kk......kk.", ".kkkkkkkkkk.", ".kkkkkkkkkk.", ".kkekkkkekk.", ".kkkknnkkkk.", ".kkkwwwwkkk.", "..kkkkkkkk..", "..kkwwwwkk..", "..kkkwwkkk..", "..kk....kk..", "..ww....ww.."),
-    "cat" to listOf("............", ".#........#.", ".##......##.", ".##########.", ".##########.", ".##o####o##.", ".##########.", ".####oo####.", "..########..", "..########..", "..##....##..", "..##....##.."),
-    "robot" to listOf(".....++.....", ".....##.....", "..########..", ".##########.", ".#++####++#.", ".#+o####+o#.", ".##########.", ".###oooo###.", "..########..", "...######...", "...##..##...", "..###..###.."),
-    "bean" to listOf("............", "....####....", "..########..", "..########..", ".##########.", ".##o####o##.", ".##########.", ".#+######+#.", ".####oo####.", ".##########.", "..########..", "...##..##..."),
-    "frog" to listOf("............", "..##....##..", ".#oo#..#oo#.", ".#oo#..#oo#.", ".##########.", "############", "############", "##oooooooo##", ".##########.", "..########..", ".###....###.", "###......###"),
-    "chick" to listOf("............", ".....#......", "....####....", "..########..", ".##########.", ".##o####o##.", ".####++####.", "#####++#####", "############", ".##########.", "..########..", "....+..+...."))
-val PalKinds = listOf("cat" to "Cat", "tux" to "Tuxedo cat", "robot" to "Robot", "bean" to "Bean", "frog" to "Frog", "chick" to "Chick")
+val PalKinds = listOf("cat" to "Cat", "tux" to "Aikido", "robot" to "Robot", "bean" to "Bean", "frog" to "Frog", "chick" to "Chick")
 /** A small friend. It rests most of the time and only draws while it moves. */
 class Pal(c: Context, private val k: More, private val mood: String? = null, private val fixed: String? = null) : View(c) {
-    private val glide = if (mood != null) Glide() else null; private val who get() = fixed ?: k.who; private val hue get() = glide?.color("own", k.palColor) ?: k.palColor
-    private val cap = Capsule.get(c); private val p = Paint(); private var hop = 0f; private var tilt = 0f; private var shut = false; private var happy = 0L; private val born = SystemClock.uptimeMillis()
-    private val edge = android.graphics.Path()
+    private val glide = if (mood != null) Glide() else null; private val who get() = fixed ?: k.who
+    private val cap = Capsule.get(c); private var happy = 0L; private val born = SystemClock.uptimeMillis(); private val pet = Stowaway(); private var last = 0L
     private val still get() = !ValueAnimator.areAnimatorsEnabled()
-    init { requestedFrameRate = 60f; contentDescription = "Your pixel pal" }
+    init { requestedFrameRate = 60f; contentDescription = "Your stowaway" }
     private fun now(): String { mood?.let { return it }; val b = context.getSystemService(android.os.BatteryManager::class.java); val h = java.time.LocalTime.now().hour
         return if (SystemClock.uptimeMillis() < happy) "happy" else if (cap.song?.playing == true) "dance" else if (b.isCharging) "eat" else if (b.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) <= 15) "hungry" else if (h >= 23 || h < 7) "sleep" else "idle" }
     private var is1 = "idle"; private var asked = 0L
     override fun onTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) { happy = SystemClock.uptimeMillis() + 2500; asked = 0; Buzz.play(context, 1); invalidate() }; return true }
-    override fun onDraw(g: Canvas) { val ms = SystemClock.uptimeMillis(); glide?.tick(ms * 1_000_000); if (ms - asked > 900) { is1 = now(); asked = ms }; val t = (ms - born) / 1000f; val quick = .6f + k.lively / 60f
-        val beat = if (Sound.live) Sound.level(0) else (sin(t * 7) + 1) / 2; val gap = (9 - k.lively / 14f); val turn = t % gap
-        when (is1) { "dance" -> { hop = beat * .9f; tilt = sin(t * 5.5f * quick) * 11 }; "happy" -> { hop = abs(sin(t * 9)); tilt = sin(t * 9) * 8 }; "eat" -> { hop = abs(sin(t * 3)) * .25f; tilt = 0f }; "sleep" -> { hop = (sin(t * 1.2f) + 1) * .08f; tilt = 0f }; "hungry" -> { hop = 0f; tilt = if (turn < 1.2f) sin(turn * 16) * 4 else 0f }; else -> { hop = if (turn < .8f) abs(sin(turn * PI.toFloat() / .4f)) * .6f else 0f; tilt = 0f } }
-        if (still) { hop = 0f; tilt = 0f }
-        shut = is1 == "sleep" || is1 == "happy" || (turn % 3.1f) in 2.9f..3.05f
-        val rows = Sprites[who] ?: Sprites.getValue("cat"); val u = width / 14f; val squash = 1 - (if (hop < .1f && is1 == "dance") .06f else 0f)
-        g.save(); g.translate(u, u * 2 - hop * u * 1.8f); g.rotate(tilt, 6 * u, 12 * u); g.scale(1f, squash, 6 * u, 12 * u)
-        val body = if (is1 == "hungry") blend(hue, 0xFF8A8F8C.toInt()) else hue
-        // Black fur would vanish on a dark screen, so a soft see-through gray edge lifts it off. On light screens it hardly shows.
-        // One shape for the whole cat, because separate see-through pieces would get darker where they overlap.
-        if (who == "tux") for ((far, see) in listOf(.5f to 0x38, .24f to 0x70)) { val o = u * far; edge.rewind(); rows.forEachIndexed { y, r -> r.forEachIndexed { x, ch -> if (ch != '.') edge.addRect(x * u - o, y * u - o, (x + 1) * u + o, (y + 1) * u + o, android.graphics.Path.Direction.CW) } }; p.color = 0xD5DAD8 or (see shl 24); g.drawPath(edge, p) }
-        val fur = if (is1 == "hungry") 0xFF4A4E50.toInt() else 0xFF17191B.toInt()
-        rows.forEachIndexed { y, r -> r.forEachIndexed { x, ch -> if (ch != '.') { val eye = (ch == 'o' || ch == 'e') && y in 2..5; p.color = when (ch) { 'o' -> 0xFF10211D.toInt(); '+' -> -1; 'k' -> fur; 'w' -> 0xFFFAF8F3.toInt(); 'n' -> 0xFFF2A0A8.toInt(); else -> body }
-            if (eye && shut) { p.color = if (ch == 'e') fur else body; g.drawRect(x * u, y * u, (x + 1.03f) * u, (y + 1.03f) * u, p); p.color = if (ch == 'e') body else 0xFF10211D.toInt(); if (y != 2) g.drawRect(x * u, (y + .6f) * u, (x + 1.03f) * u, (y + 1f) * u, p) } else g.drawRect(x * u, y * u, (x + 1.03f) * u, (y + 1.03f) * u, p) } } }
-        g.restore()
-        if (!still) if (is1 == "idle" && turn > .9f && !((turn % 3.1f) in 2.6f..3.1f) || is1 == "hungry" && turn > 1.3f) postInvalidateDelayed(120) else if (is1 == "sleep") postInvalidateDelayed(66) else postInvalidateOnAnimation() else postInvalidateDelayed(2000) }
-    private fun blend(a: Int, b: Int) = Color.rgb((Color.red(a) + Color.red(b)) / 2, (Color.green(a) + Color.green(b)) / 2, (Color.blue(a) + Color.blue(b)) / 2)
+    override fun onDraw(g: Canvas) { val ms = SystemClock.uptimeMillis(); glide?.tick(ms * 1_000_000); if (ms - asked > 900) { is1 = now(); asked = ms }; val t = (ms - born) / 1000f; val dt = if (last == 0L) .016f else min((ms - last) / 1000f, .05f); last = ms
+        val wait = pet.step(t, dt, is1, 18 - k.lively / 8f, if (Sound.live) Sound.level(0) else null, still); val color = k.coat(who); pet.draw(g, width.toFloat(), who, glide?.color("coat", color) ?: color)
+        // At least once a second it looks whether its mood changed.
+        if (wait <= 16) postInvalidateOnAnimation() else postInvalidateDelayed(wait.coerceAtMost(1000)) }
 }

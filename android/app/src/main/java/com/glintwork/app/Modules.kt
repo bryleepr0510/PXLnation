@@ -32,7 +32,7 @@ class Section(val id: String, val name: String, val about: String, val icon: Ima
 private const val E = "Essentials"
 val Sections = listOf(
     Section("capsule", "Around the camera", "Live info at the top, and a tidier status bar.", Icons.pill, MaterialShapes.Cookie6Sided, listOf(
-        Module("Event Horizon", Access.A, "Expressive Cutout", "capsule"), Module("Nebula", Access.A, null, "nebula"), Module("Pixel pals", Access.A, null, "pal"), Module("Status bar icons", Access.B, E, "icons"), Module("Status bar extras", Access.A, null, "barextras"))),
+        Module("Event Horizon", Access.A, "Expressive Cutout", "capsule"), Module("Nebula", Access.A, null, "nebula"), Module("Stowaways", Access.A, null, "pal"), Module("Status bar icons", Access.B, E, "icons"), Module("Status bar extras", Access.A, null, "barextras"))),
     Section("gestures", "Edges and touch", "Swipes and buttons that do what you want.", Icons.swipe, MaterialShapes.Cookie9Sided, listOfNotNull(
         Module("Orbit", Access.A, "Edge Action (formerly EdgeVolume)", "edges"), Module("Skyline", Access.A, null, "navpill"), Module("Constellation", Access.A, null, "constellation"), if (GlassReady) Module("Glass edge", Access.C, null, "edgeglass") else null, Module("Back gesture", Access.B, E, "backs"), Module("Button remap", Access.A, E, "keys"), Module("Gesture Studio", Access.A, null, "moves"), Module("Side panel", Access.A, null, "panel"))),
     Section("lights", "Light and alerts", "Light and vibration when something needs you.", Icons.light, MaterialShapes.Sunny, listOf(
