@@ -96,7 +96,7 @@ class Aim(val key: String, val x: Float, val y: Float, val w: Float, val h: Floa
  * [beat] and [bounce] are the capsule's own speed and bounce, so both feel the same.
  */
 class Divide(private val dp: Float, private val beat: Float, bounce: Float) { private val z = (bounce - .06f).coerceIn(.35f, .98f)
-    /** Seconds since it began, at the usual speed. */ val t = androidx.compose.runtime.mutableFloatStateOf(0f); /** How much each card is a card of its own again. */ val own = androidx.compose.runtime.mutableFloatStateOf(1f)
+    /** How far it is, in its own slower seconds. See PACE. */ val t = androidx.compose.runtime.mutableFloatStateOf(0f); /** How much each card is a card of its own again. */ val own = androidx.compose.runtime.mutableFloatStateOf(1f)
     /** How far everything behind the cards has dimmed. */ val dim = androidx.compose.runtime.mutableFloatStateOf(1f); val moving = androidx.compose.runtime.mutableStateOf(false)
     var closing = false; private set; var drops: Map<String, Drop> = emptyMap(); private set; private var necks: List<Neck> = emptyList(); private var all: List<Drop> = emptyList(); private var set: List<Aim> = emptyList(); private val skins = Skins()
     private var from: Map<String, Float> = emptyMap(); private var own0 = 1f; private var dim0 = 1f
@@ -121,8 +121,9 @@ class Divide(private val dp: Float, private val beat: Float, bounce: Float) { pr
         drops = made; necks = n; all = listOf(sky) + made.values.filter { it.q > .004f }.reversed() }
     /** Runs the whole way. [aims] is asked for every picture, because the cards can already be turned while they still divide. */
     suspend fun run(out: Boolean, pill: Drop, aims: () -> List<Aim>) { from = if (moving.value) drops.mapValues { it.value.q } else emptyMap(); own0 = if (moving.value) own.floatValue else 1f; dim0 = if (moving.value) dim.floatValue else 1f; closing = out; skins.clear(); t.floatValue = 0f; step(aims(), pill); moving.value = true
-        val scale = kotlin.coroutines.coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor?.takeIf { it > 0 } ?: 1f; var was = 0L; val end = if (out) SHUT else OPEN
-        while (t.floatValue < end) androidx.compose.runtime.withFrameNanos { now -> val dt = if (was == 0L) 0f else min((now - was) / 1e9f, .034f); was = now; val next = min(end, t.floatValue + dt * beat / scale * Tempo.slow); androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { t.floatValue = next; step(aims(), pill) } }
+        val scale = kotlin.coroutines.coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor?.takeIf { it > 0 } ?: 1f; var was = 0L; val end = if (out) SHUT else OPEN; val from1 = android.os.SystemClock.uptimeMillis(); var ready = 0L; var pictures = 0
+        while (t.floatValue < end) androidx.compose.runtime.withFrameNanos { now -> val dt = if (was == 0L) 0f else min((now - was) / 1e9f, .034f); was = now; val next = min(end, t.floatValue + dt * PACE * beat / scale * Tempo.slow); androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { t.floatValue = next; step(aims(), pill) }; pictures++; if (ready == 0L && own.floatValue > .98f) ready = android.os.SystemClock.uptimeMillis() - from1 }
+        android.util.Log.i("Pixelation", "cards ${if (out) "closed" else "ready after $ready ms, open"} in ${android.os.SystemClock.uptimeMillis() - from1} ms, $pictures pictures")
         Sky.veil = 0f; if (out) { own.floatValue = 0f; dim.floatValue = 0f } else rest(true) }
     fun draw(g: Canvas, goo: Goo, ink: Int, pill: Int, tint: Int, light: Float, glitter: Int, grain: Float = 1f) { val t = t.floatValue; if (!moving.value || all.isEmpty()) return; val sky = all[0]
         goo.pour(g, all, necks, dp, ink, tint, .2f * light * (1 - own.floatValue), pill = pill, foot = sky.y - sky.h / 2)
@@ -132,7 +133,8 @@ class Divide(private val dp: Float, private val beat: Float, bounce: Float) { pr
         if (glitter != 0) set.forEachIndexed { i, a -> drops[a.key]?.let { goo.inside(g, i + 1, it, if (a.button) 6 else 30, false, 1, if (closing) t else t - a.after - .04f, closing, if (closing) 1f else 1 - Skins.soft((own.floatValue - .55f) / .45f), dp, glitter, grain) } } }
     /** How much of the words in a card shows. */
     fun words(a: Aim?, early: Boolean): Float { val t = t.floatValue; if (!moving.value) return own.floatValue; val solid = ((own.floatValue - .8f) / .2f).coerceIn(0f, 1f); if (closing) return if (early) 1 - Skins.soft(t / .17f) else solid; val q = a?.let { drops[it.key]?.q } ?: return solid; return if (early) Skins.soft((q - .72f) / .25f) * Skins.soft((t - a.after - .16f) / .2f) else solid }
-    companion object { const val OPEN = 1.75f; const val SHUT = .74f }
+    companion object { const val OPEN = 1.35f; const val SHUT = .74f
+        /** Android opens an app in 450 ms and closes things in about 300. With this, the cards are ready and gone in the same time. */ const val PACE = 2.4f }
 }
 
 /** The membranes between parts of the capsule while something splits off or flows back. The parts draw themselves, this only joins them. */
